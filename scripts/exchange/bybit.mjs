@@ -23,6 +23,15 @@ const dec = (s) => {
   return Math.max(0, (i < 0 ? 0 : m.length - i - 1) - +e);
 };
 
+import { handsOff, declaredManual, stateTruth, BYBIT_MUTATING } from '../hands-off.mjs';
+const MUTATING = BYBIT_MUTATING;
+
+// HANDS-OFF (2026-12-04): the bybit adapter was the one transport with NO
+// gate — the day bybit ran live, a machine lane here would have closed or
+// re-armed a manual/boosted seat freely. Every money write on this transport
+// now asks the same classifier; the only bypass is the operator's own click
+// (closer process + a reduceOnly close), which can never open a position.
+
 export function makeBybit({ key, secret, mode, recvWindow = '5000', host } = {}) {
   const HOST = host || (mode === 'demo' ? 'https://api-demo.bybit.com' : 'https://api.bybit.com');
   const CAT = 'linear'; // USDT perps — mirrors Bitget USDT-FUTURES scope
@@ -36,7 +45,55 @@ export function makeBybit({ key, secret, mode, recvWindow = '5000', host } = {})
       .digest('hex');
   }
 
+  async function assertHandsOff(reqPath, body = {}) {
+    const symbol = String(body.symbol || '').toUpperCase();
+    // a money write with no seat attached (a transfer, a cancel-all) sweeps
+    // or starves the WHOLE book, so every open seat on it must be machine-
+    // proven: one manual/boosted seat anywhere refuses the write.
+    if (!symbol) {
+      const b = await api('GET', '/v5/position/list', { qs: `category=${CAT}` }).catch(() => null);
+      if (!b || !Array.isArray(b.list))
+        throw new Error(`hands-off: position truth unavailable — refusing ${reqPath}`);
+      const declared = declaredManual();
+      const t = stateTruth();
+      for (const p of b.list.filter((x) => +x.size > 0)) {
+        const seat = { ...p, holdSide: /buy/i.test(p.side) ? 'long' : 'short', total: p.size, cTime: +p.createdTime || 0 };
+        const why = handsOff(seat, { declared, seats: t.seats, ledger: t.ledger, fills: null });
+        if (why) throw new Error(`hands-off: ${reqPath} — ${seat.symbol} ${seat.holdSide} — ${why} seat — refusing an account-wide money write`);
+      }
+      return;
+    }
+    const r = await api('GET', '/v5/position/list', { qs: `category=${CAT}&symbol=${symbol}` }).catch(() => null);
+    // a truth error is NOT "uncovered": placing on an unknown state stacks a
+    // duplicate or (worse) closes a manual seat — fail closed instead
+    if (!r || !Array.isArray(r.list))
+      throw new Error(`hands-off: position truth unavailable — refusing ${reqPath} ${symbol}`);
+    const open = r.list.filter((p) => +p.size > 0);
+    if (!open.length) return; // nothing open on this symbol: a fresh machine entry
+    const declared = declaredManual();
+    const t = stateTruth();
+    for (const p of open) {
+      const seat = {
+        ...p, symbol,
+        holdSide: /buy/i.test(p.side) ? 'long' : 'short',
+        // normalize the bybit row into the classifier's seat shape: the gate
+        // reads `total` for the size and `cTime` for the ownership pin
+        total: p.size,
+        cTime: +p.createdTime || 0,
+      };
+      // bybit fills carry no api/open-source field we can trust, so no fill
+      // proof is passed: a bybit seat stays covered only when its machine
+      // ownership is proven by the seat pin or the engine ledger — otherwise
+      // it is the operator's and is never touched.
+      const why = handsOff(seat, { declared, seats: t.seats, ledger: t.ledger, fills: null });
+      if (why) throw new Error(`hands-off: ${symbol} ${seat.holdSide} — ${why} seat (cTime ${p.createdTime}) — never touched`);
+    }
+  }
   async function api(method, reqPath, { qs = '', body = null } = {}) {
+    if (method === 'POST' && MUTATING.includes(reqPath)
+        && !(process.env.SENTINEL_OPERATOR_CLOSE === '1'
+             && reqPath === '/v5/order/create' && body && body.reduceOnly === true))
+      await assertHandsOff(reqPath, body || {});
     const bodyStr = body ? JSON.stringify(body) : '';
     const payload = method === 'GET' ? qs : bodyStr;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -551,12 +608,67 @@ export function makeBybit({ key, secret, mode, recvWindow = '5000', host } = {})
   // reduceOnly market order flattens the position (mirrors Bitget's
   // close-positions semantic the exec relies on).
   const closePosition = async (symbol, holdSide) => {
-    const r = await api('GET', '/v5/position/list', {
-      qs: `category=${CAT}&symbol=${symbol}`,
-    });
-    const p = (r?.list || []).find(
-      (x) => +x.size > 0 && (x.side === 'Buy' ? 'long' : 'short') === holdSide);
-    if (!p) return { ok: true }; // already flat
+    const findSeat = async () => {
+      const r = await api('GET', '/v5/position/list', {
+        qs: `category=${CAT}&symbol=${symbol}`,
+      });
+      return (r?.list || []).find(
+        (x) => +x.size > 0 && (x.side === 'Buy' ? 'long' : 'short') === holdSide);
+    };
+    let p = await findSeat();
+    if (!p) {
+      // blind-read guard: position/list flickers empty on this venue for
+      // seconds at a time — a single empty read must never declare flat,
+      // or callers log a close that never fired (the ghost BE-CLOSEs).
+      await new Promise((r) => setTimeout(r, 1500));
+      p = await findSeat();
+    }
+    if (!p) {
+      // plans are ground truth: resting TP/SL orders die with their
+      // position (or get swept by the caller's free-first flow), so live
+      // plans = seat open but position/list is hiding it — seen flickering
+      // for minutes here. A reduceOnly market order can never OPEN, so
+      // fire it sized off the loss-side plan (covers the full seat); if
+      // the seat's truly gone the venue rejects, which is the honest
+      // error either way. Silent "already flat" is the only wrong answer.
+      const plans = await getPlans(symbol).catch(() => null);
+      if (plans && plans.length) {
+        const loss = plans.filter((o) => /loss|moving/i.test(o.planType || ''));
+        const qty = +loss[0]?.size
+          || plans.filter((o) => /profit/i.test(o.planType || '')).reduce((a, o) => a + (+o.size || 0), 0)
+          || Math.max(...plans.map((o) => +o.size || 0));
+        const hs = (loss[0] || plans[0])?.holdSide || holdSide;
+        if (qty > 0) {
+          try {
+            return await api('POST', '/v5/order/create', {
+              body: {
+                category: CAT, symbol,
+                side: hs === 'long' ? 'Sell' : 'Buy',
+                orderType: 'Market', qty: String(qty),
+                reduceOnly: true, positionIdx: 0,
+              },
+            });
+          } catch (e) {
+            // reduceOnly rejected because there's nothing to reduce →
+            // the venue itself confirms flat; the plans were orphans.
+            // Sweep them so the ghost seat doesn't linger on the book.
+            if (/reduce.?only|110017|no position|position.*empty|empty.*position|nothing to reduce/i.test(e.message || '')) {
+              for (const o of plans) {
+                const id = String(o.orderId || '');
+                if (!id || id.startsWith('bbpos:')) continue;
+                await api('POST', '/v5/order/cancel', {
+                  body: { category: CAT, symbol, orderId: id },
+                }).catch(() => {});
+              }
+              return { ok: true };
+            }
+            return { ok: false, error: `invisible-close ${e.message.slice(0, 70)}` };
+          }
+        }
+        return { ok: false, error: `seat-invisible: ${plans.length} live plans` };
+      }
+      return { ok: true }; // no seat, no plans — truly flat
+    }
     return api('POST', '/v5/order/create', {
       body: {
         category: CAT,

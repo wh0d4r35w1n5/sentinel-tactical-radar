@@ -1,10 +1,11 @@
 // exchange/bitget.mjs — Bitget USDT-M futures adapter.
 // Extracted verbatim from bitget-exec.mjs — same endpoints, same wire shapes,
 // same paptrading demo header. The interface returned here is what the
-// executor consumes; bybit.mjs returns identical shapes.
+// executor consumes.
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { createEntryGuard, readJson, ROOT, validateRiskPolicy } from '../execution-risk.mjs';
+import { declaredManual, handsOff, MUTATING_PATHS } from '../hands-off.mjs';
 
 export function makeBitget({ key, secret, pass, mode } = {}) {
   const HOST = 'https://api.bitget.com';
@@ -58,22 +59,123 @@ export function makeBitget({ key, secret, pass, mode } = {}) {
       }
     }
   }
-  const api = (method, reqPath, options = {}) =>
-    entryGuard.run(method, reqPath, options.body, () => transport(method, reqPath, options));
+  // ---- HANDS-OFF WRITE GATE (operator order 2026-12-04) ------------------
+  // EVERY manual trade (operator app/web open) and EVERY boosted voucher trade
+  // (Bitget grant/coupon margin) is NEVER touched by any machine lane — no
+  // stop, no TP, no plan cancel, no trim, no close, no leverage change. The
+  // machine's OWN seats (proven api provenance) stay fully covered. This gate
+  // sits on the single transport boundary every lane shares, so a lane that
+  // forgets the doctrine still cannot write to a hands-off seat. The MSTR
+  // boosted-voucher long (2026-12-04) burned its voucher credit to a machine
+  // write; unknown ownership therefore fails CLOSED.
+  const MUTATING = MUTATING_PATHS;
+  const seatSideOf = (p) => {
+    const s = String(p?.holdSide ?? p?.side ?? '').toLowerCase();
+    return s === 'long' || s === 'buy' ? 'long' : (s === 'short' || s === 'sell' ? 'short' : '');
+  };
+  let truth = { at: 0, pos: null, ledger: [], seats: {} };
+  const truthNow = async () => {
+    if (Date.now() - truth.at < 2000 && truth.pos) return truth;
+    const pos = await transport('GET', '/api/v2/mix/position/all-position',
+      { qs: `productType=${PRODUCT}&marginCoin=${MARGIN_COIN}` }).catch(() => null);
+    truth = {
+      at: Date.now(),
+      pos: Array.isArray(pos) ? pos : null,
+      ledger: readJson(path.join(ROOT, 'api', 'live-ledger.json'), true)?.entriesLog || [],
+      seats: readJson(path.join(ROOT, 'state', 'machine-seats.json'), true) || {},
+    };
+    return truth;
+  };
+  // per-seat fill proof: the symbol's own fills from the seat's open time, so
+  // account-wide churn can never evict the proof that a seat is the machine's.
+  let fillCache = { key: '', at: 0, rows: [] };
+  async function fillsFor(symbol, since) {
+    const key = `${symbol}:${since}`;
+    if (fillCache.key === key && Date.now() - fillCache.at < 2000) return fillCache.rows;
+    const fd = await transport('GET', '/api/v2/mix/order/fills',
+      { qs: `productType=${PRODUCT}&symbol=${symbol}&startTime=${since}&limit=100` }).catch(() => null);
+    const fl = fd?.fillList || fd?.fills || fd;
+    fillCache = { key, at: Date.now(), rows: Array.isArray(fl) ? fl : [] };
+    return fillCache.rows;
+  }
+  async function assertHandsOff(reqPath, body = {}) {
+    const symbol = String(body.symbol || '').toUpperCase();
+    const t = await truthNow();
+    if (!t.pos) throw new Error(`hands-off: position truth unavailable — refusing ${reqPath} ${symbol || '(no seat)'}`);
+    if (!symbol) {
+      // an account-wide money write (the futures→spot sweep) can starve a
+      // manual seat's margin without closing it: every open seat on the book
+      // must be machine-proven, exactly like the bybit transfer gate.
+      const declared = declaredManual();
+      for (const p of t.pos.filter((p) => +p.total > 0)) {
+        const why = handsOff(p, { declared, seats: t.seats, ledger: t.ledger, fills: null });
+        if (why) throw new Error(`hands-off: ${reqPath} — ${p.symbol} ${p.holdSide || p.side} — ${why} seat — refusing an account-wide money write`);
+      }
+      return;
+    }
+    const open = t.pos.filter((p) => String(p.symbol).toUpperCase() === symbol && +p.total > 0);
+    if (!open.length) return; // nothing open on this symbol: a fresh machine entry
+    // seat-scoped when the write names a side (place-tpsl, close-positions) so
+    // a manual BTC long cannot disarm the machine's own BTC short in hedge;
+    // symbol-wide writes (set-leverage, plan cancels without a side) check all.
+    // reduceOnly closes carry the ORDER side (sell closes a long), never a
+    // seat side — classifying by it let a one-way close through untouched.
+    const reduce = String(body.reduceOnly || '').toUpperCase() === 'YES';
+    const want = reduce ? '' : seatSideOf(body);
+    const target = want ? open.filter((p) => seatSideOf(p) === want) : open;
+    if (!target.length) return;
+    const since = Math.min(...target.map((p) => +p.cTime || Date.now())) - 5000;
+    const fills = await fillsFor(symbol, since);
+    const declared = declaredManual();
+    for (const p of target) {
+      const why = handsOff(p, { declared, seats: t.seats, ledger: t.ledger, fills });
+      if (why) throw new Error(`hands-off: ${symbol} ${p.holdSide || p.side} — ${why} seat (cTime ${p.cTime}${+p.grant > 0 ? `, grant ${p.grant}` : ''}) — never touched`);
+    }
+  }
+  const api = async (method, reqPath, options = {}) => {
+    // The operator's OWN hand (2026-12-04): the dashboard close button spawns
+    // close-seat-venue.mjs, which sets SENTINEL_OPERATOR_CLOSE=1 inside that
+    // process only — no unit, .env or lane carries it. The hands-off gate
+    // protects manual/boosted seats from MACHINE lanes; the operator clicking
+    // ✕ on their own seat must work, and close-positions is a reduceOnly
+    // flatten (it can never open a position). Every other mutation, including
+    // this process's plan cancels, still passes the gate.
+    if (process.env.SENTINEL_OPERATOR_CLOSE === '1'
+        && method === 'POST' && reqPath === '/api/v2/mix/order/close-positions')
+      return entryGuard.run(method, reqPath, options.body, () => transport(method, reqPath, options));
+    if (method === 'POST' && MUTATING.includes(reqPath))
+      await assertHandsOff(reqPath, options.body || {});
+    return entryGuard.run(method, reqPath, options.body, () => transport(method, reqPath, options));
+  };
   const getPos = () =>
     api('GET', '/api/v2/mix/position/all-position', {
       qs: `productType=${PRODUCT}&marginCoin=${MARGIN_COIN}`,
-    });
+    }).then((rows) => (Array.isArray(rows) ? rows : []).map((p) => ({
+      ...p,
+      // bitget exposes holdSide only ('long'/'short' hedge, 'buy'/'sell'
+      // oneway) — armor/loops key on .side; undefined side made every
+      // seat compute sgn=-1 (longs treated as shorts -> 400172 on tpsl).
+      side: (p.holdSide === 'long' || p.holdSide === 'buy') ? 'long' : 'short',
+    })));
   const getAccount = async () => {
     const rows = await api('GET', '/api/v2/mix/account/accounts', {
       qs: `productType=${PRODUCT}`,
     });
     const acc = (rows || []).find((a) => a.marginCoin === MARGIN_COIN) || {};
+    const eq = +(acc.usdtEquity ?? acc.equity ?? acc.available ?? 0);
+    // unionTotalMargin = exchange-consolidated total: margin equity PLUS coin
+    // bags parked in the account's assetList (BGB etc.) that usdtEquity
+    // excludes. The app's "total assets" reads union — equity alone
+    // undercounted Bot1 by the bag value (~$0.72 on 2026-11-10). Additive
+    // fields only: callers sizing on .equity are unchanged.
+    const union = +(acc.unionTotalMargin || 0);
     return {
-      equity: +(acc.usdtEquity ?? acc.equity ?? acc.available ?? 0),
+      equity: eq,
       available: +(acc.available ?? 0),
       isoMax: +acc.isolatedMaxAvailable,
       crossMax: +acc.crossedMaxAvailable,
+      unionEquity: union,
+      assetUsd: union > eq ? +(union - eq).toFixed(4) : 0,
     };
   };
   // pending-plan query REQUIRES planType — 'profit_loss' is the umbrella that
@@ -134,7 +236,7 @@ export function makeBitget({ key, secret, pass, mode } = {}) {
       body: {
         symbol, productType: PRODUCT, marginMode: 'isolated', marginCoin: MARGIN_COIN,
         size: String(size), side, orderType: 'limit', price: String(price),
-        timeInForceValue: 'post_only',
+        force: 'post_only',
         ...(POS_MODE === 'hedge' ? { tradeSide: 'open' } : {}),
         ...extra,
       },
@@ -250,6 +352,7 @@ export function makeBitget({ key, secret, pass, mode } = {}) {
         minTradeNum: +c.minTradeNum || 0,
         minTradeUSDT: +c.minTradeUSDT || 0,
         maxLev: +c.maxLever || 0,
+        isRwa: c.isRwa === 'YES',
       };
     return m;
   }

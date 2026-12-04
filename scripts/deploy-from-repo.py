@@ -14,6 +14,26 @@ try:
     g('fetch', 'origin', 'main', '-q'); g('reset', '--hard', 'origin/main', '-q')
     head = g('log', '-1', '--format=%h %s').stdout.strip(); print('repo', head)
     sha = lambda p: hashlib.sha1(open(p, 'rb').read()).hexdigest()
+    # HANDS-OFF PRESERVATION (operator order 2026-12-04): a repo snapshot must
+    # never downgrade the safety gate. origin/main was behind the box (Nov 5)
+    # with an ungated exchange/bitget.mjs and no hands-off.mjs — the official
+    # deploy would have silently removed the protection. The deployed gate wins:
+    # copy it forward into the repo checkout before the diff walk, so a deploy
+    # can only ever move the gate FORWARD.
+    keep = ['scripts/hands-off.mjs', 'scripts/close-seat-venue.mjs', 'scripts/seat-close.py',
+            'scripts/exchange/bitget.mjs', 'scripts/exchange/bybit.mjs',
+            'scripts/bitget-watch.mjs', 'scripts/liq-guard.mjs', 'scripts/bitget-exec.mjs',
+            'scripts/demo-armor.mjs', 'scripts/deploy-loop.mjs',
+            'tests/adapter-gate.test.mjs', 'tests/hands-off.test.mjs', 'tests/machine-seat-pin.test.mjs',
+            'tests/gate-wiring.test.mjs']
+    kept = []
+    for rel in keep:
+        src, dst = os.path.join(ROOT, rel), os.path.join(PB, rel)
+        if os.path.exists(src) and (not os.path.exists(dst) or sha(src) != sha(dst)):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+            kept.append(rel)
+    if kept: print('preserved the deployed gate over the repo snapshot:', ', '.join(kept))
     changed = []
     for dp, dn, fn in os.walk(PB):
         dn[:] = [d for d in dn if d not in ('node_modules', '.git', 'api', 'state', 'vendor', 'retired')]
@@ -33,7 +53,11 @@ try:
         if chk and subprocess.run(chk, capture_output=True).returncode:
             if os.path.exists(f'{bdir}/{rel}'): shutil.copy2(f'{bdir}/{rel}', dst)
             print('SYNTAX FAIL - kept server version:', rel)
-    open(f'{ROOT}/api/last-deploy.json', 'w').write('{"at": "%s", "repo": "%s", "files": %d}' % (TS, head.replace('"', "'"), len(changed)))
+    # the gate must still be deployed and still be imported by the adapter
+    gate_ok = os.path.exists(f'{ROOT}/scripts/hands-off.mjs') and \
+        'hands-off.mjs' in open(f'{ROOT}/scripts/exchange/bitget.mjs', encoding='utf-8', errors='replace').read()
+    if not gate_ok: print('GATE FAIL - the deployed adapter no longer imports the gate')
+    open(f'{ROOT}/api/last-deploy.json', 'w').write('{"at": "%s", "repo": "%s", "files": %d, "gate": %s}' % (TS, head.replace('"', "'"), len(changed), 'true' if gate_ok else 'false'))
     subprocess.run(['systemctl', 'restart', 'sentinel-rapid'])
     subprocess.run([sys.executable, f'{ROOT}/scripts/code-drift.py'])
     print('deployed', len(changed), 'file(s); backups in', bdir, '; sentinel-rapid restarted; live-exec picks it up next loop')

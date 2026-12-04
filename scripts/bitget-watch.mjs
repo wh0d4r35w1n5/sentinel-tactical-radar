@@ -1,5 +1,8 @@
-// bitget-watch.mjs — protection-only Bitget watcher. NEVER enters, closes,
-// or resizes positions. Every cycle it guarantees each open Bitget position
+// bitget-watch.mjs — protection-only Bitget watcher. NEVER enters or resizes
+// positions; the ONLY close it may send is the dead-seat stall-exit on
+// execution seats (operator order 2026-11-17 — the exec's stall-exit can't
+// see execution seats because they're foreign to its managed lane). Every
+// cycle it guarantees each open Bitget position
 // carries, engine-style (mirrors bitget-exec's rules):
 //   1. exactly ONE whole-position stop (pos_loss), band-clamped:
 //        stopPct = max(1.2, min(liqPct*0.7, 5))
@@ -20,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './load-env.mjs';
 import { makeExchange } from './exchange/index.mjs';
+import { machineProof, pinMachineSeat, isBoosted } from './hands-off.mjs';
 import { executionSeat, protectRiskSeat } from './risk-entry.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -28,7 +32,7 @@ const MIN_TRANCHE = +(process.env.EXEC_MIN_TRANCHE_USD || 25);
 const TAG = () => `[bw ${new Date().toISOString().slice(11, 19)}]`;
 
 // This watcher's entire identity: Bitget LIVE, no matter what .env says.
-const X = makeExchange({ ...process.env, SENTINEL_EXCHANGE: 'bitget', SENTINEL_EXEC: 'live' });
+const X = makeExchange({ SENTINEL_EXCHANGE: 'bitget', SENTINEL_EXEC: 'live', ...process.env });
 if (typeof X.hasCreds === 'boolean' && !X.hasCreds) {
   console.error(TAG(), 'FATAL: Bitget live credentials missing from env — exiting so systemd surfaces it');
   process.exit(1);
@@ -46,6 +50,35 @@ const loadRR = () => {
     if (Array.isArray(c.mults) && Array.isArray(c.alloc) && c.mults.length === c.alloc.length) return c;
   } catch {}
   return DEFAULT_RR;
+};
+
+// dead-seat stall-exit for execution seats — mirrors the exec's managed-lane
+// rule (bitget-exec.mjs ~2353): seat older than STALL_MIN that never showed
+// STALL_MFE favor and sits inside ~0.2% of margin is dead capital; close it
+// for ~fees instead of donating the stop distance. Manual seats never reach
+// the executionSeat branch (manualSet continues earlier in the loop).
+const STALL_EXIT_ON = process.env.SENTINEL_STALL_EXIT === '1';
+const STALL_MIN_MS = +(process.env.SENTINEL_STALL_MIN || 45) * 60e3;
+const STALL_MFE_PCT = +(process.env.SENTINEL_STALL_MFE_PCT || 0.35);
+
+// per-symbol RR overrides — state/rr-overrides.json {SYM:{absPct,alloc,mults,moon}}.
+// Proven high-vol seats (rockets) get extended ladders to +30% while quiet
+// seats keep the global early-banking grid. Read live per call — no restart.
+const rrFor = (rr, sym) => {
+  let out = rr;
+  // auto layer first (lowest precedence): high-ATR symbols flagged by
+  // autoimprove get the extended rocket grid automatically.
+  try {
+    const a = (JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'rr-overrides-auto.json'), 'utf8')) || {})[sym];
+    if (a && typeof a === 'object' && Array.isArray(a.absPct) && Array.isArray(a.alloc)) out = { ...out, ...a };
+  } catch {}
+  // manual layer wins: operator/designated overrides beat the auto flag.
+  try {
+    const ov = (JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'rr-overrides.json'), 'utf8')) || {})[sym];
+    if (ov && typeof ov === 'object' && Array.isArray(ov.absPct) && Array.isArray(ov.alloc))
+      out = { ...out, ...ov };
+  } catch {}
+  return out;
 };
 
 const roundTo = (x, dec) => +x.toFixed(dec);
@@ -72,14 +105,8 @@ const loadManual = () => {
   return s;
 };
 
-// MANUAL-STOP-1 (2026-10-19 operator order): manual seats get exactly ONE
-// catastrophic pos_loss ~1.2% inside liquidation — the ONLY machine write
-// allowed. Any loss plan already present (his own counts) = we place
-// nothing. Ours is tracked in manual-stop-track.json so only rows we
-// placed can be re-placed if liq drifts across them.
 const MAN_STOP_BUF = 0.012;
-const mstRead = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'manual-stop-track.json'), 'utf8')); } catch { return {}; } };
-const mstWrite = (o) => { try { fs.writeFileSync(path.join(ROOT, 'state', 'manual-stop-track.json'), JSON.stringify(o)); } catch {} };
+const commodReg = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'commod-24h.json'), 'utf8')) || {}; } catch { return {}; } };
 
 // band-clamped stop + move-lock, per side. Returned px is guaranteed above
 // liq for longs / below liq for shorts whenever liq > 0 (0.75-of-band rule).
@@ -95,12 +122,19 @@ function desiredSl(pos, dec) {
   try {
     const ov = JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'stop-override.json'), 'utf8')) || {};
     const o = ov[pos.symbol];
-    if (o && +o.stopPct > stopPct) stopPct = +o.stopPct; // operator-set floor: widen only, never a retreat
+    if (o && +o.at >= +pos.cTime && +o.stopPct > stopPct) stopPct = +o.stopPct; // operator-set floor: widen only, never a retreat — seat-bound via at>=cTime (Claude c=72: stale entries silently widened fresh seats)
   } catch {}
   let px = long ? ceilTick(entry * (1 - stopPct / 100), dec) : floorTick(entry * (1 + stopPct / 100), dec);
   const mark = size > 0 ? entry + (long ? 1 : -1) * (upl / size) : entry;
   const movePct = ((long ? mark - entry : entry - mark) / entry) * 100;
   let peakPct = movePct;
+  // seat-bound favourable peak from k2-peak.json — the SAME record the TP
+  // ladder consumes (seatPeakPct). Without it the stop's profit-lock
+  // disarms on retrace while rungs already banked: CXMT peaked +2.45%
+  // (verified in k2-peak.json) yet closed -.34 because liq-guard's
+  // peakFav was never armed for the seat (2026-11-12). Guard peakFav
+  // stays as a secondary source below.
+  try { const sp = seatPeakPct(pos, mark); if (sp > peakPct) peakPct = sp; } catch {}
   try {
     const gv = JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'liq-guard.json'), 'utf8')) || {};
     const prow = (gv.positions || {})[`${pos.symbol}:${pos.holdSide}`] || {};
@@ -113,11 +147,31 @@ function desiredSl(pos, dec) {
     }
   } catch {}
   const clearPx = mark > 0 ? (long ? floorTick(mark * (1 - 0.0015), dec) : ceilTick(mark * (1 + 0.0015), dec)) : 0;
+  // non-conforming wind-down (operator order 2026-11-08): seats the exec
+  // flagged dust/denied/over-tier floor their stop at the fee-cover line
+  // the moment it's placeable — they exit the first time they can close
+  // profitably after round-trip fees (~0.25% floor > ~0.12% RT toll).
+  // Seat-bound on cTime — a flag never jumps to a fresh seat on the symbol.
+  try {
+    const ncf = JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'nonconforming-seats.json'), 'utf8')) || {};
+    const fl = ncf[`${pos.symbol}:${pos.holdSide}`];
+    if (fl && +fl.cTime === +pos.cTime && entry > 0) {
+      const floorPct = +(process.env.BW_FLAG_FLOOR_PCT || 0.25);
+      const fpx = long ? ceilTick(entry * (1 + floorPct / 100), dec) : floorTick(entry * (1 - floorPct / 100), dec);
+      if (long ? fpx <= clearPx : fpx >= clearPx) px = long ? Math.max(px, fpx) : Math.min(px, fpx);
+    }
+  } catch {}
   // zero-risk asap (operator order 2026-11-02): engage the lock once favor
   // clears the round-trip fee toll (~0.3%), not at +1.5% — fees bank first,
   // then the ratchet carries the runner. Floor +0.2% ≈ taker RT + slip.
-  if (peakPct >= 0.35) {
-    const lockPct = Math.max(0.2, 0.55 * peakPct);
+  if (peakPct >= +(process.env.BW_LOCK_PEAK_PCT || 0.25)) {
+    // tiered giveback (operator mandate 2026-11-08 — bank profit regularly
+    // BEFORE the rungs when smart): the measured distribution is sub-1.2%
+    // favors that die before rung 1 — lock 2/3 of those; real runners keep
+    // the 55% giveback so the trend can breathe.
+    const give = peakPct < 1.2 ? +(process.env.BW_GIVEBACK_SMALL || 0.66)
+                              : +(process.env.BW_GIVEBACK_BIG || 0.55);
+    const lockPct = Math.max(+(process.env.BW_LOCK_FLOOR_PCT || 0.2), give * peakPct);
     const lock = long ? ceilTick(entry * (1 + lockPct / 100), dec) : floorTick(entry * (1 - lockPct / 100), dec);
     // placeable-only: a lock the mark already crossed can't rest — clamping
     // it to mark-0.15% arms a hair-trigger that dies on noise. Skip, don't
@@ -134,10 +188,72 @@ function desiredSl(pos, dec) {
   return { px, stopPct, liqPct, movePct, mark };
 }
 
+// CONSUMED-RUNG MEMORY (2026-11-12 payoff-leak fix): the ladder used to be
+// stateless — after rung 1 filled, the next dip under it made the leg
+// placeable again and it re-armed at the SAME price, selling another slice
+// each oscillation (NBIS sold 0.01 @151.84 x3 and @152.8 x3 in 30min).
+// Winners got distributed at rung-1 prices and never reached rungs 3-9.
+// Now: a seat-bound favourable peak (max of polled mark and every close
+// fill since the seat opened) marks rungs at/below it CONSUMED for the
+// life of the seat; remaining size is renormalised over the unconsumed
+// rungs + moon. A rung banks once per seat, then the tape must reach the
+// next level to pay again.
+const PEAK_FILE = path.join(ROOT, 'state', 'k2-peak.json');
+let peakMem = null;
+const peakLoad = () => { if (peakMem) return peakMem; try { peakMem = JSON.parse(fs.readFileSync(PEAK_FILE, 'utf8')) || {}; } catch { peakMem = {}; } return peakMem; };
+const peakSave = () => { try { const t = PEAK_FILE + '.tmp'; fs.writeFileSync(t, JSON.stringify(peakMem || {})); fs.renameSync(t, PEAK_FILE); } catch {} };
+let fillsCache = { at: 0, rows: [] };
+const closeFillsFor = (sym, sinceMs) => {
+  if (Date.now() - fillsCache.at > 20_000) {
+    try {
+      const f = JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'real-fills.json'), 'utf8'));
+      fillsCache = { at: Date.now(), rows: Array.isArray(f) ? f : (f.fills || f.rows || []) };
+    } catch { fillsCache = { at: Date.now(), rows: fillsCache.rows }; }
+  }
+  return fillsCache.rows.filter((x) => x.symbol === sym && x.tradeSide === 'close' && +x.ts >= sinceMs && +x.price > 0);
+};
+function seatPeakPct(pos, mark) {
+  const entry = +pos.openPriceAvg;
+  const long = pos.holdSide === 'long';
+  const ct = +pos.cTime || 0;
+  if (!(entry > 0)) return 0;
+  const fav = (px) => ((long ? px - entry : entry - px) / entry) * 100;
+  const m = peakLoad();
+  const k = `${pos.symbol}:${pos.holdSide}`;
+  let row = m[k];
+  if (!row || +row.cTime !== ct) row = { cTime: ct, peakPct: -Infinity };
+  let pk = +row.peakPct;
+  if (mark > 0) pk = Math.max(pk, fav(mark));
+  // close fills prove the tape reached that price (a rung trigger is a wick
+  // the 10s poll can miss). Only profitable closes — a stop fill is not a
+  // favourable peak.
+  for (const f of closeFillsFor(pos.symbol, ct)) if (+f.profit > 0) pk = Math.max(pk, fav(+f.price));
+  if (pk !== +row.peakPct) { m[k] = { cTime: ct, peakPct: +pk.toFixed(4), at: Date.now() }; peakSave(); }
+  return Number.isFinite(pk) ? pk : 0;
+}
+
 function desiredLegs(pos, rr, stopPct, dec, sizeDec, mark, contractSizeStep = 0, contractMinSize = 0) {
+  rr = rrFor(rr, pos.symbol);
   const entry = +pos.openPriceAvg;
   const size = +pos.total;
   const long = pos.holdSide === 'long';
+  const peakPct = seatPeakPct(pos, mark);
+  const base0 = Math.max(2 * stopPct, 2);
+  const pctOf = (i) => (Array.isArray(rr.absPct) && rr.absPct[i] != null ? rr.absPct[i] : base0 * rr.mults[i]);
+  const keep = [];
+  for (let i = 0; i < rr.mults.length; i++) if (pctOf(i) > peakPct + 0.02) keep.push(i);
+  if (keep.length < rr.mults.length) {
+    const remA = keep.reduce((s, i) => s + rr.alloc[i], 0);
+    const moon = Math.max(0, +rr.moon || (1 - rr.alloc.reduce((s, x) => s + x, 0)));
+    const sc = remA + moon > 0 ? 1 / (remA + moon) : 0;
+    rr = {
+      ...rr,
+      absPct: keep.map(pctOf),
+      mults: keep.map((i) => rr.mults[i]),
+      alloc: keep.map((i) => rr.alloc[i] * sc),
+    };
+    if (!keep.length) { const r = []; r.allConsumed = true; return r; }
+  }
   const cum = [0];
   let a = 0;
   for (const f of rr.alloc) { a = +(a + f).toFixed(8); cum.push(a); }
@@ -204,7 +320,6 @@ function desiredLegs(pos, rr, stopPct, dec, sizeDec, mark, contractSizeStep = 0,
 
 const reportedUnsplittable = new Set();
 const reportedHandsOff = new Set();
-const clearedManual = new Map();
 const reportedFitFloor = new Set();
 const legsMatch = (rows, legs, dec, sp) => {
   if (rows.length !== legs.length) return false;
@@ -242,12 +357,36 @@ async function reconcileK2TakeProfits(p, rr, dec, sizeDec, rows, actions, errors
     +cmCache?.[p.symbol]?.sizeMultiplier || 0,
     Math.max(+cmCache?.[p.symbol]?.minTradeNum || 0, learnedMinSlice(p.symbol)));
   const legRows = rows.filter((r) => r.planType === 'profit_plan');
+  // every rung already banked this seat: the remainder is the moon bag —
+  // it rides the ratcheted stop, never a re-armed low rung.
+  if (!legs.length && legs.allConsumed) {
+    if (legRows.length) { await cancelRows(p.symbol, legRows); errors.push(`${p.symbol}: all rungs consumed — pruned ${legRows.length} stale leg(s), moon rides the stop`); }
+    return;
+  }
   if (legs.length) {
-    if (!legsMatch(legRows, legs, dec, Math.pow(10, sizeDec))) {
-      await cancelRows(p.symbol, legRows);
+    const sp2 = Math.pow(10, sizeDec);
+    // diff-patch, never rebuild: match each desired leg to a resting row
+    // within tolerance, place ONLY the missing, prune ONLY the orphans, and
+    // leave matched legs untouched. The old mismatch → full teardown →
+    // re-place churned ~15 ladders/min (452 teardowns/30min, 2026-11-08)
+    // every time a boundary rung flapped across the mark's 0.02% filter.
+    const used = new Set();
+    const missing = [];
+    for (const l of legs) {
+      const i = legRows.findIndex((r, k) => !used.has(k)
+        && Math.abs(+r.triggerPrice - l.px) <= Math.max(2 * 10 ** -dec, l.px * 0.003)
+        && Math.round(Math.abs((+r.size || 0) - l.size) * sp2) === 0);
+      if (i < 0) missing.push(l); else used.add(i);
+    }
+    const orphans = legRows.filter((_, k) => !used.has(k));
+    if (orphans.length) {
+      await cancelRows(p.symbol, orphans);
+      errors.push(`${p.symbol}: pruned ${orphans.length} orphan TP leg(s)`);
+    }
+    if (missing.length) {
       let placed = 0, fold = 0;
       const legsEff = [];
-      for (const l of legs) {
+      for (const l of missing) {
         const want = +(l.size + fold).toFixed(sizeDec);
         try {
           await X.planOrder(p.symbol, 'profit_plan', String(l.px), String(want), p.holdSide, p.marginMode);
@@ -265,20 +404,25 @@ async function reconcileK2TakeProfits(p, rr, dec, sizeDec, rows, actions, errors
       }
       // folded tail still banks: a whole-position pos_profit at the last
       // rung's price covers every unfilled share (size 0 = all remaining).
+      // Dedupe against the FULL row set — checking the profit_plan-filtered
+      // legRows for pos_profit is always false and would stack a new tail
+      // every pass (latent bug in the rebuild path).
       if (fold > 0) {
         const lastPx = legs[legs.length - 1].px;
         try {
-          if (!legRows.some((r) => r.planType === 'pos_profit')) {
+          if (!rows.some((r) => r.planType === 'pos_profit')) {
             await X.planOrder(p.symbol, 'pos_profit', String(lastPx), '0', p.holdSide, p.marginMode);
-            legsEff.push({ px: lastPx, size: fold });
             errors.push(`${p.symbol}: K2 folded tail ${round(fold, sizeDec)} → whole-position TP @ ${lastPx}`);
           }
         } catch (e) { errors.push(`${p.symbol}: K2 folded-tail TP failed: ${e.message.slice(0, 100)}`); }
       }
       const check = await X.getPlans(p.symbol).catch(() => null);
-      if (check === null || !legsMatch(check.filter((r) => r.planType === 'profit_plan'), legsEff.length ? legsEff : legs, dec, Math.pow(10, sizeDec)))
-        errors.push(`${p.symbol}: K2 TP ladder verification failed`);
-      if (placed) actions.push(`${p.symbol}: K2 TP ladder armed ${placed}/${legs.length} configured rungs`);
+      const planRows = (check || []).filter((r) => r.planType === 'profit_plan');
+      const ok = check !== null && (legsEff.length ? legsEff : missing).every((l) => planRows.some((r) =>
+        Math.abs(+r.triggerPrice - l.px) <= Math.max(2 * 10 ** -dec, l.px * 0.003)
+        && Math.round(Math.abs((+r.size || 0) - l.size) * sp2) === 0));
+      if (!ok) errors.push(`${p.symbol}: K2 TP ladder verification failed`);
+      if (placed) actions.push(`${p.symbol}: K2 TP ladder patched +${placed} rung(s) (${legs.length} desired)`);
     }
     return;
   }
@@ -335,15 +479,22 @@ const learnedMinSlice = (sym) => {
 // lacks a symbol). Price grid from the live ticker string: the exchange
 // formats markPrice to the tick, so the fraction length IS the grid.
 const fracLen = (v) => { const s = String(v); const i = s.indexOf('.'); return i < 0 ? 0 : s.slice(i + 1).length; };
-const decCache = {}; // sym -> price decimals
+// sym -> price decimals. Cache ONLY a real grid: a transient ticker miss
+// used to pin the 2dp fallback for the whole session (5dp triggers -> Bitget
+// 40808, ladder legs floored to zero). A miss now costs one cycle.
+const decCache = {};
 const priceDecOf = async (sym) => {
+  if (Number.isFinite(decCache[sym])) return decCache[sym];
   try {
     const t = await X.ticker(sym);
     const row = Array.isArray(t) ? t[0] : t;
     const px = row?.markPrice || row?.lastPr || row?.lastPrice;
-    if (px) return Math.min(8, fracLen(px));
+    if (px) {
+      decCache[sym] = Math.min(8, fracLen(px));
+      return decCache[sym];
+    }
   } catch {}
-  return 2; // sane last resort for USDT-perp grids (better than 5dp garbage)
+  return 2; // this cycle only — retried next cycle
 };
 const readHeartbeat = () => {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'bitget-watch.json'), 'utf8')); } catch { return null; }
@@ -363,20 +514,29 @@ async function cycle() {
   // the map actually arrives.
   if (!cmCache || !Object.keys(cmCache).length) cmCache = await X.contractMap().catch(() => ({}));
   const pos = await X.getPos().catch((e) => { throw new Error(`getPos: ${e.message}`); });
-  const open = new Map(pos.filter((p) => +p.total > 0).map((p) => [p.symbol, p]));
+  // hedge-mode (2026-11-14): key open seats by symbol:side — a long close
+  // must never collapse a held short's bookkeeping or vice versa.
+  const open = new Map(pos.filter((p) => +p.total > 0).map((p) => [`${p.symbol}:${p.holdSide}`, p]));
+  const openSyms = new Set([...open.keys()].map((k) => k.split(':')[0]));
   const actions = [];
   const errors = [];
 
   // orphan sweep: plans AND resting TP limits on symbols that went flat
   // since last cycle
   const prev = readHeartbeat();
-  for (const sym of prev?.flatWatched || []) {
-    if (open.has(sym)) continue;
+  for (const key of prev?.flatWatched || []) {
+    const [sym, deadSide] = String(key).split(':');
+    if (open.has(key)) continue;
+    if (!deadSide && openSyms.has(key)) continue; // old-format heartbeat key
+    const symFlat = !openSyms.has(sym);
     try {
       const rows = await X.getPlans(sym).catch(() => []);
-      if (rows.length) { await cancelRows(sym, rows); actions.push(`${sym}: swept ${rows.length} orphan plan(s) after flat`); }
+      // hedge-safe: only the dead side's plans; unlabelled rows only when
+      // the whole symbol is flat — never the live side's armor.
+      const sweepable = rows.filter((r) => r.holdSide ? r.holdSide === deadSide : symFlat);
+      if (sweepable.length) { await cancelRows(sym, sweepable); actions.push(`${key}: swept ${sweepable.length} orphan plan(s) after flat`); }
       const pend = await X.pendingOrders(sym).catch(() => []);
-      const orphans = pend.filter((o) => /^vtp-/.test(String(o.clientOid || '')));
+      const orphans = pend.filter((o) => /^vtp-/.test(String(o.clientOid || '')) && (o.holdSide ? o.holdSide === deadSide : symFlat));
       for (const o of orphans) {
         const oid = o.orderId || o.id;
         if (oid) await X.cancelOrder(sym, String(oid)).catch(() => {});
@@ -386,7 +546,7 @@ async function cycle() {
       // quote/setup bid left over from before the close fills inside the gap
       // between close and the exec's gate-time sweep (SOL re-opened ~90s
       // post-flat through exactly this window). Kill them at the transition.
-      const deadBids = pend.filter((o) => String(o.reduceOnly || '').toUpperCase() !== 'YES' && o.tradeSide !== 'close');
+      const deadBids = symFlat ? pend.filter((o) => String(o.reduceOnly || '').toUpperCase() !== 'YES' && o.tradeSide !== 'close') : [];
       for (const o of deadBids) {
         const oid = o.orderId || o.id;
         if (oid) await X.cancelOrder(sym, String(oid)).catch(() => {});
@@ -411,19 +571,20 @@ async function cycle() {
   let recentCloses = {};
   try { recentCloses = JSON.parse(fs.readFileSync(rcPath, 'utf8')); } catch { }
   let rcDirty = false;
-  for (const sym of prev?.flatWatched || []) if (!open.has(sym) && !cd[sym]) { cd[sym] = Date.now() + COOLDOWN_MS; recentCloses[sym] = Date.now(); rcDirty = true; }
+  for (const key of prev?.flatWatched || []) if (!open.has(key) && !cd[key]) { cd[key] = Date.now() + COOLDOWN_MS; recentCloses[key] = Date.now(); rcDirty = true; }
   for (const [s2, t2] of Object.entries(recentCloses)) if (Date.now() - t2 > 2 * COOLDOWN_MS) { delete recentCloses[s2]; rcDirty = true; }
   if (rcDirty) try { fs.writeFileSync(rcPath, JSON.stringify(recentCloses)); } catch { }
-  for (const [sym, until] of Object.entries(cd)) {
-    if (Date.now() > until || open.has(sym)) { delete cd[sym]; continue; }
+  for (const [key, until] of Object.entries(cd)) {
+    const sym = String(key).split(':')[0];
+    if (Date.now() > until || open.has(key) || openSyms.has(sym)) { delete cd[key]; continue; }
     try {
       const pend = await X.pendingOrders(sym).catch(() => []);
       const deadBids = pend.filter((o) => String(o.reduceOnly || '').toUpperCase() !== 'YES' && o.tradeSide !== 'close');
       for (const o of deadBids) {
         const oid = o.orderId || o.id;
-        if (oid) { await X.cancelOrder(sym, String(oid)).catch(() => {}); actions.push(`${sym}: swept resting entry during cooldown — bench owns ${Math.round((until - Date.now()) / 6e4)}m more`); }
+        if (oid) { await X.cancelOrder(sym, String(oid)).catch(() => {}); actions.push(`${key}: swept resting entry during cooldown — bench owns ${Math.round((until - Date.now()) / 6e4)}m more`); }
       }
-    } catch (e) { errors.push(`${sym} cooldown-sweep: ${e.message.slice(0, 100)}`); }
+    } catch (e) { errors.push(`${key} cooldown-sweep: ${e.message.slice(0, 100)}`); }
   }
 
   const manualSet = loadManual();
@@ -439,27 +600,24 @@ async function cycle() {
     const rf = await X.getFills({ limit: 50 });
     // seat-scoped provenance (2026-10-19): same fail-closed rule as the
     // guard — machine only when this seat's own opens prove api.
-    const seatsPath = path.join(ROOT, 'state', 'machine-seats.json');
-    let seats = {}; try { seats = JSON.parse(fs.readFileSync(seatsPath, 'utf8')) || {}; } catch { }
-    let seatsDirty = false;
+    // seat pins are written by pinMachineSeat (hands-off.mjs) — no local copy
     for (const p of open.values()) {
       if (manualSet.has(p.symbol)) continue;
-      const key = `${p.symbol}:${p.holdSide}`;
-      const opens = (rf || []).filter((f) => f.symbol === p.symbol && f.tradeSide === "open")
-        .sort((a, b) => +(b.cTime || b.ts || 0) - +(a.cTime || a.ts || 0));
-      const pCt = +p.cTime || 0;
-      const seatOpens = pCt > 0 ? opens.filter((f) => +(f.cTime || f.ts || 0) >= pCt - 2000) : opens.slice(0, 1);
-      const apiProven = seatOpens.length > 0 && seatOpens.every((f) => f.enterPointSource === 'api');
-      if (apiProven) {
-        if (seats[key] !== pCt) { seats[key] = pCt; seatsDirty = true; }
-      } else if (seatOpens.length === 0 && pCt > 0 && seats[key] === pCt) {
-        // proven machine seat; open rolled off the fills window
+      // a boosted voucher seat is ALWAYS the operator's — even when its
+      // fills prove api, the credit backs the margin and a loss-close burns it
+      if (isBoosted(p)) { manualSet.add(p.symbol); continue; }
+      // ONE shared rule (hands-off.mjs machineProof): the seat's OWN opens,
+      // same side, ±2s of its cTime, all api. This local rule proved ANY
+      // open on the symbol and pinned the seat at its cTime — a manual LONG
+      // was pinned by a machine api SHORT fill (the MSTR burn), live.
+      const proof = machineProof(p, { fills: rf });
+      if (proof === 'fills' || proof === 'seat') {
+        pinMachineSeat(p, rf);
       } else {
         manualSet.add(p.symbol);
-        actions.push(p.symbol + ": manual-open detected (fill src " + String(seatOpens[0] && seatOpens[0].enterPointSource || 'unproven') + ") — operator owns exits");
+        actions.push(p.symbol + ": manual-open detected (no api proof on its own side) — operator owns exits");
       }
     }
-    if (seatsDirty) try { fs.writeFileSync(seatsPath, JSON.stringify(seats)); } catch { }
   } catch {}
   // cmd-machine-manage.json - operator handover: machine owns these
   // outright (exits + future seats); override every manual-detection path.
@@ -479,6 +637,17 @@ async function cycle() {
     try { return +JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'live-ledger.json'), 'utf8'))?.equityUsd || 0; }
     catch { return 0; }
   })();
+  // excursion record for the stall check — same file/keys the exec's
+  // managed-lane stall-exit reads (state/mae-track.json, SYM:side keys).
+  let maeTrack = {};
+  try { maeTrack = JSON.parse(fs.readFileSync(path.join(ROOT, 'state', 'mae-track.json'), 'utf8')) || {}; } catch {}
+  // red-cut memory (operator order 2026-11-17: "we don't hold trades in the
+  // red — it's just not worth our time"): per-seat sustained-red timer.
+  // { "SYM:side": { cTime, since } } — since resets whenever upl recovers.
+  const RED_TRACK = path.join(ROOT, 'state', 'red-track.json');
+  let redTrack = {};
+  try { redTrack = JSON.parse(fs.readFileSync(RED_TRACK, 'utf8')) || {}; } catch {}
+  let redDirty = false;
   for (const p of open.values()) {
     try {
       const c = cmCache[p.symbol] || {};
@@ -489,7 +658,7 @@ async function cycle() {
       // cached per symbol) and size decimals from the position's own size.
       const dec = Number.isFinite(+c.pricePlace)
         ? +c.pricePlace
-        : (decCache[p.symbol] ??= await priceDecOf(p.symbol));
+        : await priceDecOf(p.symbol);
       const sizeDec = Number.isFinite(+c.sizePlace) ? +c.sizePlace : fracLen(p.total);
       const sp = Math.pow(10, sizeDec);
       const rows = await X.getPlans(p.symbol).catch((e) => null);
@@ -512,67 +681,236 @@ async function cycle() {
       // 2026-10-18: the "can only help" stop re-fit clipped ICNT+Q for
       // -$12 in 20min. Snapshot still records so a later hand-back diffs
       // cleanly.
-      if (manualSet.has(p.symbol)) {
-        // stale-plan sweep by AGE, not blanket: plans created before this
-        // seat opened are residue from a prior seat (the 11:57 Q kill) and
-        // get cancelled. Plans created AFTER the open = exec's synthesized
-        // protection, which the operator chose to keep (option 1, 12:15) —
-        // so the sweep must not touch this seat's own armed SL/TP.
-        const posCt = +p.cTime || 0;
-        const firstSight = clearedManual.get(p.symbol) !== posCt;
-        const stale = rows.filter((r) => {
-          if (!/loss|profit|moving|_plan/i.test(r.planType || '')) return false;
-          const rt = +r.cTime || +r.uTime || +r.createTime || 0;
-          return rt > 0 ? rt < posCt - 30e3 : firstSight;
-        });
-        if (stale.length) {
-          await cancelRows(p.symbol, stale);
-          actions.push(p.symbol + ": swept " + stale.length + " stale pre-seat plan(s) — synthesized protection kept");
-        }
-        clearedManual.set(p.symbol, posCt);
-        // MANUAL-STOP-1 arm/repair — the single allowed write
+      // COMMOD-24H (Claude c=30 spec, 2026-11-19): lane-owned seats — fixed
+      // 24h hold + disaster stop only. Watcher hands off ALL exits (bank/
+      // fade/red-cut/stall/TP ladder). One fallback write: no loss plan at
+      // all (lane dead) → arm the registry stop, else ~1.2% inside liq.
+      const c24row = commodReg()[p.symbol];
+      if (c24row && +c24row.cTime === +p.cTime) {
         try {
-          const mst = mstRead();
-          const mLoss = rows.filter((r) => /loss|stop|moving/i.test(r.planType || '') && (!r.holdSide || r.holdSide === p.holdSide));
-          const tk = mst[p.symbol];
-          const ours = tk && tk.seatCt === posCt && tk.side === p.holdSide && tk.trig > 0
-            ? mLoss.find((r) => Math.abs(+r.triggerPrice - tk.trig) / tk.trig < 0.004)
-            : null;
-          const mLong = p.holdSide === 'long';
-          const mMark = +p.markPrice || +p.openPriceAvg || 0;
-          const nearLiq = mLong ? liq * (1 + MAN_STOP_BUF) : liq * (1 - MAN_STOP_BUF);
-          if (liq > 0 && mMark > 0) {
-            if (ours && (mLong ? +ours.triggerPrice <= liq : +ours.triggerPrice >= liq)) {
-              // our stop drifted outside the liq line (seat resized) — re-place
-              await cancelRows(p.symbol, [ours]);
-              const t = +nearLiq.toFixed(dec);
+          const cLoss = rows.filter((r) => /loss|stop|moving/i.test(r.planType || '') && (!r.holdSide || r.holdSide === p.holdSide));
+          if (!cLoss.length) {
+            const mMark = +p.markPrice || +p.openPriceAvg || 0;
+            let t = +c24row.stopPx > 0 ? +(+c24row.stopPx).toFixed(dec) : 0;
+            if (!(t > 0) || (p.holdSide === 'long' ? t >= mMark : t <= mMark)) {
+              t = p.holdSide === 'long' ? +(liq * (1 + MAN_STOP_BUF)).toFixed(dec) : +(liq * (1 - MAN_STOP_BUF)).toFixed(dec);
+            }
+            if (liq > 0 && mMark > 0 && t > 0 && (p.holdSide === 'long' ? t < mMark : t > mMark)) {
               await X.planOrder(p.symbol, 'pos_loss', String(t), '0', p.holdSide, p.marginMode);
-              mst[p.symbol] = { trig: t, seatCt: posCt, side: p.holdSide, at: Date.now() };
-              mstWrite(mst);
-              actions.push(p.symbol + ": manual catastrophic stop re-armed @ " + t + " (~1.2% inside liq " + liq + ")");
-            } else if (!mLoss.length) {
-              const t = +nearLiq.toFixed(dec);
-              if (mLong ? t < mMark : t > mMark) {
-                await X.planOrder(p.symbol, 'pos_loss', String(t), '0', p.holdSide, p.marginMode);
-                mst[p.symbol] = { trig: t, seatCt: posCt, side: p.holdSide, at: Date.now() };
-                mstWrite(mst);
-                actions.push(p.symbol + ": manual catastrophic stop armed @ " + t + " (~1.2% inside liq " + liq + ")");
-              }
+              actions.push(`${p.symbol}: commod-24h disaster stop armed @ ${t}`);
             }
           }
-        } catch (e) { errors.push(p.symbol + ": manual-stop failed: " + String(e.message || e).slice(0, 100)); }
-        snapNext[p.symbol] = { m: +p.marginSize || 0, s: +p.total, e: +p.openPriceAvg || 0, l: liq, u: +p.unrealizedPL || 0, ct: +p.cTime || 0 };
+        } catch (e) { errors.push(`${p.symbol}: commod-24h stop failed: ${String(e.message || e).slice(0, 100)}`); }
+        // operator order 2026-11-19: staggered TP ladder on commod seats too —
+        // lane keeps 24h hold + disaster stop; rungs only bank slices, the
+        // runner still rides to the lane's own exit.
+        try { await reconcileK2TakeProfits(p, rrFor(rr, p.symbol), dec, sizeDec, rows, actions, errors); }
+        catch (e) { errors.push(`${p.symbol}: commod TP ladder failed: ${String(e.message || e).slice(0, 100)}`); }
+        snapNext[`${p.symbol}:${p.holdSide}`] = { m: +p.marginSize || 0, s: +p.total, e: +p.openPriceAvg || 0, l: liq, u: +p.unrealizedPL || 0, ct: +p.cTime || 0 };
+      }
+
+      if (manualSet.has(p.symbol)) {
+        // OPERATOR ORDER 2026-12-03 — "turn off all management for manual
+        // trades; I especially never want them closed": ZERO writes. No
+        // stale-plan sweep, no catastrophic pos_loss, no BE ratchet, no
+        // exits, no TP legs — the operator owns entry AND exit geometry.
+        // (Residual: plan orders a machine lane already resting on this
+        // symbol remain armed — see ops note; they are not touched here.)
+        snapNext[`${p.symbol}:${p.holdSide}`] = { m: +p.marginSize || 0, s: +p.total, e: +p.openPriceAvg || 0, l: liq, u: +p.unrealizedPL || 0, ct: +p.cTime || 0 };
         if (!reportedHandsOff.has(p.symbol)) {
           reportedHandsOff.add(p.symbol);
-          actions.push(p.symbol + ": manual seat — hands off except catastrophic liq stop");
+          actions.push(p.symbol + ": manual seat — ZERO machine contact (no stops, no exits, no sweeps)");
         }
         continue;
       }
 
+      // ---- RED-CUT (operator order 2026-11-17: "we don't hold trades in
+      // the red — it's just not worth our time"): a non-manual seat that
+      // stays below the red line continuously for RED_CUT_MS is scratched
+      // at market. redSince resets the moment upl recovers — only
+      // SUSTAINED red dies, so fee-noise dips and fast V-recovers survive.
+      // Covers BOTH lanes (execution seats included); manual seats never
+      // reach here (manualSet continue above).
+      // side-aware (operator 2026-11-18): shorts cut fast — squeezes
+      // accelerate; longs get room — don't cut them too early.
+      const _sh = p.holdSide === 'short';
+      const RED_CUT_MS = +(process.env[_sh ? 'SENTINEL_RED_CUT_MS_SHORT' : 'SENTINEL_RED_CUT_MS_LONG']
+        ?? process.env.SENTINEL_RED_CUT_MS ?? (_sh ? 4 * 60e3 : 14 * 60e3));
+      const RED_CUT_UPL = +(process.env[_sh ? 'SENTINEL_RED_CUT_UPL_SHORT' : 'SENTINEL_RED_CUT_UPL_LONG']
+        ?? process.env.SENTINEL_RED_CUT_UPL ?? (_sh ? -0.05 : -0.12));
+      if (RED_CUT_MS > 0) {
+        const rk = `${p.symbol}:${p.holdSide}`;
+        const uplNow = +p.unrealizedPL || 0;
+        const ctNow = +p.cTime || 0;
+        let rt = redTrack[rk];
+        if (!rt || +rt.cTime !== ctNow) rt = redTrack[rk] = { cTime: ctNow, since: 0 };
+        if (uplNow < RED_CUT_UPL) {
+          if (!rt.since) { rt.since = Date.now(); redDirty = true; }
+          else if (Date.now() - rt.since >= RED_CUT_MS) {
+            try {
+              await X.closePosition(p.symbol, p.holdSide);
+              actions.push(`red-cut ${p.symbol} ${p.holdSide}: red ${Math.round((Date.now() - rt.since) / 6e4)}min (upl $${uplNow.toFixed(2)}) — operator: red seats are not worth holding`);
+              delete redTrack[rk]; redDirty = true;
+              continue;
+            } catch (e) { errors.push(`${p.symbol} red-cut failed: ${String(e.message || e).slice(0, 100)}`); }
+          }
+        } else if (rt.since) { rt.since = 0; redDirty = true; }
+      }
+
+      // ---- BANK-NOW (operator order 2026-11-17: take profit at smart
+      // times, not just at levels — "prove it"): a seat whose favorable
+      // peak crosses BANK_PEAK_PCT while still green gets BANK_SLICE of
+      // its size market-closed immediately — realized now, not at a rung.
+      // Re-arms every +BANK_STEP_PCT of NEW peak (bankPct on the seat's
+      // k2 row) so runners keep paying as they climb. Manual seats never
+      // reach here.
+      const BANK_PEAK = +(process.env.SENTINEL_BANK_PEAK_PCT || 0.30);
+      const BANK_SLICE = +(process.env.SENTINEL_BANK_SLICE || 0.30);
+      const BANK_STEP = +(process.env.SENTINEL_BANK_STEP_PCT || 0.25);
+      const BANK_MIN_UPL = +(process.env.SENTINEL_BANK_MIN_UPL || 0.15);
+      if (BANK_SLICE > 0 && size > 0) {
+        const markNow = +p.markPrice || 0;
+        const pkNow = markNow > 0 ? seatPeakPct(p, markNow) : 0;
+        const krow = peakLoad()[`${p.symbol}:${p.holdSide}`] || {};
+        // c=43 bankPct fix: a maker bank is pending until its fill is
+        // confirmed — bankPct commits only when position size actually
+        // dropped; an unfilled/expired resting order releases without
+        // committing so the next peak can re-bank. (Was: bankPct was
+        // written at placement — a swept unfilled maker still advanced
+        // the bank watermark and the seat could round-trip for nothing.)
+        if (krow.pendBank) {
+          const pb = krow.pendBank;
+          const pendB = await X.pendingOrders(p.symbol).catch(() => null);
+          // c=48 Claude: a fetch error must NOT read as "order gone" — null
+          // skips resolution this cycle so a live resting maker is never
+          // double-banked. pendBank survives to the next cycle.
+          if (pendB !== null) {
+          const liveOrd = pendB.find((o) => String(o.clientOid || "") === pb.oid);
+          const staleOrd = liveOrd && Date.now() - (+liveOrd.cTime || +liveOrd.uTime || pb.at || 0) > 90e3;
+          if (staleOrd) {
+            const oid = liveOrd.orderId || liveOrd.id;
+            if (oid) await X.cancelOrder(p.symbol, String(oid)).catch(() => {});
+          }
+          if (!liveOrd || staleOrd) {
+            const didFill = pb.sizeAt > 0 && size > 0 && size < pb.sizeAt * 0.999;
+            if (didFill) {
+              krow.bankPct = +(+pb.pct || 0).toFixed(4);
+              actions.push(`bank-mkr ${p.symbol} ${p.holdSide}: maker bank FILLED — bankPct committed ${pb.pct}%`);
+            } else {
+              actions.push(`bank-mkr ${p.symbol} ${p.holdSide}: resting bank gone unfilled — bankPct NOT committed`);
+            }
+            delete krow.pendBank;
+            peakSave();
+          }
+          }
+        }
+        const banked = +krow.bankPct || 0;
+        const uplBank = +p.unrealizedPL || 0;
+        if (pkNow >= Math.max(BANK_PEAK, banked + BANK_STEP) && uplBank >= BANK_MIN_UPL && !krow.pendBank) {
+          const stepB = Math.max(1 / sp, +c.sizeMultiplier || 0);
+          const minQB = Math.ceil(((+c.minTradeNum || stepB) - stepB * 1e-9) / stepB) * stepB;
+          let qtyB = Math.floor(size * BANK_SLICE / stepB) * stepB;
+          if (qtyB >= size * 0.999) qtyB = Math.floor((size - minQB) / stepB) * stepB; // c=39: never full-close — a runner always stays
+          if (qtyB >= minQB) {
+            try {
+              const sideB = p.holdSide === 'long' ? 'sell' : 'buy';
+              if (process.env.SENTINEL_BANK_MAKER === '1') {
+                // c=39 maker-bank: sweep stale bank- limits (>90s unfilled), then
+                // rest a post-only reduce limit 1 tick through the mark on our side.
+                const pendB = await X.pendingOrders(p.symbol).catch(() => []);
+                for (const o of (pendB || [])) {
+                  if (!/^bank-/.test(String(o.clientOid || ''))) continue;
+                  if (Date.now() - (+o.cTime || +o.uTime || 0) > 90e3) {
+                    const oid = o.orderId || o.id;
+                    if (oid) await X.cancelOrder(p.symbol, String(oid)).catch(() => {});
+                  }
+                }
+                const pp2 = +c.pricePlace ?? 4;
+                const tick = 1 / 10 ** pp2;
+                const lp = (p.holdSide === 'long' ? markNow + tick : markNow - tick).toFixed(pp2);
+                const mSide = POS_MODE === 'hedge' ? (sideB === 'sell' ? 'buy' : 'sell') : sideB;
+                const mExtra = POS_MODE === 'hedge' ? { tradeSide: 'close' } : { reduceOnly: 'YES' };
+                const bankOid = `bank-${Date.now().toString(36)}`;
+                await X.limitOrder(p.symbol, mSide, String(qtyB), lp, { clientOid: bankOid, ...mExtra });
+                // c=43: record the resting bank as pending — bankPct commits
+                // only when the per-cycle resolver confirms the fill.
+                const ksetM = peakLoad();
+                const krM = (ksetM[`${p.symbol}:${p.holdSide}`] ||= { cTime: +p.cTime || 0, peakPct: pkNow });
+                krM.pendBank = { oid: bankOid, qty: +qtyB, pct: +pkNow.toFixed(4), sizeAt: +size, at: Date.now() };
+                peakSave();
+                actions.push(`bank-mkr ${p.symbol} ${p.holdSide}: peak +${pkNow.toFixed(2)}%, upl $${uplBank.toFixed(2)} — resting maker ${qtyB} of ${size} @ ${lp} (bankPct commits on fill)`);
+                continue;
+              } else if (qtyB >= size) {
+                await X.closePosition(p.symbol, p.holdSide);
+              } else {
+                await X.marketOrder(p.symbol, sideB, String(qtyB), 'close');
+              }
+              const kset = peakLoad();
+              (kset[`${p.symbol}:${p.holdSide}`] ||= { cTime: +p.cTime || 0, peakPct: pkNow }).bankPct = +pkNow.toFixed(4);
+              peakSave();
+              actions.push(`bank-now ${p.symbol} ${p.holdSide}: peak +${pkNow.toFixed(2)}%, upl $${uplBank.toFixed(2)} — banked ${qtyB} of ${size} (${(qtyB / size * 100).toFixed(0)}%) at market NOW, not at a level`);
+              continue;
+            } catch (e) { errors.push(`${p.symbol} bank-now failed: ${String(e.message || e).slice(0, 100)}`); }
+          }
+        }
+      }
+
+      // commod-24h lane seats (operator order 2026-11-19): disaster stop +
+      // K2 ladder above, then red-cut + bank-now — hands off BEFORE
+      // fade-clip/exec/generic stop+TP. Lane keeps 24h hold; bank-now is
+      // profit-taking, not an exit — operator wants fees banked early.
+      const c24post = commodReg()[p.symbol];
+      if (c24post && +c24post.cTime === +p.cTime) continue;
+
+      // ---- FADE-CLIP (operator order 2026-11-18 — "intelligent auto
+      // clipping works both ways, don't cut longs too early"): a seat that
+      // peaked and gave back most of the move closes NOW at market — bank
+      // what's left instead of round-tripping to stop/lock. Asymmetric:
+      // SHORTS clip on a shallow young fade (squeezes are violent, give
+      // them less rope); LONGS need a deeper fade AND seat age — runners
+      // dip and recover, so the long clip demands proof, not noise.
+      const _fs = p.holdSide === 'short';
+      const FADE_PEAK  = +(process.env[_fs ? 'SENTINEL_FADE_PEAK_SHORT'  : 'SENTINEL_FADE_PEAK_LONG']  ?? (_fs ? 0.30 : 0.60));
+      const FADE_GIVE  = +(process.env[_fs ? 'SENTINEL_FADE_GIVE_SHORT'  : 'SENTINEL_FADE_GIVE_LONG']  ?? (_fs ? 0.55 : 0.75));
+      const FADE_MINU  = +(process.env[_fs ? 'SENTINEL_FADE_MINUPL_SHORT': 'SENTINEL_FADE_MINUPL_LONG']?? (_fs ? 0.08 : 0.15));
+      const FADE_AGE   = +(process.env[_fs ? 'SENTINEL_FADE_AGE_SHORT'   : 'SENTINEL_FADE_AGE_LONG']   ?? (_fs ? 2 * 60e3 : 12 * 60e3));
+      if (FADE_PEAK > 0 && size > 0) {
+        const markF = +p.markPrice || 0;
+        const pkF = markF > 0 ? seatPeakPct(p, markF) : 0;
+        const mvF = markF > 0 && +p.openPriceAvg > 0
+          ? ((_fs ? +p.openPriceAvg - markF : markF - +p.openPriceAvg) / +p.openPriceAvg) * 100 : -99;
+        const uplF = +p.unrealizedPL || 0;
+        const ageF = Date.now() - (+p.cTime || 0);
+        if (pkF >= FADE_PEAK && mvF <= pkF * (1 - FADE_GIVE) && mvF > 0 && uplF >= FADE_MINU && ageF >= FADE_AGE) {
+          try {
+            await X.closePosition(p.symbol, p.holdSide);
+            actions.push(`✂️ fade-clip ${p.symbol} ${p.holdSide}: peak +${pkF.toFixed(2)}% faded to +${mvF.toFixed(2)}% (${((1 - mvF / pkF) * 100).toFixed(0)}% given) — banked $${uplF.toFixed(2)} at market, not at a rung`);
+            continue;
+          } catch (e2) { errors.push(`${p.symbol} fade-clip failed: ${String(e2.message || e2).slice(0, 100)}`); }
+        }
+      }
+
       if (executionSeat(p)) {
+        if (STALL_EXIT_ON && +p.cTime > 0 && Date.now() - +p.cTime > STALL_MIN_MS) {
+          // seat-bound peak from k2-peak.json (seatPeakPct) — the exec's
+          // mae-track only records MANAGED-lane seats, so execution seats
+          // always read NULL here and were stall-exited as "untracked" even
+          // after real favor (BCH 2026-11-17: peaked +0.495%, closed -0.19).
+          // The watcher maintains seatPeakPct for every seat it protects.
+          const markPx = +p.markPrice || +p.openPriceAvg || 0;
+          const peakGain = seatPeakPct(p, markPx);
+          const scratchUsd = (+p.marginSize || 0) * 0.002;
+          if ((peakGain == null || peakGain < STALL_MFE_PCT) && (+p.unrealizedPL || 0) < scratchUsd) {
+            try {
+              await X.closePosition(p.symbol, p.holdSide);
+              actions.push(`✂️ stall-exit ${p.symbol} ${p.holdSide}: ${Math.round((Date.now() - +p.cTime) / 6e4)}m old, peak favor ${peakGain.toFixed(2)}%, upl ${(+p.unrealizedPL || 0).toFixed(2)} — dead execution seat recycled`);
+              continue;
+            } catch (e) { errors.push(`${p.symbol} stall-exit failed: ${String(e.message || e).slice(0, 100)}`); }
+          }
+        }
         await protectRiskSeat(X, p, c);
-        await reconcileK2TakeProfits(p, rr, dec, sizeDec, rows, actions, errors);
-        snapNext[p.symbol] = { m: +p.marginSize || 0, s: size, e: +p.openPriceAvg,
+        await reconcileK2TakeProfits(p, rrFor(rr, p.symbol), dec, sizeDec, rows, actions, errors);
+        snapNext[`${p.symbol}:${p.holdSide}`] = { m: +p.marginSize || 0, s: size, e: +p.openPriceAvg,
           l: liq, u: +p.unrealizedPL || 0, ct: +p.cTime || 0 };
         {
           const tpLegs = rows.filter((r) => r.planType === 'profit_plan' || r.planType === 'pos_profit').length;
@@ -592,7 +930,7 @@ async function cycle() {
       const eNow = +p.openPriceAvg || 0;
       const uNow = +p.unrealizedPL || 0;
       const ctNow = +p.cTime || 0;
-      const snap = prevSnap[p.symbol];
+      const snap = prevSnap[`${p.symbol}:${p.holdSide}`];
       // cTime guard: a flat->reopen between cycles is a NEW position —
       // baseline only, never an event.
       const samePos = snap && (!snap.ct || !ctNow || String(snap.ct) === String(ctNow));
@@ -749,16 +1087,27 @@ async function cycle() {
           }
           if (vtp.length) actions.push(`${p.symbol}: swept ${vtp.length} legacy limit TP leg(s) — trigger rungs take over`);
         }
-        if (!manualSym && !legsMatch(legRows, legs, dec, sp)) {
-          await cancelRows(p.symbol, legRows);
-          let placed = 0;
+        if (!manualSym) {
+          // same diff-patch discipline as the K2 reconciler — matched legs
+          // stay resting; only missing legs place and only orphans prune.
+          const used = new Set();
+          const missing = [];
           for (const l of legs) {
+            const i = legRows.findIndex((r, k) => !used.has(k)
+              && Math.abs(+r.triggerPrice - l.px) <= Math.max(2 * 10 ** -dec, l.px * 0.003)
+              && Math.round(Math.abs((+r.size || 0) - l.size) * sp) === 0);
+            if (i < 0) missing.push(l); else used.add(i);
+          }
+          const orphans = legRows.filter((_, k) => !used.has(k));
+          if (orphans.length) await cancelRows(p.symbol, orphans);
+          let placed = 0;
+          for (const l of missing) {
             try {
-              await X.planOrder(p.symbol, 'profit_plan', String(l.px), String(l.size), p.holdSide, p.marginMode);
+              await X.planOrder(p.symbol, 'profit_plan', String(l.px), String(+l.size.toFixed(sizeDec)), p.holdSide, p.marginMode);
               placed++;
             } catch (e) { errors.push(`${p.symbol}: TP leg ${l.px} failed: ${e.message.slice(0, 100)}`); }
           }
-          if (placed || legRows.length) actions.push(`${p.symbol}: trigger TP ladder armed ${placed}/${legs.length} legs (partial close, plan tab)`);
+          if (placed || orphans.length) actions.push(`${p.symbol}: trigger TP ladder patched +${placed}/-${orphans.length} (${legs.length} desired)`);
         } else if (manualSym && legRows.length) {
           await cancelRows(p.symbol, legRows);
           actions.push(`${p.symbol}: swept ${legRows.length} profit_plan leg(s) — MANUAL_HOLD owns exits`);
@@ -775,7 +1124,8 @@ async function cycle() {
             // Bitget rejects 40915 anyway).
             const fbLong = p.holdSide === 'long';
             const fbEntry = +p.openPriceAvg || +p.averageOpenPrice || 0;
-            const midPct = Array.isArray(rr.absPct) && rr.absPct.length ? rr.absPct[Math.floor(rr.absPct.length / 2)] : 1.5;
+            const rrP = rrFor(rr, p.symbol);
+            const midPct = Array.isArray(rrP.absPct) && rrP.absPct.length ? rrP.absPct[Math.floor(rrP.absPct.length / 2)] : 1.5;
             const topPx = legs.length
               ? legs[legs.length - 1].px
               : roundTo(fbLong ? fbEntry * (1 + midPct / 100) : fbEntry * (1 - midPct / 100), dec);
@@ -805,8 +1155,16 @@ async function cycle() {
       }
       // baseline commit — AFTER the re-adapt attempt so a failed cycle
       // re-fires the same event next pass rather than swallowing it
-      snapNext[p.symbol] = { m: mNow, s: size, e: eNow, l: liq, u: uNow, ct: ctNow };
+      snapNext[`${p.symbol}:${p.holdSide}`] = { m: mNow, s: size, e: eNow, l: liq, u: uNow, ct: ctNow };
     } catch (e) { errors.push(`${p.symbol}: ${e.message.slice(0, 120)}`); }
+  }
+
+  // persist red-cut memory: drop entries for seats no longer open so a
+  // fresh seat on the same symbol never inherits a dead seat's timer.
+  {
+    const liveKeys = new Set([...open.values()].map((p) => `${p.symbol}:${p.holdSide}`));
+    for (const k of Object.keys(redTrack)) if (!liveKeys.has(k)) { delete redTrack[k]; redDirty = true; }
+    if (redDirty) try { const t = RED_TRACK + '.tmp'; fs.writeFileSync(t, JSON.stringify(redTrack)); fs.renameSync(t, RED_TRACK); } catch {}
   }
 
   const heartbeat = {

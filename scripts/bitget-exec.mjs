@@ -32,8 +32,13 @@ import { kellyF as kellyFn } from './signal-fusion.mjs';
 import { makeExchange } from './exchange/index.mjs';
 import { EXIT_MODEL, canonicalCell, readJson as readRiskJson } from './execution-risk.mjs';
 import { openRiskEntry, executionSeat } from './risk-entry.mjs';
+import { committedSide, oneSideLedgers } from './one-side.mjs';
+import { machineProof, pinMachineSeat, unpinMachineSeat } from './hands-off.mjs';
+import { createAutoRearm } from './auto-rearm.mjs'; // operator order 2026-11-22: every trigger re-arms itself
+import { createDemoLaneGuard, bornFromFills } from './demo-lane-guard.mjs'; // demo lanes only (DEMO_GUARD=1)
 import { shortFactors } from './short-factors.mjs';
 import { titanConfluence } from './titans.mjs';
+import { confluenceVerdict } from './confluence-gate.mjs';
 import './load-env.mjs'; // canonical .env loader (audit F2) — every env-reading script imports this
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +59,7 @@ const MODE = (process.env.SENTINEL_EXEC || 'off').toLowerCase();
 // credentials live inside the exchange adapter — SENTINEL_EXCHANGE picks the
 // driver; each env reads its own *_API_KEY/SECRET(+PASSPHRASE) set.
 const X = makeExchange(process.env);
-// each exchange book is its own epoch: bybit demo fills/vault/peaks must
+// each exchange book is its own epoch: demo fills/vault/peaks must
 // never blend into the bitget record (stats would lie about both books).
 const BOOK_TAG = X.name === 'bitget' ? '' : `-${X.name}`;
 const LIVE_ARMED =
@@ -171,6 +176,29 @@ const htfTrend = (sym, tf = '1h') => {
     return 'flat';
   } catch { return null; }
 };
+
+// ---- REGIME GATE (operator order 2026-12-02 — PERMANENT UNTIL REMOVED):
+// entries exist only when the tape is actually trending. Chop tape +
+// instant-cull + never-empty = fee furnace (verified 12h: 709 fills, $138
+// fees vs -$11 gross — 92% of the bleed was execution cost on churn).
+// Thresholds mirror crash-hedge's proven regime triggers, symmetric both
+// directions (longs+shorts sanctioned). Fail-CLOSED: stale/missing tape
+// read = flat, no births.
+const REGIME_R1H = +(process.env.SENTINEL_REGIME_R1H_PCT || 0.8);
+const REGIME_R4H = +(process.env.SENTINEL_REGIME_R4H_PCT || 1.2);
+const regimeFlat = () => {
+  try {
+    const fp = path.join(__dirname, '..', 'state', 'klines-1h.json');
+    const m = +fs.statSync(fp).mtimeMs || 0;
+    if (m !== __kl1hCache['1h'].m) __kl1hCache['1h'] = { m, data: JSON.parse(fs.readFileSync(fp, 'utf8')) };
+    const cl = (x) => __kl1hCache['1h'].data?.[x]?.payload?.closes || [];
+    const mag = (c, n) => c.length > n ? Math.abs((c[c.length - 1] / c[c.length - 1 - n] - 1) * 100) : 0;
+    const bat = +__kl1hCache['1h'].data?.BTCUSDT?.at || 0;
+    if (!bat || Date.now() - bat > 10 * 60e3) return true;
+    return !(mag(cl('BTCUSDT'), 1) >= REGIME_R1H || mag(cl('BTCUSDT'), 4) >= REGIME_R4H
+      || mag(cl('ETHUSDT'), 1) >= REGIME_R1H * 1.25 || mag(cl('ETHUSDT'), 4) >= REGIME_R4H * 1.25);
+  } catch { return true; }
+};
 const RR_MAX_ALLOC = Math.max(...RR.alloc);
 // ---- wealth vault: SENTINEL_VAULT_SHARE (default 50%) of every
 // profitable close is swept into state/wealth-vault.json — a balance the
@@ -178,6 +206,16 @@ const RR_MAX_ALLOC = Math.max(...RR.alloc);
 // book is equity MINUS vault. (Ledger-level in demo; on live this is the
 // sizing boundary — a real subaccount transfer wires on top later.)
 const VAULT_SHARE = Math.min(0.9, Math.max(0, +(process.env.SENTINEL_VAULT_SHARE ?? 0.5)));
+// floor share (operator 2026-11-18): EVERY profitable close banks at least
+// this fraction into the untouchable vault — HWM room or not. The old
+// HWM-only rule swept nothing while underwater (hwm $184 vs NAV ~$46 =
+// zero vault growth forever); the fail-safe stacks on every win.
+const VAULT_FLOOR_SHARE = Math.min(0.9, Math.max(0, +(process.env.SENTINEL_VAULT_FLOOR_SHARE ?? 0.2)));
+// smart-buy gates: pending spot USDT waits for a dip >= VAULT_DIP_PCT below
+// the anchor marked when the bucket started, else time-DCA at max age —
+// buy dips, never chase green candles.
+const VAULT_DIP_PCT = +(process.env.SENTINEL_VAULT_DIP_PCT || 0.5);
+const VAULT_BUY_MAX_AGE_MS = +(process.env.SENTINEL_VAULT_BUY_MAX_AGE_MS || 6 * 3600e3);
 // SENTINEL_VAULT_TRANSFER=1 makes sweeps MOVE funds futures->spot — the
 // carry physically leaves the tradable account. Live-only: the demo env
 // has no wallet layer (endpoint 404s, demo keys are futures-scoped), so
@@ -374,6 +412,25 @@ const MAX_POSITIONS = MODE === 'demo' ? +(process.env.DEMO_MAX_POSITIONS || 60)
                                       : +(process.env.LIVE_MAX_POSITIONS || (RISK_MAX ? 12 : 10));
 const TARGET_POSITIONS = MODE === 'demo' ? +(process.env.DEMO_TARGET_POSITIONS || 40)
                                          : +(process.env.LIVE_TARGET_POSITIONS || 4);
+// equity-tiered slots — a fixed slot count on a shrinking book divides into
+// fee-uneconomic dust seats (~$1 margin each at $19/12). Tiers keep seats
+// viable; tier 0 pauses NEW entries while existing armor keeps riding.
+// LIVE_SLOT_TIERS="eq:slots,eq:slots,..." (any order) overrides the ladder;
+// LIVE_TARGET_POSITIONS stays a hard ceiling on whichever tier applies.
+const SLOT_TIERS = (process.env.LIVE_SLOT_TIERS || '200:12,60:6,25:3,12:2,8:1,0:0')
+  .split(',').map((s) => s.split(':').map(Number))
+  .filter(([e, n]) => Number.isFinite(e) && Number.isFinite(n))
+  .sort((a, b) => b[0] - a[0]);
+const targetSlots = (eq) => {
+  if (MODE === 'demo') return TARGET_POSITIONS;
+  const tier = SLOT_TIERS.find(([e]) => eq >= e);
+  const cap = +(process.env.LIVE_TARGET_POSITIONS || 0);
+  const n = tier ? tier[1] : 0;
+  return cap > 0 ? Math.min(n, cap) : n;
+};
+// small-book conviction bump — at low equity marginal setups are skipped:
+// LIVE_LOW_EQ_USD (default $25) adds LIVE_LOW_EQ_SCORE_BUMP (default +10) to
+// the mandate score floor.
 // deployment mandate: leftover margin tops up winning positions once the
 // order queue is exhausted — pyramiding strength only, never losers.
 const TOPUP_FLOOR_USD = +(process.env.SENTINEL_TOPUP_FLOOR_USD || 3);
@@ -409,6 +466,34 @@ const openSeason = () => {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'open-season.json'), 'utf8')).enabled === true; }
   catch { return false; }
 };
+// TradFi session model — every non-crypto perp's underlying market has
+// real trading hours; outside them the mark degrades to EMA drift with no
+// price discovery. Returns a block reason or null. Verified bleed
+// 2026-11-11: 14 weekend RWA closes net -$0.844 vs 8 weekday -$0.346.
+const TRADFI_FOREIGN_STOCK = /(HKD|JPY|KRW|INR|TWD|BRL|EUR|GBp|CNY|SGD|THB)/i;
+const etHM = (() => {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hour12: false });
+    return (d) => { const parts = fmt.formatToParts(d); const h = +parts.find((p) => p.type === 'hour').value % 24; const m = +parts.find((p) => p.type === 'minute').value; return h * 60 + m; };
+  } catch { return () => null; }
+})();
+const tradfiBlock = (o) => {
+  if (process.env.SENTINEL_TRADFI_BLOCK === '0') return null;
+  const cls = o.cls;
+  if (!cls || cls === 'crypto') return null;
+  const now = new Date();
+  const dow = now.getUTCDay();
+  if (dow === 0 || dow === 6) return 'weekend';
+  // US equities: extended hours run 04:00-20:00 ET — outside that the
+  // underlying is dark and the perp is pure drift. Foreign-listed
+  // perps (HKD/JPY/KRW/... bases) follow their own sessions — v1 lets
+  // them trade on the weekday rule only.
+  if (cls === 'stock' && !TRADFI_FOREIGN_STOCK.test(o.symbol || '')) {
+    const mins = etHM(now);
+    if (mins != null && (mins < 4 * 60 || mins >= 20 * 60)) return 'us-offhours';
+  }
+  return null;
+};
 // idempotent-order window: a signal that already produced an entry attempt
 // inside this horizon is a replay, not a new opportunity — skip it.
 const ENTRY_DEDUP_MS = +(process.env.SENTINEL_ENTRY_DEDUP_MS || 10 * 60e3);
@@ -421,6 +506,9 @@ const MIN_HOLD_MS = +(process.env.SENTINEL_MIN_HOLD_MS || 10 * 60e3);
 const MANUAL = new Set(
   (process.env.SENTINEL_MANUAL_HOLD || '').split(',').map((s) => s.trim()).filter(Boolean)
 );
+// metals proxy group — bullion + gold tokens are one macro thesis; the
+// book holds at most one same-direction seat across the whole group.
+const METALS_SYMS = new Set(['XAUUSDT', 'XAGUSDT', 'XAUTUSDT', 'PAXGUSDT', 'XPTUSDT', 'XPDUSDT']);
 const PAPER_EQUITY = 10000; // plan notional is denominated in the $10k model
 // core-carry: dead capital is dead capital. When the signal queue leaves
 // free margin above the floor, deploy the remainder into a protected
@@ -446,6 +534,26 @@ const CORE_SYMS = (process.env.SENTINEL_CORE_SYMS ?? 'ETHUSDT,BTCUSDT')
 const DENY_SYMS = new Set(
   (process.env.SENTINEL_DENY_SYMS || '').split(',').map((s) => s.trim()).filter(Boolean)
 );
+// measured-bleed deny — direction-aware quarantine ('SYM:long'/'SYM:short' ->
+// until) written into auto-deny.json by the fill-level self-audit below. The
+// seat-level quarantine couldn't see the measured pattern: semis shorts bled
+// −$3.5 across dozens of small closes inside mixed seats (2026-11-08 audit:
+// SHORT closes net −$1.53 while LONGs earned +$7.06).
+const DENY_DIR = new Map();
+let _bleedExemptPairs = null;
+const denyDir = (sym, dir) => {
+  const key = `${String(sym).toUpperCase()}:${String(dir).toLowerCase()}`;
+  if (_bleedExemptPairs === null) {
+    try { _bleedExemptPairs = new Set((JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'bleed-exempt.json'), 'utf8')).pairs || []).map((p) => String(p).toUpperCase())); }
+    catch { _bleedExemptPairs = new Set(); }
+  }
+  // operator-designated pairs exempt — bleed-exempt.json wins over the
+  // measured record (autoimprove re-writes denies; the file loses the
+  // whack-a-mole, the pair-level check can't)
+  if (_bleedExemptPairs.has(key.toUpperCase())) return false;
+  const u = DENY_DIR.get(key);
+  return !!u && u > Date.now();
+};
 
 const log = (...a) => console.log('[exec]', ...a);
 const round = (x, p = 6) => +(+x).toFixed(p);
@@ -459,12 +567,12 @@ const round = (x, p = 6) => +(+x).toFixed(p);
 // from merging both directions into one corrupt episode.
 const fillPosDir = (f) =>
   f.tradeSide === 'close'
-    ? (POS_MODE === 'hedge' ? f.side === 'buy' : f.side === 'sell') ? 'long' : 'short'
+    ? ((POS_MODE === 'hedge' || process.env.SENTINEL_EXCHANGE === 'bybit') ? f.side === 'buy' : f.side === 'sell') ? 'long' : 'short'
     : (f.side === 'buy' ? 'long' : 'short');
 const openFillOwner = (f, book) => {
-  // Bybit provenance isn't persisted in this journal; fail closed until an
+  // Venue provenance isn't persisted in this journal; fail closed until an
   // order-link proof exists. Other current books use exchange enter source.
-  if (f.src === 'api') return book === 'bybit-demo' ? 'unattributed' : 'bot';
+  if (f.src === 'api') return 'bot';
   return f.src ? 'manual' : 'unattributed';
 };
 const resolveEpisodeOwner = (e) => {
@@ -526,7 +634,7 @@ const episodeOwnerStats = (epis) => Object.fromEntries(
 
 // ---------- exchange adapter ----------
 // All wire ops delegate to scripts/exchange/ — SENTINEL_EXCHANGE selects the
-// driver (bitget default, bybit for V5). Aliases keep every call site below
+// driver. Aliases keep every call site below
 // unchanged; the adapters return identical normalized shapes.
 const getPos = () => X.getPos();
 const getAccount = () => X.getAccount();
@@ -551,6 +659,34 @@ const MAKER_ENTRIES = process.env.EXEC_MAKER_ENTRIES !== '0';
 // fill. Measured on the lane: maker fees lift SQN100 2.69 -> 3.47.
 // Unfilled = the setup re-arms for the next cycle; it never chases.
 const SETUP_MAKER = process.env.SENTINEL_SETUP_MAKER === '1';
+const DEMO_MAKER_ONLY = process.env.SENTINEL_DEMO_MAKER_ONLY === '1';
+const makerPositionSize = async (sym, sideSgn) => {
+  try {
+    const positions = await X.getPos();
+    if (!Array.isArray(positions)) return null;
+    const rows = positions.filter(p => p.symbol === sym);
+    if (rows.some(p => !['long', 'buy', 'short', 'sell'].includes(String(p.holdSide || p.side || '').toLowerCase()))) return null;
+    const pos = rows.find(p => {
+      const side = String(p.holdSide || p.side).toLowerCase();
+      return sideSgn > 0 ? side === 'long' || side === 'buy' : side === 'short' || side === 'sell';
+    });
+    if (!pos) return 0;
+    const size = +pos.total;
+    return pos.total != null && pos.total !== '' && Number.isFinite(size) && size >= 0 ? size : null;
+  } catch { return null; }
+};
+const resolveMakerFill = async (sym, oid, sideSgn, preSize) => {
+  if (!oid) return 0;
+  try {
+    if (typeof X.getOrder === 'function') {
+      const row = await X.getOrder(sym, { orderId: oid });
+      if (!row || row.cumExecQty == null || row.cumExecQty === '' || !Number.isFinite(+row.cumExecQty) || +row.cumExecQty < 0) return null;
+      return +row.cumExecQty || 0;
+    }
+    const current = await makerPositionSize(sym, sideSgn);
+    return current === null || preSize === null ? null : Math.max(0, current - preSize);
+  } catch { return null; }
+};
 const limitOrder = (symbol, side, size, price, extra = {}) =>
   X.limitOrder(symbol, side, size, price, extra);
 const pendingOrders = (symbol) => X.pendingOrders(symbol);
@@ -558,13 +694,12 @@ const planOrder = (symbol, planType, triggerPrice, size, holdSide, marginMode) =
   X.planOrder(symbol, planType, triggerPrice, size, holdSide, marginMode);
 // real vault segregation (live only — SENTINEL_VAULT_TRANSFER=1): the
 // sweep MOVES funds out of the tradable account (futures->spot on Bitget,
-// UNIFIED->FUND on Bybit). api() never retries POSTs — a failed transfer
+// api() never retries POSTs — a failed transfer
 // surfaces as an error, never double-moves.
 const vaultTransfer = (amtUsd) => X.vaultTransfer(amtUsd);
 // Transient placement errors: Bitget 43023 'Insufficient position' fires
 // when the position index hasn't caught up to a fresh fill; 43059 is the
-// generic transient. Bybit equivalents: 10016 (server busy), 170213 (order
-// race), 110025 (position idx sync). Retry 2x with backoff before declaring
+// generic transient. Retry 2x with backoff before declaring
 // protection failed — the emergency-close path relies on a real failure.
 const planWithRetry = async (fn) => {
   let lastErr;
@@ -583,7 +718,7 @@ const planWithRetry = async (fn) => {
 // recorded, deduped into the mode-scoped fills file so the public ledger
 // shows real entries/exits with real fees, not just the sim's paper model
 const getFills = () => X.getFills();
-// full-position close — dedicated endpoint on Bitget; Bybit adapter
+// full-position close — dedicated endpoint on Bitget; adapter
 // resolves size itself and sends a reduceOnly market order
 const closePosition = (symbol, holdSide) => X.closePosition(symbol, holdSide);
 const cancelPlanOrders = (symbol, planType, orderIds) =>
@@ -626,6 +761,12 @@ const sizeFor = (cm, symbol, notionalUsd, price) => {
 // ---------- main ----------
 async function main() {
   const tRun = Date.now();
+  // startup proof (operator 2026-12-04): print the EFFECTIVE gate before any
+  // network call — the box's cycles abort on a fetch timeout mid-flight, so a
+  // log placed at the tick would never be seen. This line proves the switch
+  // on every run, even one that dies before the tick.
+  const PIMPCITY = process.env.SENTINEL_PIMPCITY === '1';
+  log(`pimpcity ${PIMPCITY ? 'ON' : 'OFF — SENTINEL_PIMPCITY=' + (process.env.SENTINEL_PIMPCITY ?? 'unset') + ' — tick skipped (~50ms + ~0.88MB reads saved this cycle)'}`);
   const planPath = path.join(API_DIR, 'live-plan.json');
   // lane-scoped state (2026-11-04): sentinel-live-exec and the demo lane in
   // sentinel-rapid both wrote api/live-ledger.json + exec-catalog.json, so
@@ -635,8 +776,37 @@ async function main() {
   // liq-guard, supervisor — saw the demo book half the time. Live keeps the
   // canonical names; the demo lane writes live-ledger.demo<book>.json.
   const LANE_SFX = MODE === 'demo' ? `.demo${BOOK_TAG}` : '';
+  // auto re-arm controller — one state file per book (live: state/auto-rearm.json)
+  const AR = createAutoRearm({ file: path.join(__dirname, '..', 'state', `auto-rearm${LANE_SFX}.json`), proc: `bitget-exec${LANE_SFX}`,
+    // demo lanes: contract minimums keyed per venue (bybit and bitget contracts never share one file)
+    env: MODE === 'demo' ? { ...process.env, AUTO_REARM_CONTRACTS_FILE: process.env.AUTO_REARM_CONTRACTS_FILE || path.join(__dirname, '..', 'state', `auto-rearm-contracts${LANE_SFX}.json`) } : process.env });
+  const DG = MODE === 'demo' ? createDemoLaneGuard({ exchange: X.name, proc: `bitget-exec${LANE_SFX}` }) : null;
   const outPath = path.join(API_DIR, `live-ledger${LANE_SFX}.json`);
   const state = { mode: MODE, exchange: X.name, refreshedAt: new Date().toISOString(), actions: [], errors: [] };
+  // liveness-first persist: stamp refreshedAt within seconds of run start so
+  // exec-watchdog sees a live ledger even while this cycle is still loading
+  // state — under host load cycles exceed the watchdog grace and were being
+  // SIGTERM'd before ever reaching a write, starving the ledger forever.
+  try {
+    const priorLed = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+    if (!state.actions.length && Array.isArray(priorLed?.actions) && priorLed.actions.length) state.actions = priorLed.actions;
+    if (!(state.rejects || []).length && Array.isArray(priorLed?.rejects) && priorLed.rejects.length) state.rejects = priorLed.rejects;
+    // rail-state carry-forward: the liveness write below (and mid-cycle
+    // writeJson calls) persist `state` before this run recomputes breakers —
+    // a bare stub then reads as "rail up" to governance readers
+    // (deploy-manager govBlock fail-open; the SKR 04:15 bypass window).
+    // Seed last cycle's published values; the final write replaces them
+    // with live truth each cycle.
+    for (const k of ['circuitBreakers', 'idleMargin', 'dayDDPct', 'entriesBlocked', 'autoRearm', 'positions', 'equityUsd', 'equityReal', 'marginFreeUsd', 'epochNetUsd', 'vaultUsd'])
+      if (state[k] === undefined && priorLed?.[k] !== undefined) state[k] = priorLed[k];
+  } catch {}
+  try { writeJson(outPath, state); } catch {}
+  // parallel heartbeat probe — P3a fill-sync lands late in the cycle and a
+  // timeout-kill can beat it; probe now so lastFillSyncOk hits disk seconds
+  // after boot and the attribution-blind gate stays open.
+  getFills().then((b) => {
+    if (b != null) { state.lastFillSyncOk = Date.now(); try { writeJson(outPath, state); } catch {} }
+  }).catch(() => {});
   // untradeable symbols persist across runs — the scanner blocks entries on
   // them, so the executor never re-attempts and never re-fails. Without the
   // merge the block would flap off every other cycle. Authoritative store is
@@ -712,7 +882,7 @@ async function main() {
   // prices — the keepTrigs rebuild path below must preserve those levels
   // instead of re-laddering at engine RR bands. Persisted per-symbol so a
   // restart can't strip the levels; pruned when the position goes flat.
-  const armsPath = path.join(__dirname, '..', 'state', 'setup-syms.json');
+  const armsPath = path.join(__dirname, '..', 'state', `setup-syms${LANE_SFX}.json`);
   const setupArms = (() => {
     try { return JSON.parse(fs.readFileSync(armsPath, 'utf8')) || {}; }
     catch { return {}; }
@@ -725,28 +895,111 @@ async function main() {
   // ---- run lock: cycles spawn on a fixed timer, but a run's network
   // latency can outlive its slot. One live run at a time — exchange-side
   // plans keep every position protected while a cycle is skipped.
-  const lockPath = path.join(__dirname, '..', 'state', 'exec.lock');
-  try {
-    const lk = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-    let alive = false;
-    if (Number.isFinite(lk.pid) && Date.now() - (lk.ts || 0) < 180e3) {
-      try { process.kill(lk.pid, 0); alive = true; }
-      catch (e) { alive = e.code === 'EPERM'; }
-    }
-    if (alive) {
-      log(`prior run still working (pid ${lk.pid}, ${Math.round((Date.now() - lk.ts) / 1e3)}s) — skipping cycle`);
-      return;
-    }
-  } catch {}
-  try { fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, ts: Date.now() })); } catch {}
-  process.on('exit', () => { try { fs.unlinkSync(lockPath); } catch {} });
+  const lockPath = path.join(__dirname, "..", "state", "exec.lock");
+  // atomic single-run lock: O_EXCL create is race-free (prior check-then-
+  // write let two exec runners pass a stale lock simultaneously).
+  const lockAlive = () => {
+    // pid-liveness FIRST (2026-11-14): ts was the gate and a run living past
+    // 180s looked dead to contenders. A live owner holds the lock regardless
+    // of stamp age; a dead pid's lock is stale at any age (ts kept as a
+    // diagnostic, not the decider).
+    try {
+      const lk = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+      if (Number.isFinite(lk.pid)) {
+        try { process.kill(lk.pid, 0); return true; }
+        catch (e) { return e.code === "EPERM"; }
+      }
+    } catch {}
+    return false;
+  };
+  // atomic acquire (2026-11-16): write the FULL record to a temp file, then
+  // hard-link it into place — link() fails EEXIST if a lock exists, and the
+  // linked file can never be observed half-written. Kills the empty-lock
+  // wedge class: openSync(wx) created the file empty and a SIGKILL before
+  // the pid write left a corpse every run silently bounced off.
+  const tryAcquire = () => {
+    const tmp = lockPath + ".tmp." + process.pid;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, ts: Date.now() }));
+      fs.linkSync(tmp, lockPath);
+      fs.unlinkSync(tmp);
+      return true;
+    } catch (e) { try { fs.unlinkSync(tmp); } catch {} return false; }
+  };
+  let lockFd = tryAcquire() ? true : null;
+  if (!lockFd) {
+    if (lockAlive()) { log("prior run still working - skipping cycle"); return; }
+    // stale takeover — claim-file handshake (2026-11-14 v3):
+    // compare-and-delete still had a us-wide check/unlink race where a
+    // contender could delete a winner's FRESH lock. Now contenders write
+    // an atomic claim, wait a claim window, then the lowest-pid claim is
+    // the ONLY one allowed to delete — and it re-verifies the lock is
+    // still the exact stale record it first saw before touching it.
+    const sleep = (ms) => { const s = Date.now(); while (Date.now() - s < ms) {} };
+    const claimPath = lockPath + ".claim." + process.pid;
+    let claimed = false;
+    try { fs.writeFileSync(claimPath, String(process.pid), { flag: "wx" }); claimed = true; } catch { return; }
+    const cleanup = () => { try { fs.unlinkSync(claimPath); } catch {} };
+    sleep(120);                                          // claim window
+    try {
+      let lk = {};
+      try { lk = JSON.parse(fs.readFileSync(lockPath, "utf8")) || {}; } catch {}
+      // unparseable/empty lock = stale garbage (e.g. run SIGKILLed between
+      // O_EXCL create and pid write) — no live owner, falls through to the
+      // designated-claimer unlink below. Throwing here was the 2026-11-15
+      // wedge: every run silently returned and the dead lock survived forever.
+      if (Number.isFinite(lk.pid)) {
+        try { process.kill(lk.pid, 0); cleanup(); return; }         // live owner won takeover meanwhile
+        catch (e2) { if (e2.code !== "ESRCH") { cleanup(); return; } }
+      }
+      // lowest-pid LIVE claim is the sole designated deleter — a claim
+      // left by a dead contender is garbage-collected, never allowed to
+      // veto the takeover forever.
+      const dir = path.dirname(lockPath), base = path.basename(lockPath) + ".claim.";
+      const claims = fs.readdirSync(dir)
+        .filter((n) => n.startsWith(base))
+        .map((n) => +n.split(".").pop()).filter(Number.isFinite)
+        .filter((p) => {
+          if (p === process.pid) return true;
+          try { process.kill(p, 0); return true; }
+          catch (e2) { if (e2.code === "ESRCH") { try { fs.unlinkSync(path.join(dir, base + p)); } catch {} } return false; }
+        }).sort((a, b) => a - b);
+      if (!claims.length || claims[0] !== process.pid) { cleanup(); return; }
+      // final verify: delete only the exact stale record still on disk
+      let cur = {};
+      try { cur = JSON.parse(fs.readFileSync(lockPath, "utf8")) || {}; } catch {}
+      const stillStale = !(Number.isFinite(cur.pid) &&
+        (() => { try { process.kill(cur.pid, 0); return true; } catch (e3) { return e3.code === "EPERM"; } })());
+      if (stillStale) { try { fs.unlinkSync(lockPath); } catch {} }
+    } catch { cleanup(); return; }
+    cleanup();
+    lockFd = tryAcquire() ? true : null;
+    if (!lockFd) return;
+  }
+  // ownership-checked cleanup: unlink only while the lock still carries
+  // OUR pid — a takeover owner's lock is not ours to remove at exit.
+  process.on('exit', () => {
+    try {
+      const lk = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+      if (lk && lk.pid === process.pid) fs.unlinkSync(lockPath);
+    } catch {}
+  });
   // 🌆 pimpcity tick — attribution, turf war, intent reconcile, save.
   // Needs only the fill journal + the set of open symbols, so it runs on
   // EVERY path a cycle takes — including stale-plan and unreadable-plan
   // bails, where accounting continuity matters most (positions still
   // close via exchange stops while the exec refuses to route).
   let war = null, pc = null;
+  // OFF by default (operator, 2026-12-04): nothing depends on pimpcity — the
+  // exec falls back to plain scoring without it, and its outputs feed the
+  // PIMP CITY panels only. It is NOT purely cosmetic: pc.nominate reorders
+  // mandate-slot candidates (persona-weighted vs plain score), so turning it
+  // off shifts which symbol the mandate seat opens. Off means pimpTick returns
+  // before importing pimpcity.mjs: tick measured ~50ms + ~0.88MB reads per run
+  // (saveWar writes dominant; the startup log in main() prints the gate).
+  // Re-enable with SENTINEL_PIMPCITY=1.
   const pimpTick = async (openSyms) => {
+    if (!PIMPCITY) return; // startup log already printed the effective gate
     try {
       pc = pc || await import('./pimpcity.mjs');
       war = pc.loadWar();
@@ -860,7 +1113,7 @@ async function main() {
     return;
   }
   if (!X.hasCreds) {
-    state.errors.push(`missing ${X.name.toUpperCase()} API credentials (${X.name === 'bybit' ? 'BYBIT_DEMO_API_KEY/SECRET' : 'BITGET_DEMO_API_KEY/SECRET/PASSPHRASE'})`);
+    state.errors.push(`missing ${X.name.toUpperCase()} API credentials ('BITGET_DEMO_API_KEY/SECRET/PASSPHRASE')`);
     writeJson(outPath, state);
     log('no credentials — set env keys');
     return;
@@ -873,6 +1126,11 @@ async function main() {
   }
 
   const cm = await contractMap();
+  if (MODE === 'demo') {
+    // seat minimum from THIS venue's own contract data (bybit instruments-info / bitget contracts)
+    if (AR.knobs.enabled) { try { AR.setContracts(Object.fromEntries(Object.entries(cm || {}).map(([s, c]) => [s, { minTradeUSDT: +c.minTradeUSDT || 5, maxLever: +(c.maxLever ?? c.maxLev) || 0 }]))); } catch {} }
+    if (DG?.knobs.on) { try { await DG.refreshContracts(); } catch {} }
+  }
   // persist the environment catalog + runtime rejections as a sidecar — the
   // scanner gates entries on this so it never simulates positions the active
   // environment can never hold (demo lists ~45 symbols vs live's ~800)
@@ -918,7 +1176,11 @@ async function main() {
   // unmoved = carry still sitting in the futures account (pending USDT not
   // yet transferred to spot). deployed ⊆ transferred — BTC buys spend the
   // transferred bucket, so subtracting deployed too would double-count.
-  const vaultUnmoved = vaultNow - (+vaultState0.transferredUsd || 0) - (+vaultState0.lostUsd || 0);
+  // clamp at 0: when the vault is fully distributed (balanceUsd=0) but
+// transferredUsd>0, the raw subtraction goes NEGATIVE and inflates
+// equityUsd by the transferred amount — exec sized seats ~1.66x too big
+// on a  book (logged .4 vs real .06, verified 2026-11-11).
+const vaultUnmoved = Math.max(0, vaultNow - (+vaultState0.transferredUsd || 0) - (+vaultState0.lostUsd || 0));
   // grant/coupon margin (Bitget 'boosted' positions, pos.grant > 0) inflates
   // usdtEquity — the account reads ~grant higher than money we own, and on
   // close only the P&L lands. Subtract summed grant so sizing, breakers,
@@ -947,6 +1209,20 @@ async function main() {
   let marginFree = Number.isFinite(acct.isoMax)
     ? Math.max(0, acct.isoMax)
     : Math.max(0, Math.min(acct.available, acct.available + crossUplNeg));
+  // EQ_OVERRIDE paper book: the venue's raw balance is fake money the
+  // override disowns — deployable margin must judge the anchored equity
+  // net of margin already seated, else top-ups/carry/slots size off the
+  // demo account's granted balance instead of the paper bankroll.
+  if (EQ_OVERRIDE > 0) {
+    const deployedMargin = (positions || []).reduce((a, p) => a + (+p.margin || 0), 0);
+    marginFree = Math.min(marginFree, Math.max(0, equityUsd - deployedMargin));
+  }
+  // drift reserve: sizing at ~97-98% of spendable still loses the race —
+  // fees/UPL move the balance a few cents between eval and submit and the
+  // exchange answers 40762. A flat half-dollar buffer kills the marginal
+  // overshoot at trivial sizing cost (2026-11-14:  + IRYS setups died
+  // on ~$0.03-0.15 gaps after passing every gate).
+  marginFree = Math.max(0, marginFree - 0.50);
   const scale = equityUsd > 0 ? Math.min(1, equityUsd / PAPER_EQUITY) : 0;
   state.equityUsd = round(equityUsd, 2);
   if (grantUsd > 0) state.equityGrantUsd = round(grantUsd, 2);
@@ -975,9 +1251,75 @@ async function main() {
   // self-expiring deny (the "attack itself to find the holes" desk rule,
   // run every cycle instead of every Sunday).
   try {
-    const ad = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'auto-deny.json'), 'utf8'));
+    const ad = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', `auto-deny${LANE_SFX}.json`), 'utf8'));
     for (const e of ad.entries || [])
-      if (+e.until > Date.now()) DENY_SYMS.add(String(e.symbol).toUpperCase());
+      if (+e.until > Date.now()) {
+        if (e.side && e.side !== 'both') DENY_DIR.set(`${String(e.symbol).toUpperCase()}:${e.side}`, +e.until);
+        else DENY_SYMS.add(String(e.symbol).toUpperCase());
+      }
+  } catch {}
+  // symdir quarantine union (2026-11-26): manual-deny-<ex>.json +
+  // learned-policy*.json carry operator-curated + audit-learned cell
+  // convictions (symdir:SYM:SIDE). This lane only ever read the
+  // self-audit auto-deny — the curated quarantine never loaded, which
+  // let an armed BCH:LONG setup aim at a convicted bleed cell.
+  // until = +30d refreshed each cycle; denyDir() gates resolve+inject.
+  try {
+    const symdirUntil = Date.now() + 30 * 24 * 3600e3;
+    for (const fn of [`manual-deny-${X.name}.json`, `learned-policy-${X.name}.json`, "learned-policy.json", `claude-deny${LANE_SFX}.json`]) {
+      const doc = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "state", fn), "utf8"));
+      for (const e of doc.deny || []) {
+        const m = /^symdir:([^:]+):(LONG|SHORT)$/i.exec(String(e).trim());
+        if (m) DENY_DIR.set(`${m[1].toUpperCase()}:${m[2].toLowerCase()}`, symdirUntil);
+      }
+    }
+  } catch {}
+  // cell-loser fold: the envelope's measured verdict condemns the whole
+  // symbol — ICNT traded 21 closes while marked 'loser' because the verdict
+  // gate only covered the mandate lane (2026-11-08 audit). Loser cells get
+  // zero opens on every lane.
+  try {
+    const dl = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'deploy-envelope.json'), 'utf8'));
+    let bex = new Set();
+    try { bex = new Set((JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', `bleed-exempt${LANE_SFX}.json`), 'utf8')).pairs || []).map((p) => String(p).toUpperCase())); } catch {}
+    const until6h = Date.now() + 6 * 3600e3;
+    for (const [sym, v] of Object.entries(dl.cells || {})) {
+      if (v?.verdict !== 'loser') continue;
+      const S = String(sym).toUpperCase();
+      const exL = bex.has(`${S}:LONG`), exS = bex.has(`${S}:SHORT`);
+      if (exL && exS) continue;
+      if (exL) { DENY_DIR.set(`${S}:short`, until6h); continue; }
+      if (exS) { DENY_DIR.set(`${S}:long`, until6h); continue; }
+      DENY_SYMS.add(S);
+    }
+  } catch {}
+  // news-radar gate (2026-11-23): multi-wire story clusters from
+  // sentinel-news-radar. HOT/BUILDING SEC_EVENT/LEGAL stories on a
+  // tradeable symbol deny new entries while the story lives in the
+  // radar window; macro entities count as market-risk context.
+  try {
+    const nr = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'news-radar.json'), 'utf8'));
+    const nStories = nr.stories || [];
+    let nBadMacro = 0;
+    const radarDenied = [];
+    for (const st of nStories) {
+      const ent = String(st.entity || '').toUpperCase();
+      const theme = String(st.theme || '');
+      const title = String(st.title || '');
+      const bad = /SEC_EVENT|LEGAL/.test(theme) || /hack|exploit|lawsuit|depeg|halt|ban|sec charges/i.test(title);
+      if (!bad) continue;
+      if (['SEC', 'FED', 'ETF', 'SEC_EVENT', 'LEGAL', 'STABLE', 'USDT', 'USDC', 'USD'].includes(ent)) { nBadMacro++; continue; }
+      const sym = ent + 'USDT';
+      if (cm[sym] && (st.phase === 'HOT' || st.phase === 'BUILDING')) {
+        DENY_SYMS.add(sym);
+        radarDenied.push(sym);
+      }
+    }
+    if (nStories.length) {
+      const hotN = nStories.filter(x => x.phase === 'HOT').length;
+      state.newsRadar = { stories: nStories.length, hot: hotN, badMacro: nBadMacro, denied: radarDenied };
+      if (nBadMacro >= 2 || hotN >= 5) state.actions.push(`RADAR: ${hotN} HOT + ${nBadMacro} macro-risk stories on wires — entries tightened`);
+    }
   } catch {}
   // a MANUAL_HOLD on a flat symbol silently exempts future auto-entries from
   // management — flag it so the exemption can't linger forgotten
@@ -1025,7 +1367,7 @@ async function main() {
     if (c.ok === false)
       state.errors.push(`integrity: ${path.basename(cf)} checksum mismatch (${c.actual || 'unreadable'} != manifest ${c.expected || '?'}) — verify provenance`);
   }
-  log(`${MODE}: equity $${equityUsd.toFixed(2)} | ${state.positions.length} open | scale ${scale.toFixed(3)}`);
+  log(`${MODE}: equity $${equityUsd.toFixed(2)} | ${state.positions.length} open | slots ${targetSlots(equityUsd)} | scale ${scale.toFixed(3)}`);
 
   // prune managed to still-open symbols — if the engine's position is flat
   // and the user re-opens the same symbol by hand, the new one is foreign
@@ -1052,25 +1394,30 @@ async function main() {
     // override a manual or unproven seat (the manual-seat kill chain).
     const seatsPath = path.join(__dirname, '..', 'state', 'machine-seats.json');
     let seats = {}; try { seats = JSON.parse(fs.readFileSync(seatsPath, 'utf8')) || {}; } catch { }
-    let seatsDirty = false;
     for (const p of posBySym.values()) {
       if (machineManage.has(p.symbol)) continue;
       const key = `${p.symbol}:${p.side}`;
-      const opens = (rf || []).filter((f) => f.symbol === p.symbol && f.tradeSide === "open")
-        .sort((a, b) => +b.cTime - +a.cTime);
-      const pCt = +p.cTime || 0;
-      const seatOpens = pCt > 0 ? opens.filter((f) => +f.cTime >= pCt - 2000) : opens.slice(0, 1);
-      const apiProven = seatOpens.length > 0 && seatOpens.every((f) => f.enterPointSource === 'api');
-      if (apiProven) {
-        if (seats[key] !== pCt) { seats[key] = pCt; seatsDirty = true; }
+      // HANDS-OFF (2026-12-04, root cause of the MSTR voucher burn): a boosted
+      // voucher seat (Bitget pos.grant > 0) is ALWAYS the operator's — never
+      // pin it, never manage it, and drop a stale pin. The pin below is the
+      // gate's strongest proof; a boosted api-sourced seat must never enter it.
+      if (+p.grant > 0 || +p.coupon > 0) {
+        manualBook.add(p.symbol);
+        managed.delete(p.symbol);
+        unpinMachineSeat(p);
+        continue;
+      }
+      // ONE shared rule (hands-off.mjs): the seat's OWN same-side api opens,
+      // ±2s of its cTime, and pinMachineSeat is the only writer (v2 pins).
+      // This local copy wrote legacy numeric pins, which the v2 gate ignores
+      // — every machine seat would have lost its pin proof for good.
+      const proven = pinMachineSeat(p, rf) || machineProof(p, { fills: rf, seats }) === 'seat';
+      if (proven) {
         manualBook.delete(p.symbol); managed.add(p.symbol);
-      } else if (seatOpens.length === 0 && pCt > 0 && seats[key] === pCt) {
-        manualBook.delete(p.symbol);
       } else {
         manualBook.add(p.symbol); managed.delete(p.symbol);
       }
     }
-    if (seatsDirty) try { fs.writeFileSync(seatsPath, JSON.stringify(seats)); } catch { }
   } catch { }
   // Dedicated risk-model seats are excluded from legacy management. Their
   // provenance stays API-owned; the protection watcher owns their exact exits.
@@ -1241,7 +1588,8 @@ async function main() {
   const MASSACRE_DD_PCT = +(process.env.SENTINEL_MASSACRE_DD_PCT || 20);
   // DD-scaled risk — a wounded book defends with smaller knives. Survival
   // first: size follows the session's damage, not the mandate's appetite.
-  const ddRiskScale = dayDDpct >= 30 ? 0 : dayDDpct >= 20 ? 0.25 : dayDDpct >= 10 ? 0.5 : 1;
+  const ddRiskScale = process.env.SENTINEL_DD_SCALE_OFF === '1' ? 1
+    : dayDDpct >= 30 ? +(process.env.SENTINEL_DD_HARD_FLOOR || 0) : dayDDpct >= 20 ? 0.25 : dayDDpct >= 10 ? 0.5 : 1;
   state.ddRiskScale = ddRiskScale;
   const MIN_TRADE_EQUITY = +(process.env.SENTINEL_MIN_EQUITY || 5.5);
   // ---- operator halt: state/cmd-halt.json written by the telegram C2 —
@@ -1253,6 +1601,16 @@ async function main() {
   })();
   // risk multiplier override — clamped hard so a fat-finger can't 50x the book
   const cmdRisk = cmdJson('cmd-risk.json');
+  // claude-brain advisory (PATCH25): tighten-only risk multiplier on the demo
+  // lane — the resident referee may scale seats DOWN to 0.25x, never up.
+  let brainMul = 1;
+  if (MODE === 'demo') {
+    try {
+      const b = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'claude-brain.json'), 'utf8'));
+      if (Number.isFinite(+b.riskMul) && Date.now() - (+b.ts || 0) < 3600e3)
+        brainMul = Math.min(Math.max(+b.riskMul, 0.25), 1);
+    } catch {}
+  }
   // {"mul": null} is the Telegram /risk clear value — +null is 0, which used to
   // read as a ZERO multiplier (every demo seat sized to nothing) instead of "no override"
   const riskMulOverride = cmdRisk?.mul != null && cmdRisk.mul !== '' && Number.isFinite(+cmdRisk.mul)
@@ -1278,6 +1636,12 @@ async function main() {
   // the circuit breakers, but the safeties re-arm themselves when the window
   // lapses instead of being silently dead forever.
   const cmdOverride = (() => { try { const c = cmdJson('cmd-override.json'); return c && c.entries === true && +c.until > Date.now() ? c : null; } catch { return null; } })();
+  // SENTINEL_FORCE_STAT_RAIL_UNTIL (demo only, operator order 2026-11-30
+  // "do anything to increase balance"): epoch-ms — while active, statistical
+  // breaker reasons (win-rate/streak/cusum/kelly/loss) do NOT block entries.
+  // Survival rails above (maintenance, operator halt, dd-kill, daily-halt,
+  // equity floor, massacre governor) STILL bind — bounded risk only.
+  const FORCE_STAT_UNTIL = MODE === 'demo' ? +(process.env.SENTINEL_FORCE_STAT_RAIL_UNTIL || 0) : 0;
   // Position-level grading: the journal counts close FILLS, but the trim
   // ladder means one position journals many closes (a 6-leg TP ladder is one
   // trade, not six wins). Every consumer of the record — breakers, CUSUM,
@@ -1298,12 +1662,19 @@ async function main() {
       const fTs = +(f.ts || f.cTime || 0);
       const ent = (entries || []).filter(
         (e) => e.symbol === f.symbol && e.ts <= fTs && e.riskUsd > 0
+      ).pop() || (entries || []).filter(
+        // attribution fallback: entries without a computable riskUsd
+        // (missing stopPct) still carry the true strategy — join them or
+        // the fill collapses to campaign/unattributed and the cell
+        // record loses the episode. top-up adds are excluded: they
+        // postdate the signal entry and would steal the label.
+        (e) => e.symbol === f.symbol && e.ts <= fTs && e.strategy && e.strategy !== 'top-up'
       ).pop();
       const key = ent ? `pos:${f.symbol}:${ent.ts}`
         : (Number.isFinite(epochTs) && fTs < epochTs
           ? `campaign-pre:${f.symbol}:${f.side}`   // pre-epoch legacy fill
           : `campaign:${f.symbol}:${f.side}`);
-      const g = groups.get(key) || { key, symbol: f.symbol, side: f.side, fills: 0, netUsd: 0, riskUsd: ent?.riskUsd ?? null, openTs: ent?.ts ?? null, lastTs: 0, strategy: ent?.strategy ?? null };
+      const g = groups.get(key) || { key, symbol: f.symbol, side: f.side, fills: 0, netUsd: 0, riskUsd: ent?.riskUsd ?? null, openTs: ent?.ts ?? null, lastTs: 0, strategy: ent?.strategy ?? null, cell: ent?.cell ?? null };
       g.fills += 1;
       g.netUsd += netFn(f);
       g.lastTs = Math.max(g.lastTs, fTs);
@@ -1355,15 +1726,52 @@ async function main() {
     let eqStart = null;
     for (const [t, q] of eqTrack.samples || [])
       if (t <= winT && (!eqStart || t > eqStart[0])) eqStart = [t, q];
-    const lossBasis = eqStart && eqStart[1] > 0 ? eqStart[1] : equityUsd;
+    // stale-sample guard (2026-11-17): an eqTrack sample days old still
+    // satisfies t<=winT and was picked as "window-start equity" — a $6.57
+    // ancient sample made the 8% threshold $0.53, tripping the breaker on
+    // any losing 24h. Only trust a sample within 1h of the window edge;
+    // otherwise the honest basis is current equity.
+    const eqStartFresh = eqStart && eqStart[0] >= winT - 3600e3;
+    const lossBasis = eqStartFresh && eqStart[1] > 0 ? eqStart[1] : equityUsd;
     // manual-book attribution: guard/exec protective closes land src 'api'
     // even when the POSITION was hand-opened (web). Attribute a close only
     // when matching opening volume has one proven owner, so operator trades
     // can neither trip nor defend the
     // engine's breakers (the NMR manual dip-buy bleed tripped one falsely).
     const allFills = loadFills();
+    // journal-reset armor: state/real-fills.json is a bounded exchange-side
+    // window — a rebuild drops older fills and blinds every breaker below
+    // (the 2026-11-04 −$9.6 wave read net24 −$1.49). trade-chain.jsonl is
+    // the append-only hash journal — merge its close fills so the record
+    // the breakers judge on never loses history.
+    try {
+      const chainPath = path.join(__dirname, '..', 'state', 'trade-chain.jsonl');
+      const have = new Set(allFills.map((f) => String(f.tradeId ?? f.id ?? '')));
+      const seen = new Set(allFills.map((f) => `${f.symbol}|${f.side}|${+f.ts || 0}|${+f.size || 0}`));
+      for (const line of fs.readFileSync(chainPath, 'utf8').split('\n')) {
+        if (!line) continue;
+        let d; try { d = JSON.parse(line).data; } catch { continue; }
+        if (!d || (d.tradeSide !== 'close' && d.tradeSide !== 'open')) continue;
+        if (FILLS_SINCE && (+d.ts || 0) < FILLS_SINCE) continue; // epoch armor: chain must not resurrect pre-epoch fills into breaker streams
+        const tid = String(d.tradeId ?? '');
+        const sig = `${d.sym}|${d.side}|${+d.ts || 0}|${+d.qty || 0}`;
+        if ((tid && have.has(tid)) || seen.has(sig)) continue;
+        allFills.push({
+          tradeId: d.tradeId, orderId: d.orderId, symbol: d.sym, side: d.side,
+          price: d.px, size: d.qty, notionalUsd: (+d.px || 0) * (+d.qty || 0),
+          fee: Math.abs(+d.fee || 0), profit: +d.pnl || 0,
+          tradeSide: d.tradeSide, src: d.src || 'api', ts: +d.ts || 0,
+        });
+        if (tid) have.add(tid);
+        seen.add(sig);
+      }
+      allFills.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    } catch { }
     tagManualCloses(allFills);
-    const fills = allFills.filter(isBotOrLegacyFill);
+    // epoch gate (FILLS_SINCE): a dead-mix reset means breaker evidence
+    // starts at the reset - pre-epoch fills stay in the journal for
+    // forensics but cannot trip or defend this cycle's breakers.
+    const fills = allFills.filter(isBotOrLegacyFill).filter((f) => (+f.ts || 0) >= FILLS_SINCE);
     const day = fills.filter((f) => Date.now() - (f.ts || 0) < 86400e3);
     const closes = fills.filter((f) => f.tradeSide === 'close');
     // grade POSITIONS, not fills: a winning position paying out through a
@@ -1393,22 +1801,34 @@ async function main() {
     const FEE_HALT_PCT = +(process.env.SENTINEL_FEE_HALT_PCT || 10);    // fee churn vs equity
     const STREAK_HALT = +(process.env.SENTINEL_STREAK_HALT || 6);       // consecutive losers stand-down
     const RESERVE_USD = +(process.env.SENTINEL_RESERVE_USD || 0);       // equity reserved from deployment
-    if (net24 < -lossBasis * LOSS_HALT_PCT / 100)
-      cbReason = `circuit-breaker: 24h bot realized -$${round(-net24, 2)} >= ${LOSS_HALT_PCT}% of window-start equity $${round(lossBasis, 2)}`;
-    // profit is the metric, not hit-rate: a low-WR stream only halts when
-    // it's actually losing money — profitable asymmetry (few big winners)
-    // must never trip a win-rate fetish breaker. Net-negative + collapsed
-    // WR = genuinely broken; that case still halts.
-    else if (last20.length >= WR_MIN_N && wr != null && wr < WR_HALT_PCT / 100 &&
-             last20.reduce((a, g) => a + g.netUsd, 0) <= 0)
-      cbReason = `circuit-breaker: rolling win-rate ${round(wr * 100, 0)}% over last ${last20.length} positions < ${WR_HALT_PCT}% AND net $${round(last20.reduce((a, g) => a + g.netUsd, 0), 2)} <= 0`;
-    else if (fees24 > equityUsd * FEE_HALT_PCT / 100)
-      cbReason = `circuit-breaker: 24h fee burn $${round(fees24, 2)} > ${FEE_HALT_PCT}% of equity — churning`;
-    else if (pos.length >= STREAK_HALT &&
-             pos.slice(0, STREAK_HALT).every((g) => g.netUsd <= 0))
-      cbReason = `circuit-breaker: last ${STREAK_HALT} positions all losers — stand-down`;
-    else if (RESERVE_USD > 0 && equityUsd < RESERVE_USD)
-      cbReason = `circuit-breaker: equity $${round(equityUsd, 2)} below reserve floor $${RESERVE_USD}`;
+    // AUTO RE-ARM (2026-11-22): every statistical breaker is its own trigger
+    // with its own epoch. Trip -> cooldown (60m, x2 per repeat/24h, cap 24h)
+    // -> re-arm re-bases THAT breaker's window to the re-arm instant, so old
+    // losses can never hold it tripped (automates the hand FILLS_SINCE/epoch
+    // resets and cmd-override re-arms). Thresholds/raw maths unchanged.
+    const arE = (k) => Math.max(FILLS_SINCE, AR.epoch(k));
+    const dayK = (k) => { const e = arE(k); return e > FILLS_SINCE ? day.filter((f) => (+f.ts || 0) >= e) : day; };
+    var posK = (k) => { const e = arE(k); return e > FILLS_SINCE ? pos.filter((g) => (+g.lastTs || 0) >= e) : pos; };
+    const dL = dayK('cb:loss');
+    const net24L = dL.reduce((a, f) => a + (f.profit || 0), 0) - dL.reduce((a, f) => a + (f.fee || 0), 0);
+    const fees24F = dayK('cb:fee').reduce((a, f) => a + (f.fee || 0), 0);
+    const l20W = posK('cb:wr').slice(0, 20);
+    const wrW = l20W.length ? l20W.filter((g) => g.netUsd > 0).length / l20W.length : null;
+    const netW = l20W.reduce((a, g) => a + g.netUsd, 0);
+    const posS = posK('cb:streak');
+    const resR = AR.trig('cb:reserve');
+    const RES_EFF = resR?.epoch && +resR.base > 0 ? Math.min(RESERVE_USD, +resR.base * AR.knobs.floorRebaseFrac) : RESERVE_USD;
+    const cbRaw = [
+      ['cb:loss', net24L < -lossBasis * LOSS_HALT_PCT / 100, `circuit-breaker: 24h bot realized -$${round(-net24L, 2)} >= ${LOSS_HALT_PCT}% of window-start equity $${round(lossBasis, 2)}`],
+      ['cb:wr', l20W.length >= WR_MIN_N && wrW != null && wrW < WR_HALT_PCT / 100 && netW <= 0, `circuit-breaker: rolling win-rate ${round((wrW || 0) * 100, 0)}% over last ${l20W.length} positions < ${WR_HALT_PCT}% AND net $${round(netW, 2)} <= 0`],
+      ['cb:fee', fees24F > equityUsd * FEE_HALT_PCT / 100, `circuit-breaker: 24h fee burn $${round(fees24F, 2)} > ${FEE_HALT_PCT}% of equity — churning`],
+      ['cb:streak', posS.length >= STREAK_HALT && posS.slice(0, STREAK_HALT).every((g) => g.netUsd <= 0), `circuit-breaker: last ${STREAK_HALT} positions all losers — stand-down`],
+      ['cb:reserve', RES_EFF > 0 && equityUsd > 0 && equityUsd < RES_EFF, `circuit-breaker: equity $${round(equityUsd, 2)} below reserve floor $${round(RES_EFF, 2)}`],
+    ];
+    for (const [k, hit, why] of cbRaw) {
+      const g = AR.gate(k, hit, { reason: why, kind: k === 'cb:reserve' ? 'survival' : 'breaker', equityUsd, rebaseValue: equityUsd });
+      if (g.blocked && !cbReason) cbReason = g.reason;
+    }
     // CUSUM edge-death detector (Page's sequential test, the quant
     // standard for "when to stop trading a strategy"): accumulates the
     // per-position shortfall below the null mean 0 — k=0.25σ slack keeps
@@ -1416,34 +1836,39 @@ async function main() {
     // persistent MEAN shift (edge evaporation) that magnitude breakers
     // can't see — a slow bleed never trips a streak rule. Runs on
     // position nets so a trim ladder can't smear the distribution.
-    let cusum = null;
-    if (pos.length >= 10) {
-      const nets = pos.slice().reverse().map((g) => g.netUsd); // oldest -> newest
+    let cusum = null, cusumWhy = null;
+    const posC = posK('cb:cusum');
+    if (posC.length >= 10) {
+      const nets = posC.slice().reverse().map((g) => g.netUsd); // oldest -> newest (since cb:cusum epoch)
       const m = nets.reduce((a, b) => a + b, 0) / nets.length;
       const sd = Math.sqrt(nets.reduce((a, b) => a + (b - m) ** 2, 0) / (nets.length - 1)) || 1e-9;
       const k = 0.25 * sd, h = 4 * sd;
       let S = 0;
       for (const x of nets) S = Math.max(0, S - x - k);
       cusum = { n: nets.length, meanUsd: round(m, 4), sdUsd: round(sd, 4), S: round(S, 3), h: round(h, 3) };
-      if (S > h && !cbReason)
-        cbReason = `edge-death CUSUM: position-stream mean shifted negative (S ${round(S, 2)} > h ${round(h, 2)} · mean $${round(m, 3)}/position, n=${nets.length})`;
+      if (S > h)
+        cusumWhy = `edge-death CUSUM: position-stream mean shifted negative (S ${round(S, 2)} > h ${round(h, 2)} · mean $${round(m, 3)}/position, n=${nets.length})`;
     }
     // half-Kelly risk ceiling — the realized position record implies an
     // optimal risk fraction f* = p − q/b; we deploy at most half of it
     // (fractional Kelly — the variance-robust textbook choice). f*≤0
     // means the account's own record says negative edge: hard floor.
+    { const g = AR.gate('cb:cusum', !!cusumWhy, { reason: cusumWhy || 'edge-death CUSUM' }); if (g.blocked && !cbReason) cbReason = g.reason; }
     let kelly = null;
-    if (pos.length >= 15) {
-      const wins = pos.filter((g) => g.netUsd > 0);
-      const losses = pos.filter((g) => g.netUsd <= 0);
+    const posKe = posK('cb:kelly');
+    if (posKe.length >= 15) {
+      const wins = posKe.filter((g) => g.netUsd > 0);
+      const losses = posKe.filter((g) => g.netUsd <= 0);
       if (wins.length && losses.length) {
-        const p = wins.length / pos.length;
+        const p = wins.length / posKe.length;
         const avgW = wins.reduce((a, g) => a + g.netUsd, 0) / wins.length;
         const avgL = Math.abs(losses.reduce((a, g) => a + g.netUsd, 0) / losses.length);
         const fStar = p - (1 - p) / Math.max(0.05, avgW / avgL);
-        kelly = { fStar: round(fStar, 3), n: pos.length, halfKellyRiskUsd: round(Math.max(0, 0.5 * fStar * equityUsd), 2) };
+        kelly = { fStar: round(fStar, 3), n: posKe.length, halfKellyRiskUsd: round(Math.max(0, 0.5 * fStar * equityUsd), 2) };
       }
     }
+    // Kelly veto (f* <= 0 zeroes the sizing budget) re-arms the same way: re-base its sample
+    { const g = AR.gate('cb:kelly', !!(kelly && kelly.fStar <= 0), { reason: `kelly veto: f* ${kelly?.fStar} <= 0 over ${kelly?.n} positions` }); if (g.rearmed) kelly = null; }
     state.circuitBreakers = {
       net24Usd: round(net24, 2), fees24Usd: round(fees24, 2), basisUsd: round(lossBasis, 2),
       net24ManualUsd: round(net24Manual, 2), epochMs: FILLS_SINCE || null,
@@ -1491,7 +1916,7 @@ async function main() {
       const AQ_N = +(process.env.SENTINEL_AQ_N || 4);
       const AQ_USD = +(process.env.SENTINEL_AQ_USD || 1);
       const AQ_MS = +(process.env.SENTINEL_AQ_HOURS || 24) * 3600e3;
-      const adPath = path.join(__dirname, '..', 'state', 'auto-deny.json');
+      const adPath = path.join(__dirname, '..', 'state', `auto-deny${LANE_SFX}.json`);
       let ad = { entries: [] };
       try { ad = JSON.parse(fs.readFileSync(adPath, 'utf8')); } catch {}
       ad.entries = (ad.entries || []).filter((e) => +e.until > Date.now());
@@ -1526,22 +1951,44 @@ async function main() {
       : sqnV < 1.6 ? 0.05
       : sqnV < 2.5 ? 0.08
       : +(process.env.SENTINEL_MAX_RISK_PCT || 0.12));
+  // ---- AUTO RE-ARM — latches + survival rails (operator order 2026-11-22) ----
+  // Raw verdicts are unchanged. A trip serves a cooldown (60m, x2 per repeat in
+  // 24h, cap 24h); on re-arm the rail RE-BASES (peak := equity at re-arm, floor
+  // := equity x AUTO_REARM_FLOOR_REBASE_FRAC), the book enters probation (x0.5
+  // risk) and a re-trip doubles again. Never re-arms below the exchange seat
+  // minimum. A failed account read (equity 0) never trips or re-bases anything.
+  // Entries only — exits, stops, TPs and protection are untouched.
+  const arEqOk = equityUsd > 0;
+  const arPk = (k) => { const r = AR.trig(k); return r?.epoch && +r.base > 0 ? AR.peak(k, equityUsd) : null; };
+  const arDd = (k, raw) => { if (!arEqOk) return raw; const pk = arPk(k); return pk > 0 ? Math.min(raw, Math.max(0, (pk - equityUsd) / pk) * 100) : raw; };
+  const ddKillEff = arDd('rail:dd-kill', realDdPct);
+  const dd24Eff = arDd('rail:daily-halt', dd24);
+  const dayDDEff = arDd('rail:massacre', dayDDpct);
+  const floorR = AR.trig('rail:equity-floor');
+  const floorEff = floorR?.epoch && +floorR.base > 0 ? Math.min(MIN_TRADE_EQUITY, +floorR.base * AR.knobs.floorRebaseFrac) : MIN_TRADE_EQUITY;
+  const maintRec = readRiskJson(path.join(__dirname, '..', 'state', 'execution-maintenance.json'), true);
+  const arGate = (k, hit, o) => (arEqOk || o.kind !== 'survival' ? AR.gate(k, hit, o) : { blocked: !!hit, reason: hit ? o.reason : null });
+  const arSurv = { kind: 'survival', equityUsd, rebaseValue: equityUsd };
+  const gMaint = arGate('maintenance', !!maintRec?.active, { kind: 'maintenance', reason: 'execution maintenance', sig: maintRec?.active ? JSON.stringify(maintRec) : null });
+  const gHalt = arGate('cmd-halt', !!cmdHalt, { kind: 'operator', reason: `operator halt — ${cmdHalt?.reason || 'manual'} (telegram ${cmdHalt?.at || ''})`, sig: cmdHalt ? `${cmdHalt.at || ''}|${cmdHalt.reason || ''}` : null });
+  const gKill = arGate('rail:dd-kill', ddKillEff >= DD_KILL, { ...arSurv, reason: `kill-switch (real equity dd ${round(ddKillEff, 2)}% >= ${DD_KILL}%)` });
+  const gDaily = arGate('rail:daily-halt', dd24Eff >= DAILY_HALT, { ...arSurv, reason: `daily-loss halt (equity -${round(dd24Eff, 2)}% in rolling 24h >= ${DAILY_HALT}%)` });
+  // Buffett rule #1: below the (re-based) survival floor every entry just donates fees.
+  const gFloor = arGate('rail:equity-floor', equityUsd < floorEff, { ...arSurv, reason: `equity floor ($${round(equityUsd, 2)} < $${round(floorEff, 2)} — capital preservation, entries halted)` });
+  const gMass = arGate('rail:massacre', dayDDEff >= MASSACRE_DD_PCT, { ...arSurv, reason: `massacre-governor (session dd ${round(dayDDEff, 2)}% >= ${MASSACRE_DD_PCT}% — deployment frozen, protection lives)` });
   const entriesBlocked =
-    readRiskJson(path.join(__dirname, '..', 'state', 'execution-maintenance.json'), true)?.active
-      ? 'execution maintenance'
-    : cmdHalt ? `operator halt — ${cmdHalt.reason || 'manual'} (telegram ${cmdHalt.at || ''})`
-    : realDdPct >= DD_KILL ? `kill-switch (real equity dd ${state.ddPct}% >= ${DD_KILL}%)`
-    : dd24 >= DAILY_HALT ? `daily-loss halt (equity -${state.dd24Pct}% in rolling 24h >= ${DAILY_HALT}%)`
-    // Buffett rule #1 enforced mechanically: below the survival floor the
-    // account can't post margin for even two contract-min positions —
-    // every further entry is just donating fees. Preserve the last chip.
-    : equityUsd < MIN_TRADE_EQUITY ? `equity floor ($${round(equityUsd,2)} < $${MIN_TRADE_EQUITY} — capital preservation, entries halted)`
-    : dayDDpct >= MASSACRE_DD_PCT ? `massacre-governor (session dd ${state.dayDDPct}% >= ${MASSACRE_DD_PCT}% — deployment frozen, protection lives)`
-    : cbReason; // account-level breakers join the same rail — entries only, never exits
+    gMaint.blocked ? (gMaint.reason || 'execution maintenance')
+    : gHalt.blocked ? gHalt.reason
+    : gKill.blocked ? gKill.reason
+    : gDaily.blocked ? gDaily.reason
+    : gFloor.blocked ? gFloor.reason
+    : gMass.blocked ? gMass.reason
+    : (FORCE_STAT_UNTIL > Date.now() ? (state.actions.push('FORCE-RAIL: statistical breakers bypassed until ' + new Date(FORCE_STAT_UNTIL).toISOString().slice(11, 19) + 'Z (survival rails bind)'), null) : ((cmdOverride && !/edge-death|win-rate|positions all losers/.test(cbReason || '') && !(kellyRiskUsd === 0)) ? null : cbReason)); // account-level breakers join the same rail — entries only, never exits; operator cmd-override releases statistical breakers only, survival rails above still bind (and auto re-arm)
   if (cmdOverride) {
     const rail = cmdHalt || (realDdPct >= DD_KILL ? `dd ${state.ddPct}%` : null) || (dd24 >= DAILY_HALT ? `dd24 ${state.dd24Pct}%` : null) || cbReason;
     state.actions.push(`⚠️ OVERRIDE active until ${new Date(+cmdOverride.until).toISOString().slice(11, 19)}Z — entries forced past ${rail || 'breakers'}`);
   }
+  state.entriesBlocked = entriesBlocked || null; /* auto-rearm: */ try { state.autoRearm = { ...AR.status(), eff: { ddPct: round(ddKillEff, 2), dd24Pct: round(dd24Eff, 2), dayDDPct: round(dayDDEff, 2), equityFloorUsd: round(floorEff, 2) } }; } catch { state.autoRearm = null; } // // published rail state — stub carry-forward + deploy-manager govBlock read this directly
   const effDdScale = ddRiskScale; // An override cannot restore risk during a drawdown.
 
   // published risk rails — the machine-readable answer to "where are the
@@ -1550,9 +1997,9 @@ async function main() {
   state.risk = {
     riskProfile: RISK_MAX ? 'max' : 'default',
     riskMultiplier: +(riskMulOverride ?? (process.env.SENTINEL_RISK_MUL || (RISK_MAX ? 3 : 1))),
-    sizingUsd: TARGET_POSITIONS > 0
-      ? `all free margin / ${TARGET_POSITIONS} target slots (~${round(100 / TARGET_POSITIONS, 1)}% equity each) × risk multiplier`
-      : 'deployment frozen — 0 target slots',
+    sizingUsd: targetSlots(equityUsd) > 0
+      ? `all free margin / ${targetSlots(equityUsd)} target slots (~${round(100 / targetSlots(equityUsd), 1)}% equity each) × risk multiplier`
+      : 'deployment frozen — equity under entry floor (manage-only)',
     maxPositions: MAX_POSITIONS,
     leverageRule: 'contract maxLever, bounded so the stop stays inside the liq band: lev <= 80/(stopPct+0.64); carry/mandate orders floored at SENTINEL_MIN_LEV (20) when the band holds it',
     killSwitchPct: DD_KILL,
@@ -1569,6 +2016,7 @@ async function main() {
     depositsUsd: state.depositsUsd ?? 0,
     relaxGates: process.env.SENTINEL_GATES_RELAX === '1',
     circuitBreakers: state.circuitBreakers || null,
+    autoRearm: state.autoRearm || null,
   };
 
   // ---- margin rebalance: a single position may not hold more margin than
@@ -1715,6 +2163,9 @@ async function main() {
     }
   } catch {}
 
+  // auto-rearm per-symbol loss backoff: fold every new close into the shared
+  // state (idempotent by tradeId; bitget-watch / deploy-manager closes included)
+  try { AR.ingestFills(loadFills()); } catch {}
   // ---- universal re-entry cooldown + daily fee-burn governor ----
   // ANY close on a symbol benches re-entry for the cooldown window — the
   // churn autopsy showed open->close->open loops at 15-90s spacing; a flat
@@ -1740,15 +2191,103 @@ async function main() {
       }
       if (+f.ts >= dayStart) feesToday += +f.fee || 0;
     }
+    // measured-bleed quarantine — direction-aware, fill-level (the audit's
+    // own accounting): close-side profit per sym+side over the trailing
+    // window. n>=3 && net<=-0.30 condemns a drip-bleed; net<=-0.60 condemns
+    // even a single seat. Entries self-expire with the evidence window —
+    // a direction that stops bleeding ages out and may re-earn.
+    try {
+      const BLEED_MS = +(process.env.SENTINEL_BLEED_HOURS || 72) * 3600e3;
+      const since = Date.now() - BLEED_MS;
+      const agg = new Map();
+      for (const f of fj) {
+        if (f.tradeSide !== 'close' || f.profit == null || !(+f.ts >= since)) continue;
+        // fill `side` is POSITION-side on closes: 'buy'=long, 'sell'=short —
+        // verified vs bills (XRP 45 'sell' closes = the +0.44 short bucket).
+        const k = `${String(f.symbol).toUpperCase()}:${f.side === 'buy' ? 'long' : 'short'}`;
+        const a = agg.get(k) || { net: 0, n: 0 };
+        a.net += +f.profit || 0; a.n++;
+        agg.set(k, a);
+      }
+      const adPath = path.join(__dirname, '..', 'state', `auto-deny${LANE_SFX}.json`);
+      let ad = { entries: [] };
+      try { ad = JSON.parse(fs.readFileSync(adPath, 'utf8')); } catch {}
+      ad.entries = (ad.entries || []).filter((e) => +e.until > Date.now());
+      const DENY_NET = +(process.env.SENTINEL_BLEED_NET || -0.3);
+      const DENY_BIG = +(process.env.SENTINEL_BLEED_BIG || -0.6);
+      const DENY_PT = +(process.env.SENTINEL_BLEED_PER_TRADE || -0.02);
+      let bleedExempt = new Set();
+      try { bleedExempt = new Set((JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', `bleed-exempt${LANE_SFX}.json`), 'utf8')).pairs || []).map((p) => String(p).toUpperCase())); } catch {}
+      for (const [k, a] of agg) {
+        if (bleedExempt.has(k.toUpperCase())) continue;
+        if ((a.net / Math.max(1, a.n)) > DENY_PT) continue;
+        if (!((a.n >= 3 && a.net <= DENY_NET) || a.net <= DENY_BIG)) continue;
+        const [symbol, side] = k.split(':');
+        const cur = ad.entries.find((e) => e.symbol === symbol && (e.side || 'both') === side);
+        if (cur) { cur.until = Date.now() + BLEED_MS; cur.netUsd = round(a.net, 3); cur.n = a.n; }
+        else {
+          ad.entries.push({ symbol, side, until: Date.now() + BLEED_MS, netUsd: round(a.net, 3), n: a.n, at: Date.now() });
+          state.actions.push(`🚫 BLEED-QUARANTINE ${symbol} ${side}: ${a.n} closes net $${round(a.net, 2)}/${BLEED_MS / 3600e3}h — ${side} side denied while the record condemns it`);
+        }
+      }
+      fs.writeFileSync(adPath, JSON.stringify(ad));
+      state.autoDenyDir = ad.entries.filter((e) => e.side).map((e) => `${e.symbol}:${e.side} $${e.netUsd}`);
+    } catch {}
   } catch {}
   for (const s of cooldownExempt) { delete lastCloseBySym[s]; delete lastLossCloseBySym[s]; }
+  // 🏃 RUNNER PRESS (operator doctrine 2026-11-12 — replicate the manual
+  // elite edge): the iOS fill record shows the Sep 4-11 week made +$1,895
+  // on ONE runner (USELESS — 165 episodes): buy-dip/sell-strength all day,
+  // re-entering minutes after wins. Career: 1,020 longs vs 7 shorts.
+  // Encode mechanically: (a) multi-day gainers join the machine-setup pool
+  // so the pattern library authors structure on them; (b) a runner whose
+  // LAST close was profitable earns a fast re-entry window — losers keep
+  // the full cooldown. Detection reads state/klines-1D.json daily bars.
+  const runnerSet = (() => {
+    try {
+      const doc = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'klines-1D.json'), 'utf8'));
+      const bars = +(process.env.SENTINEL_RUNNER_BARS || 4);        // ~4-day change
+      const minChg = +(process.env.SENTINEL_RUNNER_CHG_PCT || 20);  // % gain to qualify
+      const freshMs = +(process.env.SENTINEL_RUNNER_FRESH_MS || 26 * 3600e3);
+      const set = new Map();
+      for (const [sym, e] of Object.entries(doc || {})) {
+        if (!/USDT$/.test(sym)) continue;
+        if (Date.now() - (+e?.at || 0) > freshMs) continue;          // stale symbol data can't qualify
+        const rows = Array.isArray(e?.rows) ? e.rows : null;
+        if (!rows || rows.length < bars + 1) continue;
+        const closes = [];
+        for (let i = rows.length - bars - 1; i < rows.length; i++) {
+          const c = +rows[i]?.c || +rows[i]?.close;
+          if (c > 0) closes.push(c);
+        }
+        if (closes.length < bars + 1) continue;
+        const chg = (closes[closes.length - 1] / closes[0] - 1) * 100;
+        if (chg >= minChg) set.set(sym, +chg.toFixed(1));
+      }
+      return set;
+    } catch { return new Map(); }
+  })();
+  state.runnerSyms = [...runnerSet.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20)
+    .map(([s, c]) => `${s} +${c}%`);
+  // fast re-entry for runner symbols whose freshest close was NOT a loss —
+  // lastLossCloseBySym holds the newest losing-close ts; a later
+  // lastCloseBySym means the latest close wasn't a loss. Press the winner,
+  // keep the loser benched.
+  const RUNNER_REENTRY_MS = +(process.env.SENTINEL_RUNNER_REENTRY_MS || 5 * 60e3);
+  const reentryWindow = (sym) =>
+    runnerSet.has(sym) && (lastCloseBySym[sym] || 0) > (lastLossCloseBySym[sym] || 0)
+      ? RUNNER_REENTRY_MS : REENTRY_MS;
   // fee-burn halt: commissions >5% of equity in a day stands the book
   // down — a fee-churn day is always a regime the engine can't read, and
   // the only winning move is to stop paying.
   // NOTE: percent units, distinct env from the breaker's SENTINEL_FEE_HALT_PCT
   // (that one is also a percent but gates 24h burn at a different threshold)
   const FEE_DAY_HALT_PCT = +(process.env.SENTINEL_FEE_DAY_HALT_PCT || 5);
-  const feeHalted = !cmdOverride && equityUsd > 0 && feesToday >= equityUsd * FEE_DAY_HALT_PCT / 100;
+  // auto-rearm: the fee-day halt re-arms with its own epoch (fees counted since re-arm, not since 00:00Z)
+  const fdE = AR.epoch('cb:fee-day');
+  const feesSinceE = fdE > new Date().setUTCHours(0, 0, 0, 0) ? loadFills().filter((f) => (+f.ts || 0) >= fdE).reduce((a, f) => a + (+f.fee || 0), 0) : feesToday;
+  const feeHalted = AR.gate('cb:fee-day', !cmdOverride && equityUsd > 0 && feesSinceE >= equityUsd * FEE_DAY_HALT_PCT / 100,
+    { reason: `fee-day halt: commissions ${round(feesSinceE, 2)} >= ${FEE_DAY_HALT_PCT}% of equity` }).blocked;
 
   // ---- regime-chop gate: trailing-4h closes running negative net means the
   // tape is unreadable for this engine right now — stand new entries down
@@ -1928,6 +2467,45 @@ async function main() {
       state.errors.push(`orphan-sweep ${sym}: ${e.message}`);
     }
   }
+  // ---- non-conforming seat wind-down (operator order 2026-11-08): seats
+  // that violate the live rules get wound down PROFIT-ONLY — "close them as
+  // soon as it's smart, but only if in profit after round trip fees".
+  // Reasons: 'dust' margin below the equity-scaled seat floor, 'denied'
+  // measured-bleed sym:side, 'over-tier' smallest seats beyond the tier
+  // slot count. A flagged seat showing >= ~2x the RT taker toll in UPL is
+  // market-closed on the spot; still-red seats are published to
+  // nonconforming-seats.json so bitget-watch floors their stop at the
+  // fee-cover line the moment it becomes placeable. Only engine-owned
+  // (managed) seats are eligible — manual/foreign are never flagged.
+  const ncfFlags = {};
+  try {
+    const minSeatNow = Math.max(+(process.env.SENTINEL_MIN_SEAT_MARGIN || 1.25), equityUsd * +(process.env.SENTINEL_SEAT_EQ_FRAC || 0.08));
+    // engine-owned = managed lane OR dedicated risk-model (execution) seat;
+    // manual-book/manual-hold seats are never flagged. foreign() alone would
+    // exclude every execution seat — the whole book runs the wyckoff-1h
+    // model — so the flag set is built on provenance directly.
+    const machineSeats = [...posBySym.values()].filter((p) =>
+      !manualBook.has(String(p.symbol).toUpperCase()) &&
+      (managed.has(p.symbol) || !!executionSeat(p)));
+    const overN = Math.max(0, machineSeats.length - targetSlots(equityUsd));
+    const overSet = new Set(
+      [...machineSeats].sort((a, b) => (+a.margin || 0) - (+b.margin || 0)).slice(0, overN).map((p) => `${p.symbol}:${p.side}`)
+    );
+    const execSeats = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'execution-seats.json'), 'utf8')) || {}; } catch { return {}; } })();
+    const admCells = (() => { try { return (JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'cell-admission.json'), 'utf8')) || {}).cells || {}; } catch { return {}; } })();
+    for (const p of machineSeats) {
+      const key = `${p.symbol}:${p.side}`;
+      let reason = null;
+      if (+p.margin > 0 && +p.margin < minSeatNow) reason = 'dust';
+      else if (denyDir(p.symbol, p.side)) reason = 'denied';
+      else if (DENY_SYMS.has(String(p.symbol).toUpperCase())) reason = 'denied-sym';
+      else if (execSeats[key] && admCells[execSeats[key].cell]?.status === 'dead') reason = 'cell-dead';
+      else if (overSet.has(key)) reason = 'over-tier';
+      if (reason) ncfFlags[key] = { cTime: +p.cTime || 0, reason, marginUsd: round(+p.margin || 0, 4), at: Date.now() };
+    }
+  } catch {}
+  try { writeJson(path.join(__dirname, '..', 'state', 'nonconforming-seats.json'), ncfFlags); } catch {}
+  const FLAG_UPL_COVER = +(process.env.SENTINEL_FLAG_CLOSE_PCT || 0.0025); // fraction of notional ≈ 2x RT taker
   for (const p of posBySym.values()) {
     try {
       // foreign positions (app/exchange/manual opens) get the same hands-off
@@ -1944,6 +2522,19 @@ async function main() {
       // inside liq (manual-stop-track.json). The old path's synthesized
       // ladder is what fired +0.2% api closes 40s after operator opens.
       if (manualHold) continue;
+      const ncf = ncfFlags[`${p.symbol}:${p.side}`];
+      if (ncf && +ncf.cTime === +p.cTime) {
+        const notional = Math.abs((+p.size || 0) * (+p.entry || 0));
+        if (notional > 0 && +p.upl >= notional * FLAG_UPL_COVER) {
+          try {
+            await closePosition(p.symbol, p.side);
+            state.actions.push(`🏁 wind-down ${p.symbol} ${p.side} (${ncf.reason}): upl +$${round(p.upl, 3)} ≥ fee cover — closed in profit`);
+            continue;
+          } catch (e) {
+            state.errors.push(`wind-down ${p.symbol}: ${String(e).slice(0, 90)}`);
+          }
+        }
+      }
       const existing = plansOf(p.symbol);
       // 'moving_plan' (trailing stop) IS loss protection — without it in the
       // regex the repair loop would stack a second stop on a trailed position
@@ -2005,15 +2596,26 @@ async function main() {
       // favor is statistically a bleeder — close it for the small loss
       // instead of donating the full stop distance. Manual positions are
       // never touched.
-      if (STALL_EXIT_ON && !manualHold && managed.has(p.symbol) && +p.cTime > 0 && Date.now() - p.cTime > STALL_MIN_MS) {
+      const _seatAgeMs = Date.now() - (+p.cTime || 0);
+      // bybit demo cTime can carry instrument-age garbage (seats logged
+      // 22-52 DAYS old minutes after seeding) — an age older than the book
+      // itself is corrupt data; fail open like every other dead-feed rail.
+      const _agePlausible = X.name !== 'bybit' || (_seatAgeMs >= 0 && _seatAgeMs < 2 * 24 * 3600e3);
+      const _dgHold = DG?.knobs.on ? DG.holdBlocks('stall-exit', bornFromFills(loadFills(), p.symbol)).hold : false;
+      if (STALL_EXIT_ON && _agePlausible && !_dgHold && !manualHold && managed.has(p.symbol) && +p.cTime > 0 && _seatAgeMs > STALL_MIN_MS) {
         const tr = maeTrack[`${p.symbol}:${p.side}`];
         const peakGain = tr && tr.entry > 0
           ? (p.side === 'long' ? (tr.peak - tr.entry) / tr.entry : (tr.entry - tr.trough) / tr.entry) * 100
           : null;
-        if ((peakGain == null || peakGain < STALL_MFE_PCT) && (p.upl || 0) < 0) {
+        // scratch-or-red: a seat 45min+ with no favor that sits inside ~0.2%
+        // of margin is dead capital blocking a slot, not just a bleeder —
+        // kill flat seats too; the exit costs ~fees and frees the slot
+        // (time-invalidation doctrine, 2026-11-08).
+        const scratchUsd = (+p.marginSize || 0) * 0.002;
+        if ((peakGain == null || peakGain < STALL_MFE_PCT) && (p.upl || 0) < scratchUsd) {
           try {
             await closePosition(p.symbol, p.side);
-            state.actions.push(`✂️ stall-exit ${p.symbol} ${p.side}: ${Math.round((Date.now() - p.cTime) / 6e4)}m old, peak favor ${peakGain == null ? 'untracked' : round(peakGain, 2) + '%'}, upl ${round(p.upl, 2)} — closed before the stop`);
+            state.actions.push(`✂️ stall-exit ${p.symbol} ${p.side}: ${Math.round(_seatAgeMs / 6e4)}m old, peak favor ${peakGain == null ? 'untracked' : round(peakGain, 2) + '%'}, upl ${round(p.upl, 2)} — closed before the stop`);
             continue;
           } catch (e) {
             state.errors.push(`${p.symbol} stall-exit failed: ${String(e).slice(0, 100)}`);
@@ -2039,7 +2641,7 @@ async function main() {
       const sp = Math.pow(10, cm[p.symbol]?.sizePlace ?? 4);
       const sizeStr = String(Math.floor(p.size * sp) / sp);
       // Bitget counts CUMULATIVE pending plan qty against the position, so
-      // the drift guard sums every sized leg. Bybit reduce-only conditionals
+      // the drift guard sums every sized leg. Reduce-only conditionals
       // don't reserve position qty — there the defect is only a stop quoting
       // more than the live book (stale oversized leg). Counting profit legs
       // into the budget made a full-size stop + a partial TP ladder read as
@@ -2055,19 +2657,19 @@ async function main() {
       // trigger-leg + limit-leg coexistence window could read 1.7x and
       // resync forever.
       const limQty = limLegs.reduce((a, o) => a + (+o.size || 0), 0);
-      // On Bybit only the LOSS side can over-cover — TP legs are a sized
+      // Only the LOSS side can over-cover — TP legs are a sized
       // subset of the same position (reduce-only, capped at fill), so a
       // full-size stop + a partial ladder is a valid 1.12-quoted book, not
       // drift. Summing them resynced every cycle forever.
       const planQty = X.name === 'bitget' ? lossQty + profitQty + limQty : lossQty;
       // THE DRIFT SWAP IS BITGET-ONLY MACHINERY. It exists to unwind
-      // Bitget's cumulative pending-qty 43023 deadlock. On Bybit it can
+      // Bitget's cumulative pending-qty 43023 deadlock. It can
       // only do damage: conditional rows + mirrors double-count (lossQty
       // reads 2x), `covered` is satisfied by a pos_loss mirror OF the very
       // order being canceled, and the swap deletes the real StopLoss then
       // `continue`s — leaving the position NAKED and starving the ladder
       // retrofit / ratchet / band-repair below (all observed live on
-      // HYPE/ZEC). Bybit protection is maintained by the band-recheck and
+      // HYPE/ZEC). Protection is maintained by the band-recheck and
       // repair paths further down instead.
       const planDrift = X.name === 'bitget' &&
         p.size > 0 &&
@@ -2345,7 +2947,7 @@ async function main() {
             : !runnerMode && ageMs > 4 * 3600e3 && prog < 0.65 && uplPct < 0.8
             ? `${round(prog * 100, 0)}% progress at ${(ageMs / 60e3).toFixed(0)}m`
             : null;
-        if (scalpDead) {
+        if (scalpDead && !(DG?.knobs.on && DG.holdBlocks('scalp-timeout', bornFromFills(loadFills(), p.symbol)).hold)) {
           await closePosition(p.symbol, p.side);
           state.actions.push(`⏱ scalp-timeout ${p.symbol}: ${scalpDead} — margin recycled`);
           posBySym.delete(p.symbol);
@@ -2581,6 +3183,20 @@ async function main() {
       );
     }
   }
+  // oracle-direction state (2026-11-30 churn fix): the book's committed
+  // direction from state/btc-direction.json (written by btcDirection() —
+  // the armor's flip-cull reads the same source). LONG/SHORT/'' — ''
+  // means neutral and frees both sides. Used below to (1) kill contra
+  // resting orders at the sweep, (2) block contra setups at resolve,
+  // (3) refuse contra orders at the execution gate — all three were
+  // proven re-entry vectors during today's 14 oracle whipsaws.
+  const _dirSt = cmdJson('btc-direction.json') || {};
+  const _oracleDir = String(_dirSt.dir || '').toUpperCase();
+  // mandate + carry direction follows the oracle on demo (operator order:
+  // "all trades same direction, matching btc and eth — its dynamic").
+  // Live keeps LONG — those lanes were built long-only; demo-only change.
+  const MANDATE_DIR = MODE === 'demo' ? (_oracleDir === 'SHORT' ? 'SHORT' : 'LONG') : 'LONG';
+  const CARRY_DIR = MANDATE_DIR;
   // ---- orphan-entry sweep ----
   // Maker entries rest ~2.5s by design, then the placer cancels them. A
   // cycle that dies mid-attempt leaves a LIVE limit order on the exchange
@@ -2598,7 +3214,7 @@ async function main() {
     // (stand-down means stand down), expiry kills them silently.
     const DIP_REST_MS = +(process.env.SENTINEL_DIP_REST_MS || 15 * 60e3);
     let dipQuotes = {};
-    try { dipQuotes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'mandate-tried.json'), 'utf8')); } catch { }
+    try { dipQuotes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', `mandate-tried${LANE_SFX}.json`), 'utf8')); } catch { }
     const sweepSyms = new Set([
       ...posBySym.keys(),
       ...(plan?.orders || []).map((o) => o.symbol),
@@ -2617,9 +3233,14 @@ async function main() {
         const rest = dipQuotes[s];
         const isResting = rest && typeof rest === 'object' && String(rest.oid) === oid;
         if (isResting) {
-          if (haltedNow || age > DIP_REST_MS) {
+          // contra to the committed book direction — fills into a flipped
+          // regime only to be FLIP-CULLed (the churn loop the gate exists
+          // to kill). Longs-only lane: buys die when oracle flips SHORT.
+          const _oDir = String(o.side || '').toLowerCase() === 'buy' ? 'LONG' : 'SHORT';
+          const contra = _oracleDir && _oDir !== _oracleDir;
+          if (haltedNow || contra || age > DIP_REST_MS) {
             await X.cancelOrder(s, oid).then(() =>
-              state.actions.push(`🧹 dip-quote swept ${s}: ${haltedNow ? 'book halted' : `TTL ${Math.round(age / 60000)}m`} — ...${oid.slice(-8)}`)
+              state.actions.push(`🧹 dip-quote swept ${s}: ${contra ? `contra-oracle-${_oracleDir.toLowerCase()}` : haltedNow ? 'book halted' : `TTL ${Math.round(age / 60000)}m`} — ...${oid.slice(-8)}`)
             ).catch(() => {});
             delete dipQuotes[s]; dipDirty = true;
           }
@@ -2634,7 +3255,7 @@ async function main() {
         }
       }
     }
-    if (dipDirty) try { fs.writeFileSync(path.join(__dirname, '..', 'state', 'mandate-tried.json'), JSON.stringify(dipQuotes)); } catch { }
+    if (dipDirty) try { fs.writeFileSync(path.join(__dirname, '..', 'state', `mandate-tried${LANE_SFX}.json`), JSON.stringify(dipQuotes)); } catch { }
   } catch {}
   if (protectionHalted || entriesBlocked) {
     if (entriesBlocked) state.actions.push(`${entriesBlocked} — no new entries`);
@@ -2652,8 +3273,8 @@ async function main() {
     // o.setup orders, but every hard rail still rides (deny, dedup,
     // manual-hold, rate caps, protection-halt, drift sanity, exchange-side
     // SL+TP placement with emergency-close on failure).
-    const setupPath = path.join(__dirname, '..', 'state', 'cmd-setups.json');
-    const setupFile = cmdJson('cmd-setups.json');
+    const setupPath = path.join(__dirname, '..', 'state', `cmd-setups${LANE_SFX}.json`);
+    const setupFile = cmdJson(`cmd-setups${LANE_SFX}.json`) || { setups: [] };
     const setupSeen = []; // setups injected this cycle — resolved after the loop
     let setupDirty = false;
     if (setupFile && Array.isArray(setupFile.setups)) {
@@ -2669,6 +3290,11 @@ async function main() {
         const nowMs = Date.now();
         let cellsForSetup = {}, twinsForSetup = {};
         try { const e = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'deploy-envelope.json'), 'utf8')); if (nowMs - +e.at < 300e3) { cellsForSetup = e.cells || {}; twinsForSetup = e.twinOf || {}; } } catch { }
+        // dead-cell author gate: cell-admission convicted this lane+direction
+        // — re-arming can never fill (rail refuses dead cells even in open
+        // season), it only burns API calls. Claude audit 2026-11-12.
+        let admCellsSetup = {};
+        try { admCellsSetup = (JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'cell-admission.json'), 'utf8')) || {}).cells || {}; } catch { }
         const canonS = (s) => twinsForSetup[s] || s;
         const reentryMs = +(process.env.SENTINEL_REENTRY_COOLDOWN_MS || 60 * 60e3);
         let kl = {};
@@ -2706,6 +3332,11 @@ async function main() {
         };
         for (const [s2, v] of Object.entries(cellsForSetup)) if (v?.verdict === 'proven') autoPool.add(s2);
         if (bubA?.bySym) for (const [s2, b] of Object.entries(bubA.bySym)) if (+b.hour > 0 && +b.day > 0 && +b.week > 0 && (+b.vol || 0) >= 1e6) autoPool.add(s2);
+        // runner press — multi-day gainers get structure authored on them
+        // first-class (the manual elite edge was catching runners, not
+        // diversifying across the board). Deny/loser/15m-data gates below
+        // still apply; a runner without fresh 15m rows simply skips.
+        for (const s2 of runnerSet.keys()) autoPool.add(s2);
         try {
           const ms = JSON.parse(fs.readFileSync(path.join(API_DIR, 'market-scanner.json'), 'utf8'));
           for (const s of (ms.signals || [])) {
@@ -2719,8 +3350,15 @@ async function main() {
         // authored universe; strong-rated structures author first, rating
         // journaled on the setup for grading. Fails open.
         let tvRate = {};
-        if (autoPool.size) try {
-          const tickers = [...autoPool].slice(0, 60).map((s) => `BITGET:${s}.P`);
+        if (autoPool.size || (setupFile?.setups || []).length) try {
+          // cover queued setup symbols too — the confluence gate judges
+          // uncovered alts on TV+scanner agreement; a symbol with no TV
+          // rate is unjudgeable and starves the book (2026-11-24).
+          const tvSyms = [...new Set([
+            ...autoPool,
+            ...(setupFile?.setups || []).map((s) => String(s.symbol || '').toUpperCase()).filter(Boolean),
+          ])];
+          const tickers = tvSyms.slice(0, 80).map((s) => `BITGET:${s}.P`);
           const tr = await fetch('https://scanner.tradingview.com/crypto/scan', {
             method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ symbols: { tickers, query: { types: [] } }, columns: ['Recommend.All'] }),
@@ -2967,6 +3605,9 @@ async function main() {
             }
           } catch { }
           if (!gen) continue;
+          // curated symdir quarantine — a convicted cell must not even be
+          // aimed at (armed dead setups still draw operator attention).
+          if (denyDir(sym, genDir)) continue;
           const titan = titanConfluence(sym, genDir === 'SHORT' ? 'short' : 'long');
           // shadow census: every detection journals a counterfactual row
           // (1h dedup per sym+pattern+dir) — max evidence flow, zero risk.
@@ -2992,7 +3633,12 @@ async function main() {
           let sf = null;
           if (genDir === 'SHORT') {
             sf = shortFactors(sym, { breakdown: true });
-            const minF = +(process.env.SENTINEL_SHORT_MIN_FACTORS || 6);
+            // equity-scaled short bar: shorts need stronger evidence than
+            // longs (operator doctrine) — below $75 equity the factor floor
+            // gains a point; SOXL-class short bleed (−$0.39 = ~20 banks'
+            // worth) is what the extra factor is priced against.
+            const minF = +(process.env.SENTINEL_SHORT_MIN_FACTORS || 6)
+              + ((typeof equityUsd === 'number' ? equityUsd : 1e9) < +(process.env.LIVE_MID_EQ_USD || 75) ? +(process.env.SENTINEL_SHORT_EQ_FACTOR_BUMP || 1) : 0);
             if (sf.score < minF) {
               try {
                 fs.appendFileSync(path.join(__dirname, '..', 'state', 'liq-shadow.jsonl'),
@@ -3004,12 +3650,13 @@ async function main() {
               continue;
             }
           }
+          if (admCellsSetup[`sentinel-structure:${genDir}`]?.status === 'dead') continue;
           setupFile.setups.push({
             id: `auto-${sym}-${nowMs}`, symbol: sym, direction: genDir,
             ...gen, anchors: genAnch || undefined,
             ...(sf ? { factors: sf.factors, factorScore: sf.score } : {}),
             titanScore: titan.score, titanFactors: titan.factors,
-            riskPct: 8, ttlMin: 720, strategy: 'sentinel-structure',
+            riskPct: +(process.env.SENTINEL_AUTO_SETUP_RISK_PCT || 2), ttlMin: 720, strategy: 'sentinel-structure',
             createdAt: nowMs,
             note: `machine-authored ${gen.mode}${gen.pattern ? '/' + gen.pattern : ''} — 15m swing geometry: shelf ${round(shelf, 6)} resist ${round(resist, 6)} atr ${round(atr, 6)} · tv ${Number.isFinite(tvRate[sym]) ? tvRate[sym].toFixed(2) : 'n/a'} · cell:${cellsForSetup[sym]?.verdict || 'rs-leader'}`,
             blockedBy: null, status: 'armed', auto: true,
@@ -3052,6 +3699,7 @@ async function main() {
           return +(tk?.lastPr || 0);
         } catch { return 0; }
       };
+      log("setup-resolve: " + setupFile.setups.length + " setups");
       for (const s of setupFile.setups) {
         if (!s || !s.id) continue;
         if (['filled', 'cancelled', 'expired', 'failed', 'missed', 'rejected'].includes(s.status)) continue;
@@ -3079,11 +3727,13 @@ async function main() {
         // deterministic rejections — fail fast with a reason the operator
         // can read on the board instead of silently looping dead
         if (DENY_SYMS.has(sym)) { rej('denied-symbol'); continue; }
+        if (denyDir(sym, s.direction)) { rej(`measured-bleed-${String(s.direction || '').toLowerCase()}`); continue; }
+        if (_oracleDir && s.direction !== _oracleDir) { s.blockedBy = `contra-oracle-${_oracleDir.toLowerCase()}`; continue; }
         // longs-only mandate stands globally — the ONLY exemption is the
         // census-validated pump-short setup channel (50/50 dual-positive,
         // ~95% WR at >=2% 2h pump triggers on 13.4M real tests). Everything
         // else stays long-only per operator rule.
-        if (LONG_ONLY && !openSeason() && s.direction === 'SHORT' && !['pump-short', 'sentinel-structure'].includes(s.strategy)
+        if (LONG_ONLY && !openSeason() && s.direction === 'SHORT' && !false /* EVIDENCE-CLAMP: pump-short/sentinel-structure exemption removed — longs-only is absolute */
             && !(s.pattern && shadowPromoted[s.pattern])) {
           rej('longs-only-mandate');
           try { fs.appendFileSync(path.join(__dirname, '..', 'state', 'pattern-census.jsonl'), JSON.stringify({ ts: Date.now(), src: 'shadow-reject', sym, side: 'short', pattern: s.pattern || s.mode, entryPx: s.entryPx || s.lastPx || null, slPx: s.slPx || null, veto: 'longs-only' }) + '\n'); } catch {}
@@ -3094,7 +3744,7 @@ async function main() {
         if ((posBySym.has(sym) && !(s.breakClipDone && s.stage === 'await-retest')) || ambiguous.has(sym)) { s.blockedBy = 'position-open'; continue; }
         s.blockedBy = null;
         const last = await tickLast(sym);
-        if (!(last > 0)) continue; // ticker unreadable — try next cycle
+        if (!(last > 0)) { log("setup-resolve " + sym + ": ticker unreadable"); continue; } // ticker unreadable — try next cycle
         s.lastPx = last;
         let go = false;
         if (s.mode === 'bounce') {
@@ -3139,18 +3789,36 @@ async function main() {
         const costPct = 0.20; // same fee+slip floor the RR gate applies
         const netRR = (targetPct - costPct) / (stopPct + costPct);
         if (!(netRR >= SETUP_RR_FLOOR)) { rej(`net-rr ${round(netRR, 2)} < ${SETUP_RR_FLOOR}`); continue; }
+        // operator order 2026-11-24: every seat must carry the required
+        // confluence to be very-high-conviction of reaching its minimum
+        // round-trip profitable target, long or short. Evaluated at
+        // trigger time; a fail BLOCKS (not rejects) so the setup retries
+        // as confluence evolves instead of dying on a stale read.
+        if (regimeFlat()) { s.blockedBy = 'regime-flat'; continue; }
+        const cv = confluenceVerdict(sym, s.direction);
+        if (!cv.ok) { s.blockedBy = cv.reason; continue; }
         const riskUsd = equityUsd * ((+s.riskPct || SETUP_RISK_DEF) / 100) * effDdScale;
         const clip = (s.clipHalf || s.breakClipDone) ? 0.5 : 1;
         plan.orders.push({
-          symbol: sym, direction: s.direction, refEntry: last,
+          symbol: sym, direction: s.direction,
+          // market setups: refEntry = the setup's author-time mark so the
+          // tape-confirm gate measures drift SINCE AUTHORING (the momentum
+          // we actually want confirmed), not the ~1s resolver tick which
+          // made every market setup structurally unfillable on quiet tape.
+          // br/bounce keep the fresh mark — their entry IS the level.
+          refEntry: (s.mode === 'market' && +s.entryPx > 0) ? +s.entryPx : last,
           notionalUsd: round(riskUsd * clip / Math.max(0.0005, stopPct / 100), 2),
           ...(s.breakClipDone ? { topUpClip: true } : {}),
           stopPct, targetPct, leverage: 10, conv: 1,
           strategy: s.strategy || 'vema-setup', setupId: s.id, setup: true, mode: s.mode,
+          // maker-fee lever (Claude audit 2026-11-18: 45/46 post-epoch fills
+          // were taker — fees were 93.5% of the loss). SETUP_MAKER was env-set
+          // but dead code in the live path; risk-entry honors entryMode.
+          ...(SETUP_MAKER ? { entryMode: 'maker' } : {}),
           riskUsd: round(riskUsd, 2), absSl: slPx, absTps: tps,
           note: s.note || null,
         });
-        if (s.clipHalf) { s.clipHalf = false; s.breakClipDone = true; s.note = `${s.note || ''} · breakClip filled — retest half armed`; }
+        if (s.clipHalf) { s.clipHalf = false; s.breakClipDone = true; if (MODE === 'demo' && DEMO_MAKER_ONLY) s.clipPending = true; s.note = `${s.note || ''} · breakClip filled — retest half armed`; }
         else { s.status = 'triggered'; s.triggeredAt = Date.now(); }
         setupSeen.push(s);
         state.actions.push(
@@ -3175,7 +3843,7 @@ async function main() {
     if (marginFree > Math.max(equityUsd * CORE_FLOOR_PCT, CORE_FLOOR_USD) && carryCooling) {
       state.actions.push("carry throttled - last deploy " + Math.round((Date.now() - +carryThrottle.at) / 6e4) + "m ago (<" + Math.round(CARRY_MS / 6e4) + "m)");
     }
-    if (marginFree > Math.max(equityUsd * CORE_FLOOR_PCT, CORE_FLOOR_USD) && !carryCooling) {
+    if (marginFree > Math.max(equityUsd * CORE_FLOOR_PCT, CORE_FLOOR_USD) && !carryCooling && !regimeFlat()) {
       // 2026-10-16 operator order "deploy all remaining capital": the lane
       // queues EVERY fundable candidate, not one-per-cycle — an ~8min scan
       // cadence made the single-seat conveyor the bottleneck. carryAvail
@@ -3189,12 +3857,12 @@ async function main() {
         // DENY_SYMS must ride the injection skip too — a denied first
         // symbol used to win the `break` race, emit an order that the
         // place-gate then vetoed, and poison the carry path every cycle.
-        if (posBySym.has(sym) || ambiguous.has(sym) || MANUAL.has(sym) || DENY_SYMS.has(sym) || cooledSym.has(sym) || !cm[sym]) continue;
+        if (posBySym.has(sym) || ambiguous.has(sym) || MANUAL.has(sym) || DENY_SYMS.has(sym) || denyDir(sym, CARRY_DIR.toLowerCase()) || cooledSym.has(sym) || !cm[sym]) continue;
         // re-entry cooldown rides the pick too — otherwise a cooled winner
         // (SOL in 6h loss-bench) wins the queue then dies downstream every
         // cycle and the lane starves behind a dead pick.
         const lcInj = lastCloseBySym[sym];
-        if (lcInj && Date.now() - lcInj < REENTRY_MS) continue;
+        if (lcInj && Date.now() - lcInj < reentryWindow(sym)) continue;
         try {
           const tk = await X.ticker(sym);
           const last = +(Array.isArray(tk) ? tk[0].lastPr : tk?.lastPr);
@@ -3205,7 +3873,7 @@ async function main() {
           const cMinNot = Math.max((+cm[sym].minTradeNum || 0) * last, +cm[sym].minTradeUSDT || 0);
           if (cMinNot * (CORE_STOP_PCT / 100 + 0.0012) > 0.60) continue;
           plan.orders.push({
-            symbol: sym, direction: 'LONG', refEntry: last,
+            symbol: sym, direction: CARRY_DIR, refEntry: last,
             // 2026-10-15 operator order "deploy all remaining capital":
             // marginFree IS the margin — deploy it at lane leverage so all
             // free capital works, not a 1x notional that floor-bumps to $5.
@@ -3214,7 +3882,7 @@ async function main() {
             leverage: CORE_LEV, conv: 1, runnerMult: 1.8,
             strategy: 'core-carry', core: true,
           });
-          state.actions.push('core-carry: deploying $' + round(carryAvail, 2) + ' idle margin into ' + sym + ' long @ lev<=' + CORE_LEV);
+          state.actions.push('core-carry: deploying $' + round(carryAvail, 2) + ' idle margin into ' + sym + ' ' + CARRY_DIR.toLowerCase() + ' @ lev<=' + CORE_LEV);
           carryAvail -= Math.max(cMinNot / CORE_LEV, 0.3);
         } catch (e) { /* ticker unreadable — try next symbol */ }
       }
@@ -3246,7 +3914,7 @@ async function main() {
     const CONFIRM_PCT = +(process.env.SENTINEL_CONFIRM_PCT || 0.2);
     const CONFIRM_MS = +(process.env.SENTINEL_CONFIRM_MS || 20 * 60e3);
     const CONFIRM_FAIL_PCT = +(process.env.SENTINEL_CONFIRM_FAIL_PCT || 1.5);
-    const confirmPath = path.join(__dirname, '..', 'state', 'confirm-watch.json');
+    const confirmPath = path.join(__dirname, '..', 'state', `confirm-watch${LANE_SFX}.json`);
     let confirmWatch = {};
     try { confirmWatch = JSON.parse(fs.readFileSync(confirmPath, 'utf8')); } catch { }
     let confirmDirty = false;
@@ -3256,13 +3924,18 @@ async function main() {
       confirmDirty = true;
       state.actions.push(`🎯 trick ARMED ${sym} — corner seats ONLY if the tape walks +${CONFIRM_PCT}% (>= ${round(ref * (1 + CONFIRM_PCT / 100), 6)}) within ${Math.round(CONFIRM_MS / 60000)}m — patience over prediction`);
     };
-    const slotsAvail = Math.max(0, TARGET_POSITIONS - (posBySym.size - vaultHeld) - plan.orders.filter((o) => !o.mandate && (o.core || o.setup)).length);
+    const slotsAvail = Math.max(0, targetSlots(equityUsd) - (posBySym.size - vaultHeld) - plan.orders.filter((o) => !o.mandate && (o.core || o.setup)).length);
+    // mandate direction follows the oracle on demo (operator order:
+    // "all trades same direction, matching btc and eth — its dynamic").
+    // Live keeps LONG — the mandate lane was built long-only and live is
+    // dormant; demo-only change, zero live impact.
+
     // 🌆 pimpcity nomination phase — the war state was loaded, attributed,
     // fought and SAVED early (killed cycles used to strand it); here we only
     // need the roster to order slot candidates. war/pc are in scope already.
     if (slotsAvail > 0 && marginFree > 0.5) {
       const softOnly = (r) =>
-        r.direction === 'LONG' &&
+        r.direction === MANDATE_DIR &&
         (r.gates || []).length &&
         (r.gates || []).every((g) => /sqn-chain|fake-move|rr|score|meta|funding|chop|range|drift|short/i.test(g));
       // measured byMktType alpha (signal-eval): side-normal +0.39 /
@@ -3300,7 +3973,7 @@ async function main() {
           for (const m of vols) {
             if (seen.has(m.symbol)) continue;
             seen.add(m.symbol);
-            pool.push({ symbol: m.symbol, direction: 'LONG', score: Math.round(38 + Math.min(15, Math.log10(Math.max(1, m.vol / 1e6)) * 3)), gates: ['majors-seed'], majors: true, volUsd: m.vol });
+            pool.push({ symbol: m.symbol, direction: MANDATE_DIR, score: Math.round(38 + Math.min(15, Math.log10(Math.max(1, m.vol / 1e6)) * 3)), gates: ['majors-seed'], majors: true, volUsd: m.vol });
             added++;
           }
           if (added) state.actions.push(`🏦 majors tilt: seeded ${added} high-volume contracts into the slot pool (top ${vols.length} by 24h turnover)`);
@@ -3329,7 +4002,7 @@ async function main() {
               if ((+h.chg24h || 0) < PERP_RIDER_MIN_CHG) continue;
               seen.add(h.perpSymbol);
               pool.push({
-                symbol: h.perpSymbol, direction: 'LONG',
+                symbol: h.perpSymbol, direction: MANDATE_DIR,
                 score: Math.round(36 + Math.min(16, (h.score || 0) / 4) + Math.min(15, (+h.chg24h || 0) / 5)),
                 gates: ['onchain-seed'], onchain: true,
                 onchainVol: h.vol24hUsd, onchainLiq: h.liqUsd, onchainMcap: h.mcapUsd,
@@ -3363,7 +4036,18 @@ async function main() {
       // tripped CUSUM and donated -$0.51 through exactly this hole). Mandate
       // risk = margin x lev x stopPct; cap it at the half-Kelly budget minus
       // whatever gate-passed orders already committed this cycle.
-      const committedRiskUsd = plan.orders.reduce((a, o) => a + (+o.riskUsd || (+o.notionalUsd || 0) * (+o.stopPct || 0) / 100), 0);
+      // committed risk must reflect what the book can ACTUALLY deploy —
+      // plan.orders carry scanner-modeled notionals ($1-3k) whose raw
+      // notional*stopPct summed to a phantom $429 "committed" on a $16
+      // account, zeroing kellyRemain and benching SLOT-FILL permanently
+      // (2026-11-11). Clamp each order to one seat's real risk budget and
+      // count only as many orders as slots can hold.
+      const SEAT_RISK_CAP = Math.max(0.2, equityUsd * 0.025);
+      const committedRiskUsd = plan.orders
+        .slice(0, Math.max(1, slotsAvail))
+        .reduce((a, o) => a + ((+(o.riskUsd || 0) > 0)
+          ? +o.riskUsd
+          : Math.min((+o.notionalUsd || 0) * (+o.stopPct || 0) / 100, SEAT_RISK_CAP)), 0);
       const kellyRemainUsd = kellyRiskUsd != null ? Math.max(0, kellyRiskUsd - committedRiskUsd) : marginFree;
       // Operator standing order + deployment mandate ("savers are losers"):
       // under cmd-override the mandate still deploys a bounded PROBE slice
@@ -3405,6 +4089,14 @@ async function main() {
       const envFam = env?.families || {};
       const envTwins = env?.twinOf || {};
       const canon = (s) => envTwins[s] || s;
+      // expectancy governor (autoimprove writes trade-throttle.json from the
+      // fills journal — DIKW loop: bleed metrics -> mechanical throttle).
+      // scoreBump raises the entry floor; maxCloses24 caps churn frequency.
+      let govThrottle = null;
+      try {
+        const t = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'trade-throttle.json'), 'utf8'));
+        if (t && t.enabled && Date.now() - (+t.at || 0) < 3600e3) govThrottle = t;
+      } catch { }
       // mandate attempt journal — pullback quotes rest on the book for
       // DIP_REST_MS (fill-on-first-tick vs re-poll next cycle), tracked here
       // as {ts, oid} entries; plain numbers mark attempt-only placements.
@@ -3412,7 +4104,7 @@ async function main() {
       // the ledger/Telegram with identical picks — one attempt per symbol
       // per TRY_MS; the pick rotates instead.
       const TRY_MS = +(process.env.SENTINEL_MANDATE_TRY_MS || 15 * 60e3);
-      const tryFile = path.join(__dirname, '..', 'state', 'mandate-tried.json');
+      const tryFile = path.join(__dirname, '..', 'state', `mandate-tried${LANE_SFX}.json`);
       let triedMap = {};
       try { triedMap = JSON.parse(fs.readFileSync(tryFile, 'utf8')); } catch { }
       const triedKeys = Object.keys(triedMap);
@@ -3441,6 +4133,33 @@ async function main() {
       if (!SLOT_DEPLOY_ON && slotsAvail > 0) state.actions.push('slot-deploy lane OFF (measured SQN -3.22 n=105) — seats route via sentinel-structure setups only');
       const mandateRiskUsd = Math.max(kellyRemainUsd, probeRiskUsd);
       const slotRiskDenom = Math.max(1, slotsAvail) * CORE_LEV * (CORE_STOP_PCT / 100);
+      // ---- portfolio heat cap (operator order 2026-11-05, Tharp doctrine):
+      // per-seat stops bound one R each — nothing bounded the SUM. The
+      // 2026-11-04 cmd-override wave opened ~20 correlated longs ≈ $10 of
+      // open stop-risk on a $44 book (~22% portfolio heat) and the tape
+      // took it all. Cap: total open stop-risk + candidate risk must stay
+      // <= HEAT_PCT of equity. Hard rail — it rides under overrides too:
+      // an operator order fills seats, it does not repeal arithmetic.
+      const HEAT_PCT = +(process.env.SENTINEL_HEAT_PCT || 12);
+      const HEAT_CAP_USD = Math.max(0, equityUsd) * HEAT_PCT / 100;
+      const seatRiskUsd = (sym) => {
+        const ent = (state.entriesLog || []).filter((e) => e.symbol === sym && +e.riskUsd > 0).pop();
+        if (ent) return +ent.riskUsd;
+        const p = posBySym.get(sym) || {};
+        const notl = +p.notionalUsd
+          || (+p.size || +p.total || 0) * (+p.entry || +p.entryPrice || +p.markPrice || 0)
+          || (+p.margin || +p.marginUsd || 0) * (+p.lev || +p.leverage || 1);
+        return notl * 0.033; // unlogged seat — worst-case core stop band (was 1% — undercounted 3.3x real stop-risk)
+      };
+      let openHeatUsd = [...posBySym.keys()].reduce((a, s) => a + seatRiskUsd(s), 0);
+      state.actions.push(`heat: open stop-risk $${round(openHeatUsd, 2)} / cap $${round(HEAT_CAP_USD, 2)} (${HEAT_PCT}% of equity)`);
+      const heatGate = (sym, riskUsd) => {
+        if (!(HEAT_CAP_USD > 0)) return true;
+        const r = +riskUsd || 0;
+        if (openHeatUsd + r <= HEAT_CAP_USD) { openHeatUsd += r; return true; }
+        state.actions.push(`${sym}: 🔥 heat-cap — open risk $${round(openHeatUsd, 2)} + $${round(r, 2)} > $${round(HEAT_CAP_USD, 2)} (${HEAT_PCT}% of equity) — entry refused`);
+        return false;
+      };
       // CryptoBubbles tilt: the weakness edge buys dips — but a dip in a
       // strong week is a pullback while a dip in a dead week is the knife
       // the audit flagged (NMR-class bleeders). Separates the two; the
@@ -3494,7 +4213,11 @@ async function main() {
       // can never clear the ~0.12% fee toll. Pure churn, not a position.
       // A seat is only a seat at ~1R viability (>= MIN_SEAT_MARGIN); the
       // budget concentrates into affordable seats instead of spraying dust.
-      const MIN_SEAT_MARGIN = +(process.env.SENTINEL_MIN_SEAT_MARGIN || 1.25);
+      // seat floor scales with equity — a seat must be big enough that a
+      // banked rung means something. $1.25-margin seats churned cents while
+      // fees held (measured 2026-11-08: ~45 banks net +$0.12). At $31.5 the
+      // floor is ~$2.52: fewer, bigger seats or none — capacity is not quota.
+      const MIN_SEAT_MARGIN = Math.max(+(process.env.SENTINEL_MIN_SEAT_MARGIN || 1.25), equityUsd * +(process.env.SENTINEL_SEAT_EQ_FRAC || 0.08));
       const seatAffordable = Math.max(1, Math.floor(marginFree / MIN_SEAT_MARGIN));
       const perSlotUsd = Math.min(marginFree / Math.max(1, Math.min(slotsAvail, seatAffordable)), mandateRiskUsd / slotRiskDenom);
       // edge-weighted sizing (VT: risk is earned, not equal): the budget
@@ -3537,7 +4260,11 @@ async function main() {
       // pays the taker toll for a seat it can't hold — the measured bleed.
       // Below the floor the seat stays idle; CORE_SYMS ride exempt because
       // the macro mandate is standing, not scored.
-      const MANDATE_MIN_SCORE = +(process.env.SENTINEL_MANDATE_MIN_SCORE || 50);
+      const MANDATE_MIN_SCORE = +(process.env.SENTINEL_MANDATE_MIN_SCORE || 50)
+        + (+govThrottle?.scoreBump || 0)
+        + (equityUsd < +(process.env.LIVE_LOW_EQ_USD || 25) ? +(process.env.LIVE_LOW_EQ_SCORE_BUMP || 10)
+        : equityUsd < +(process.env.LIVE_MID_EQ_USD || 75) ? +(process.env.LIVE_MID_EQ_SCORE_BUMP || 6)
+        : equityUsd < +(process.env.LIVE_HIGH_EQ_USD || 200) ? +(process.env.LIVE_HIGH_EQ_SCORE_BUMP || 2) : 0);
       // evidence re-rank (Will-audit answer to "a score of 85 is not proof
       // a trade is profitable"): raw score is an activity proxy — the
       // envelope's cell verdicts are the MEASURED record. Proven cells
@@ -3692,11 +4419,11 @@ async function main() {
         const fam = envFam[c.symbol] || envFam[canon(c.symbol)];
         if (fam && (famCount[fam] || 0) >= famCap) continue;   // one family = one bet (semi-stack fix)
         if (heldCanon.has(canon(c.symbol))) continue;          // same underlying already seated (twin clip)
-        if (posBySym.has(c.symbol) || ambiguous.has(c.symbol) || MANUAL.has(c.symbol) || cooledSym.has(c.symbol) || DENY_SYMS.has(c.symbol) || !cm[c.symbol] || confirmWatch[c.symbol] || plan.orders.some((o) => o.symbol === c.symbol)) continue;
+        if (posBySym.has(c.symbol) || ambiguous.has(c.symbol) || MANUAL.has(c.symbol) || cooledSym.has(c.symbol) || DENY_SYMS.has(c.symbol) || denyDir(c.symbol, MANDATE_DIR.toLowerCase()) || !cm[c.symbol] || confirmWatch[c.symbol] || plan.orders.some((o) => o.symbol === c.symbol)) continue;
         const triedAt = typeof triedMap[c.symbol] === 'object' ? triedMap[c.symbol].ts : triedMap[c.symbol];
         if (triedAt && Date.now() - triedAt < TRY_MS) continue; // attempted recently (or dip-quote still resting) — rotate
         const lc = lastCloseBySym[c.symbol];
-        if (lc && Date.now() - lc < REENTRY_MS) continue;
+        if (lc && Date.now() - lc < reentryWindow(c.symbol)) continue;
         // cross-twin loss cooldown: the cell (or its dual-listed sibling)
         // bled within the window — paying to re-learn the same lesson.
         const cellLossAt = Math.max(envCells[c.symbol]?.lastLossAt || 0, envCells[canon(c.symbol)]?.lastLossAt || 0);
@@ -3706,7 +4433,7 @@ async function main() {
           const last = +(Array.isArray(tk) ? tk[0].lastPr : tk?.lastPr);
           if (!(last > 0)) continue;
           confirmArm(c.symbol, last, {
-            symbol: c.symbol, direction: 'LONG', refEntry: last,
+            symbol: c.symbol, direction: MANDATE_DIR, refEntry: last,
             notionalUsd: round(perSlotFor(c) * CORE_LEV, 2),
             stopPct: CORE_STOP_PCT, targetPct: CORE_TARGET_PCT,
             leverage: CORE_LEV, conv: 1, runnerMult: 1.8,
@@ -3720,7 +4447,7 @@ async function main() {
           // deterministic persona binding: the order's clientOid is
           // s{plan.ts}{SYMBOL} — stamp it on the intent so the reconcile can
           // bind the fill by order id, not a timestamp guess
-          if (war && (c.pimp || c.crack)) (war.intents || (war.intents = [])).push({ symbol: c.symbol, direction: 'LONG', ts: Date.now(), pimp: c.pimp || null, crack: c.crack, coid: `s${plan.ts}${c.symbol}`.slice(0, 38) });
+          if (war && (c.pimp || c.crack)) (war.intents || (war.intents = [])).push({ symbol: c.symbol, direction: MANDATE_DIR, ts: Date.now(), pimp: c.pimp || null, crack: c.crack, coid: `s${plan.ts}${c.symbol}`.slice(0, 38) });
           state.actions.push(`📌 SLOT-FILL mandate — $${round(perSlotFor(c), 2)} margin into ${c.symbol} long${c.crack ? ` · ${c.crack}${c.pimp ? ` working for ${c.pimp}` : ' freelance (no pimp)'}` : ` (score ${c.score})`} · ${envCells[c.symbol] ? `cell:${envCells[c.symbol].verdict}` : 'cell:unproven'} · ${CORE_LEV}x · stop ${CORE_STOP_PCT}% · slot ${picked + 1}/${Math.min(slotsAvail, mandateSeatCap)}`);
           picked++;
           markTried(c.symbol);
@@ -3739,17 +4466,29 @@ async function main() {
       // like a wage, not a plan. The relaxed never-empty sweep stands
       // down until the churn signature cools — the doctrine is
       // never-DESPERATE, not never-flat. Hard gates untouched.
-      let wageChase = false;
+      let wageChase = false, freqChoke = false;
       try {
         const fj = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'real-fills.json'), 'utf8'));
         const recs = Array.isArray(fj) ? fj : (fj.fills || []);
         const closes24 = recs.filter((r) => r.tradeSide === 'close' && Date.now() - (+r.ts || 0) < 864e5);
         const net24 = closes24.reduce((a, r) => a + (+(r.profit) || 0) - (+r.fee || 0), 0);
-        wageChase = closes24.length >= 8 && net24 < 0;
+        // OPERATOR ORDER 2026-11-12: "I never permitted all entries to be
+        // gated not now not ever" — the wage-rule bench now honors its env
+        // flag (SENTINEL_WAGE_RULE=0 in zzzzz-wageoff.conf was being ignored).
+        // Default stays ON for safety; env '0' disables the stand-down.
+        wageChase = process.env.SENTINEL_WAGE_RULE !== '0' && closes24.length >= 8 && net24 < 0;
         if (wageChase) state.actions.push(`💤 wage-rule stand-down — ${closes24.length} closes/24h net $${round(net24, 2)} — the book's being worked like a wage; relaxed sweep benched until the churn cools`);
+        // expectancy-governor frequency cap — the DIKW wisdom layer: when the
+        // fills journal says the book is bleeding on churn, stop feeding it.
+        // round-trip basis when the governor publishes it (rung partials of one
+        // seat are ONE trade); fall back to the legacy fill count otherwise
+        const gT = govThrottle?.maxTrades24 ? { n: +govThrottle.trades24 || 0, cap: +govThrottle.maxTrades24, u: 'seats' }
+          : { n: closes24.length, cap: +govThrottle?.maxCloses24 || 0, u: 'closes' };
+        freqChoke = !!(gT.cap && gT.n >= gT.cap);
+        if (freqChoke) state.actions.push(`🚦 expectancy-governor L${govThrottle.level} — ${gT.n} ${gT.u}/24h >= cap ${gT.cap} (net $${round(net24, 2)}) — entries throttled`);
       } catch { }
       let fallbackSeat = null;
-      if (SLOT_DEPLOY_ON && fits && !picked && !posBySym.size && !wageChase && !plan.orders.some((o) => o.mandate)) {
+      if (SLOT_DEPLOY_ON && fits && !picked && !posBySym.size && !(wageChase || freqChoke) && !plan.orders.some((o) => o.mandate)) {
         for (const c of cand) {
           if (dumpBrake && !rsExempt(c)) continue;           // rout rule holds — long strength, never the falling average
           if (!(perSlotFor(c) >= MIN_SEAT_MARGIN)) continue;
@@ -3761,7 +4500,7 @@ async function main() {
           if (heldCanon.has(canon(c.symbol))) continue;
           if (posBySym.has(c.symbol) || ambiguous.has(c.symbol) || MANUAL.has(c.symbol) || cooledSym.has(c.symbol) || DENY_SYMS.has(c.symbol) || !cm[c.symbol] || plan.orders.some((o) => o.symbol === c.symbol)) continue;
           const lc = lastCloseBySym[c.symbol];
-          if (lc && Date.now() - lc < REENTRY_MS) continue;
+          if (lc && Date.now() - lc < reentryWindow(c.symbol)) continue;
           const cellLossAt = Math.max(envCells[c.symbol]?.lastLossAt || 0, envCells[canon(c.symbol)]?.lastLossAt || 0);
           if (cellLossAt && Date.now() - cellLossAt < REENTRY_MS) continue;
           try {
@@ -3769,7 +4508,7 @@ async function main() {
             const last = +(Array.isArray(tk) ? tk[0].lastPr : tk?.lastPr);
             if (!(last > 0)) continue;
             confirmArm(c.symbol, last, {
-              symbol: c.symbol, direction: 'LONG', refEntry: last,
+              symbol: c.symbol, direction: MANDATE_DIR, refEntry: last,
               notionalUsd: round(perSlotFor(c) * CORE_LEV, 2),
               stopPct: CORE_STOP_PCT, targetPct: CORE_TARGET_PCT,
               leverage: CORE_LEV, conv: 1, runnerMult: 1.8,
@@ -3780,7 +4519,7 @@ async function main() {
               breadthDay: bub?.breadth?.dayGreen ?? null,
               score: c._sc ?? c.score,
             }, 'never-empty');
-            if (war && (c.pimp || c.crack)) (war.intents || (war.intents = [])).push({ symbol: c.symbol, direction: 'LONG', ts: Date.now(), pimp: c.pimp || null, crack: c.crack, coid: `s${plan.ts}${c.symbol}`.slice(0, 38) });
+            if (war && (c.pimp || c.crack)) (war.intents || (war.intents = [])).push({ symbol: c.symbol, direction: MANDATE_DIR, ts: Date.now(), pimp: c.pimp || null, crack: c.crack, coid: `s${plan.ts}${c.symbol}`.slice(0, 38) });
             state.actions.push(`🛡️ never-empty seat — $${round(perSlotFor(c), 2)} margin into ${c.symbol} long · relaxed gates (book was flat) · cell:${envCells[c.symbol]?.verdict || envCells[canon(c.symbol)]?.verdict || 'unproven'} · ${CORE_LEV}x · stop ${CORE_STOP_PCT}%`);
             fallbackSeat = c.symbol;
             markTried(c.symbol);
@@ -3801,13 +4540,17 @@ async function main() {
       // re-entry cooldown are the chase-your-own-exit churn the fee autopsy
       // keeps finding (APE 21:45: re-bought 24m after banking, higher).
       const lcArm = lastCloseBySym[sym];
-      if (lcArm && Date.now() - lcArm < REENTRY_MS) { delete confirmWatch[sym]; confirmDirty = true; state.actions.push(`🧊 arm KILLED ${sym} — close ${Math.round((Date.now() - lcArm) / 6e4)}m ago — no chasing our own exits on this corner`); continue; }
+      const armWin = reentryWindow(sym);
+      if (lcArm && Date.now() - lcArm < armWin) { delete confirmWatch[sym]; confirmDirty = true; state.actions.push(`🧊 arm KILLED ${sym} — close ${Math.round((Date.now() - lcArm) / 6e4)}m ago — no chasing our own exits on this corner`); continue; }
       try {
         const tk = await X.ticker(sym);
         const mark = +(Array.isArray(tk) ? tk[0].lastPr : tk?.lastPr);
         if (!(mark > 0)) continue;
-        if (mark < w.ref * (1 - CONFIRM_FAIL_PCT / 100)) { delete confirmWatch[sym]; confirmDirty = true; state.actions.push(`🗑️ arm DEAD ${sym} — slid ${round((w.ref - mark) / w.ref * 100, 1)}% under the level — thesis died before the trick walked`); continue; }
-        if (mark >= w.ref * (1 + CONFIRM_PCT / 100)) {
+        const _wSgn = String(w.order?.direction || 'LONG').toUpperCase() === 'SHORT' ? -1 : 1;
+        const _wDead = _wSgn === 1 ? mark < w.ref * (1 - CONFIRM_FAIL_PCT / 100) : mark > w.ref * (1 + CONFIRM_FAIL_PCT / 100);
+        if (_wDead) { delete confirmWatch[sym]; confirmDirty = true; state.actions.push(`🗑️ arm DEAD ${sym} — thesis died before the trick walked`); continue; }
+        const _wHit = _wSgn === 1 ? mark >= w.ref * (1 + CONFIRM_PCT / 100) : mark <= w.ref * (1 - CONFIRM_PCT / 100);
+        if (_wHit) {
           plan.orders.push({ ...w.order, refEntry: mark, confirmPrint: true });
           delete confirmWatch[sym]; confirmDirty = true;
           state.actions.push(`✅ TRICK CONFIRMED ${sym} — tape printed +${CONFIRM_PCT}% (${round(w.ref, 6)} → ${round(mark, 6)}) — seating ${w.src} on the corner`);
@@ -3868,12 +4611,123 @@ async function main() {
       for (const [s2, t2] of Object.entries(rcMap || {})) if (+t2 > (lastCloseBySym[s2] || 0)) lastCloseBySym[s2] = +t2;
       for (const s of cooldownExempt) delete lastCloseBySym[s];
     } catch { }
-    for (const [oi, o] of plan.orders.entries()) {
+        // session VWAP per symbol — state/klines-15m.json holds ~30h of 15m bars
+    // per symbol ({t,o,h,l,c,qv}); tp*quoteVol mean approximates the 5m
+    // session VWAP for a side read. Lazy, cached per cycle, stale feed fails open.
+    const vwapPx = (() => {
+      let kl = null, cache = null;
+      return (sym) => {
+        try {
+          if (kl === null) {
+            kl = {};
+            try { kl = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'klines-15m.json'), 'utf8')); } catch {}
+          }
+          if (!cache) cache = new Map();
+          if (cache.has(sym)) return cache.get(sym);
+          let v = null;
+          const e = kl[sym];
+          const rows = e && Array.isArray(e.rows) ? e.rows : null;
+          if (rows && rows.length) {
+            const lastT = +rows[rows.length - 1].t || 0;
+            const ageMin = (Date.now() - lastT) / 60000;
+            if (ageMin < 60) {
+              let pv = 0, vv = 0;
+              for (const b of rows) {
+                const q = +b.qv || 0;
+                if (q > 0) { pv += ((+b.h + +b.l + +b.c) / 3) * q; vv += q; }
+              }
+              if (vv > 0) v = pv / vv;
+            }
+          }
+          cache.set(sym, v);
+          return v;
+        } catch { return null; }
+      };
+    })();
+
+    // live VWAP fallback (2026-11-12 VWAP-bypass autopsy): the local
+    // klines-15m feed only covers symbols the scanner fetched recently —
+    // ATOMUSDT's rows were 139min stale at entry so vwapPx returned null
+    // and the side gate FAILED OPEN: a long filled 0.69% BELOW VWAP,
+    // a doctrine violation. When local data is absent/stale, fetch the
+    // last 24h of 15m candles straight from Bitget public market data and
+    // compute the same tp*qv/session VWAP. Still fails open only if the
+    // exchange itself can't be read — but that path is now rare + logged.
+    const vwapLiveCache = new Map();
+    const vwapLive = async (sym) => {
+      if (vwapLiveCache.has(sym)) return vwapLiveCache.get(sym);
+      let v = null;
+      try {
+        // exchange-native candles only — a Bybit mark priced against Bitget
+        // bars fabricates phantom fade/drift and poisons every tape gate.
+        const rows = X.name === 'bybit'
+          ? await fetch(`${X.host}/v5/market/kline?category=linear&symbol=${sym}&interval=15&limit=96`, { signal: AbortSignal.timeout(8000) })
+              .then((r) => r.json()).then((j) => (Array.isArray(j?.result?.list) ? j.result.list : null)).catch(() => null)
+          : await fetch(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${sym}&productType=USDT-FUTURES&granularity=15m&limit=96`, { signal: AbortSignal.timeout(8000) })
+              .then((r) => r.json()).then((j) => (Array.isArray(j?.data) ? j.data : null)).catch(() => null);
+        if (rows && rows.length >= 8) {
+          let pv = 0, vv = 0;
+          for (const c of rows) {
+            const q = +c[6] || 0;
+            if (q > 0) { pv += ((+c[2] + +c[3] + +c[4]) / 3) * q; vv += q; }
+          }
+          if (vv > 0) v = pv / vv;
+        }
+      } catch {}
+      vwapLiveCache.set(sym, v);
+      return v;
+    };
+
+// NEW-SYSTEM-ONLY rail (operator order 2026-11-12 — "board only new
+// system stuff, 100% capital deployed to new system stuff"): when
+// SENTINEL_NEW_SYSTEM_ONLY=1 the only lanes that may OPEN seats are
+// the new machinery — sentinel-structure (swing geometry + runner
+// press) and sqn-factory-x promoted cells — plus operator-authored
+// setups (vema-setup / unattributed setup queue entries) and top-up
+// clips managing seats already open. Scanner, mandate, core-carry and
+// slot-deploy orders are refused outright; exits/protection untouched.
+const NEW_SYSTEM_ONLY = process.env.SENTINEL_NEW_SYSTEM_ONLY === '1';
+const NEW_SYSTEM_STRATS = new Set(['sentinel-structure', 'sqn-factory-x', 'devin-momentum']);
+// Evidence exceptions (Claude audit 2026-11-12): lanes outside the new-system
+// set may pass per strategy:direction via SENTINEL_NEW_SYSTEM_EXTRA — currently
+// 'Liquidity Sweep:LONG', the only lane with non-negative realized R (n=55,
+// sumR +0.81). Applies to non-setup scanner orders too; SHORT stays refused.
+const NEW_SYSTEM_EXTRA = new Set(String(process.env.SENTINEL_NEW_SYSTEM_EXTRA || '')
+  .split(',').map((x) => x.trim()).filter(Boolean));
+// Per-lane risk caps for evidence-exception lanes (Claude audit 2026-11-12):
+// scanner lanes admitted via NEW_SYSTEM_EXTRA would otherwise size at the
+// global 30% policy — LS:LONG's +0.015R/trade edge cannot carry 15-30%.
+// SENTINEL_LANE_RISK_PCT="Strategy:DIR=pct,..." caps seat risk at pct% of
+// equity, computed against the SAME stop the rail will use (structural
+// invalidation when present, else the 1% grid) so the cap is honest.
+const LANE_RISK_PCT = (() => {
+  try {
+    return Object.fromEntries(String(process.env.SENTINEL_LANE_RISK_PCT || '')
+      .split(',').map((x) => x.trim()).filter(Boolean)
+      .map((x) => { const i = x.indexOf('='); return [x.slice(0, i).trim(), +x.slice(i + 1)]; })
+      .filter(([k, v]) => k && v > 0));
+  } catch { return {}; }
+})();
+for (const [oi, o] of plan.orders.entries()) {
+      if (NEW_SYSTEM_ONLY && !o.topUpClip) {
+        const newSys = (o.setup && (NEW_SYSTEM_STRATS.has(o.strategy) || !o.strategy || o.strategy === 'vema-setup'))
+          || NEW_SYSTEM_EXTRA.has(`${o.strategy}:${o.direction}`);
+        if (!newSys) {
+          state.actions.push(`${o.symbol}: 🚫 new-system-only — '${o.strategy || o.cell || 'legacy'}' lane refused`);
+          (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: ['new-system-only'] });
+          continue;
+        }
+      }
       // DEMO-LAB carve-out (operator order 2026-10-26 — "profits over
       // absolutely everything"): the demo book is the evidence lab — authored
       // cells trade paper to earn fresh episode records. The live gate stays
       // Wyckoff-only; demo fills journal to a separate file either way.
-      if (LIVE_CELL_ALLOW && !OPEN_SEASON && MODE !== 'demo') {
+      // o.setup exempt (2026-11-14): the pocket gate filters SCANNER cells
+      // by mega-evidence — machine-authored setups are the doctrine's own
+      // probation channel (authored geometry + probe-size riskPct; every
+      // other rail still binds: conviction/rolling veto, VWAP, metaP, P3,
+      // sizing). Blocking them froze probation evidence collection dead.
+      if (LIVE_CELL_ALLOW && !OPEN_SEASON && MODE !== 'demo' && !o.setup) {
         // When cells[] is populated it is the precise gate — exact
         // 'Strategy:SIDE' membership — so one measured-positive short cell
         // can be admitted without opening the direction to every prefix.
@@ -3910,9 +4764,24 @@ async function main() {
           state.actions.push(`${o.symbol}: 🚫 at cap ${opened + posBySym.size}/${MAX_POSITIONS} — queued seat refused`);
         continue;
       }
+      // metals same-beta veto (operator 2026-11-12 — "any dumb cunt can
+      // short gold"): XAU/XAG/XAUT/PAXG/XPT/XPD are ONE macro bet — a
+      // second same-direction seat duplicates the risk and pays a second
+      // fee (XAG facx seated beside XAU same hour). Applies to setups too —
+      // the corr-cluster gate exempts them; this one doesn't.
+      if (METALS_SYMS.has(o.symbol)) {
+        const mDir = o.direction === 'LONG' ? 'long' : 'short';
+        const mDup = [...posBySym.entries()].find(([s2, pv]) =>
+          METALS_SYMS.has(s2) && s2 !== o.symbol && (pv?.side || pv?.holdSide) === mDir);
+        if (mDup) {
+          state.actions.push(`${o.symbol}: 🚫 metals-dup — ${mDup[0]} already ${mDir} — same macro beta, seat wasted`);
+          (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: ['metals-dup'] });
+          continue;
+        }
+      }
       // mandate fills empty slots only — once the book reaches the
       // position target it stands down; signals fill first (queue order)
-      if (o.mandate && opened + posBySym.size >= TARGET_POSITIONS) continue;
+      if (o.mandate && opened + posBySym.size >= targetSlots(equityUsd)) continue;
       // MANUAL_HOLD is a hands-off claim on the SYMBOL, not just the open
       // position — an auto-entry on a held symbol would open then go
       // unmanaged (management exempts itself by design). Entries blocked.
@@ -3955,15 +4824,26 @@ async function main() {
         break;
       }
       const lastClose = lastCloseBySym[o.symbol];
-      if (lastClose && !operatorSetupOrder && Date.now() - lastClose < REENTRY_MS) {
-        state.actions.push(`${o.symbol}: ⏳ re-entry cooldown — closed ${Math.round((Date.now() - lastClose) / 6e4)}m ago (< ${Math.round(REENTRY_MS / 6e4)}m)`);
+      const orderWin = reentryWindow(o.symbol);
+      if (lastClose && !operatorSetupOrder && Date.now() - lastClose < orderWin) {
+        state.actions.push(`${o.symbol}: ⏳ re-entry cooldown — closed ${Math.round((Date.now() - lastClose) / 6e4)}m ago (< ${Math.round(orderWin / 6e4)}m)`);
         continue;
       }
+      // auto-rearm per-symbol loss backoff (30m x2 per consecutive losing close,
+      // cap 24h) — binds every lane incl. operator setups; cmd-cooldown-exempt honoured.
+      { const sb = cooldownExempt.has(o.symbol) ? null : AR.symbolBlock(o.symbol, { equityUsd });
+        if (sb?.blocked) { state.actions.push(`${o.symbol}: ⏳ ${sb.reason}`); continue; } }
       if (!Number.isFinite(o.refEntry) || !Number.isFinite(o.notionalUsd) ||
           !Number.isFinite(o.stopPct) || !Number.isFinite(o.targetPct) ||
           !Number.isFinite(o.leverage) || (o.direction !== 'LONG' && o.direction !== 'SHORT')) {
         state.errors.push(`${o.symbol || '?'}: malformed order fields — skipped`);
         continue;
+      }
+      // demo-lane guard (DEMO_GUARD=1): venue seat minimum + Bulkowski v3 gate==='allow'
+      if (DG?.knobs.on && !cooldownExempt.has(o.symbol)) {
+        const dsc = DG.seatCheck(o.symbol, { notionalUsd: o.notionalUsd, price: o.refEntry, lev: o.leverage, equityUsd });
+        const dbg = dsc.blocked ? dsc : await DG.bulkowskiGate(o.symbol, o.direction);
+        if (dbg.blocked) { state.actions.push(`${o.symbol}: ⛔ ${dbg.reason}`); continue; }
       }
       // user mandate: denied symbols refuse every entry — signal and
       // mandate roles alike. Placed before all other gates.
@@ -3972,11 +4852,31 @@ async function main() {
         (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, rangePosition: o.rangePosition ?? null, changePct: o.changePct ?? null, ts: Date.now(), px: o.refEntry ?? o.lastPrice ?? null, gates: ['denied-symbol'] });
         continue;
       }
+      // direction-level quarantine rides this path too — the market-chase
+      // last-line gate only covered taker fills; maker entries through
+      // openRiskEntry bypassed it (XRP/BCH/LINK denied shorts filled
+      // 2026-11-26 while auto-deny held them).
+      if (denyDir(o.symbol, String(o.direction || '').toLowerCase())) {
+        state.actions.push(`${o.symbol} ${o.direction}: symdir-denied at order gate`);
+        (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: ['symdir-deny'] });
+        continue;
+      }
+      // TradFi perps quote 24/7 but their underlying markets have real
+      // hours — outside them the mark is synthetic EMA drift. Blocks:
+      // weekends for every non-crypto class (verified bleed: 14 weekend
+      // RWA closes -$0.844 vs 8 weekday -$0.346) + US-stock entries
+      // outside 04:00-20:00 ET extended hours. Crypto unaffected.
+      const tfBlock = tradfiBlock(o);
+      if (tfBlock) {
+        state.actions.push(`${o.symbol}: 🚫 ${tfBlock} — ${o.cls} underlying dark, perp is synthetic drift`);
+        (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: [`tradfi-${tfBlock}`] });
+        continue;
+      }
       // user mandate: no shorts — hard refusal independent of scanner gating,
       // so a stale or hand-built plan can never route a short entry.
       // census-validated pump-short setups are the only exempted shorts —
       // the mandate still blocks every other short path.
-      if (LONG_ONLY && !OPEN_SEASON && o.direction === 'SHORT' && !(o.setup && ['pump-short', 'sentinel-structure'].includes(o.strategy))) {
+      if (LONG_ONLY && !OPEN_SEASON && o.direction === 'SHORT' && !(o.setup && false) /* EVIDENCE-CLAMP */) {
         state.actions.push(`${o.symbol}: ⛔ SHORT blocked — longs-only mandate`);
         continue;
       }
@@ -3999,7 +4899,11 @@ async function main() {
         // MAJORS-ONLY for mean-rev shorts (research 2026-11-04: mean-rev
         // tests lose on alt futures, ~-20%/yr; only BTC/majors revert).
         const SHORT_MAJORS = (process.env.SENTINEL_SHORT_MAJORS || 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,BNBUSDT,LTCUSDT,LINKUSDT,ADAUSDT,AVAXUSDT').split(',').map((x) => x.trim());
-        const why = !SHORT_MAJORS.includes(o.symbol) ? 'short non-major (mean-rev dies on alts)'
+        // breakdown cells are NOT mean-reversion — the majors-only research
+        // bar was measured on fade entries. LS/SFP shorts carry their own
+        // live-cell evidence and still face strat/score/uptrend/HTF/funding.
+        const BREAKDOWN_SHORTS = new Set(['Liquidity Sweep', 'Key Level SFP']);
+        const why = (!SHORT_MAJORS.includes(o.symbol) && !BREAKDOWN_SHORTS.has(o.strategy || '')) ? 'short non-major (mean-rev dies on alts)'
           : (o.changePct ?? 0) >= upMax ? `short-into-uptrend +${round(o.changePct,1)}%/24h`
           : !o.strategy || !ok.includes(o.strategy) ? 'short-strat (mean-rev only)'
           : (o.score ?? 0) < sMin ? `short-score<${sMin}`
@@ -4007,6 +4911,25 @@ async function main() {
           : null;
         if (why) { state.actions.push(`${o.symbol}: ${why}`); continue; }
       }
+      // lazy fused-momentum map for short-care: market-scanner fusion.mom
+      // per asset, refreshed each scanner pass — missing/stale reads return
+      // null and the veto fails OPEN (data gaps never strangle the lane).
+      let _shortMomMap = null;
+      const shortMomScore = (sym) => {
+        if (_shortMomMap == null) {
+          _shortMomMap = new Map();
+          try {
+            const ms = JSON.parse(fs.readFileSync(path.join(API_DIR, 'market-scanner.json'), 'utf8'));
+            for (const sg of (ms.signals || [])) {
+              const a = String(sg.asset || sg.symbol || '').toUpperCase().replace(/USDT$/, '');
+              const m = sg.fusion?.mom ?? sg.momScore ?? sg.mom5;
+              if (a && Number.isFinite(+m)) _shortMomMap.set(a + 'USDT', +m);
+            }
+          } catch { _shortMomMap = new Map(); }
+        }
+        const k = String(sym || '').toUpperCase();
+        return _shortMomMap.get(k) ?? _shortMomMap.get(k.replace(/USDT$/, '')) ?? null;
+      };
       // HTF trend veto on EVERY short (operator order 2026-11-04 — multi-timeframe
       // analysis, not just a 24h number): a short into a rising 1h mean with
       // higher-low structure is fading the trend — the BABA case. Applies to
@@ -4031,6 +4954,36 @@ async function main() {
           const w = sWhy || `short-pays-funding ${fr2}%/8h (crowded-short squeeze bait)`;
           state.actions.push(`${o.symbol}: ⛔ ${w}`);
           (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: ['short-trend-rule'] });
+          continue;
+        }
+        // SHORT EXTRA CARE (operator order — "trillion times more careful
+        // with shorts"): the freshest fused momentum must not be rising
+        // into the short — positive mom = squeeze bait, the exact profile
+        // that liquidates shorts. Proven-positive fails shut; missing read
+        // fails open (the rails above still ride).
+        const momS = shortMomScore(o.symbol);
+        if (momS != null && momS > +(process.env.SENTINEL_SHORT_MAX_MOM || 0.15)) {
+          state.actions.push(`${o.symbol}: ⛔ short-care — fused momentum +${round(momS, 3)} rising into the short — squeeze-bait veto`);
+          (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: ['short-momentum'] });
+          continue;
+        }
+      }
+      // LONG mirror of the short trend rule (2026-11-15 overnight massacre
+      // fix): shorts already demand a proven downtrend; longs had NO trend
+      // gate and bought every bounce-retest while 4H+1H both fell — ~20
+      // small bleed-outs + fees until the massacre-governor fired at -53%.
+      // Symmetric veto: refuse a long ONLY when BOTH frames are proven down
+      // (falling mean + LH on 4H and 1h). 4H-down + 1H-turning stays allowed
+      // — that 1h pivot IS the dip-buy edge. Missing/stale data = no veto
+      // (longs are the positive-SQN lane; data gaps shouldn't freeze them).
+      if (o.direction === 'LONG' && !o.core) { // core-carry mandate exempt by design; setups NOT exempt — the overnight bleeders were setups
+        const h4 = htfTrend(o.symbol, '4H'), h1 = htfTrend(o.symbol, '1h');
+        // tightened 2026-11-16 (operator order, MAE evidence): in a proven 4H
+        // downtrend a long must show the 1h PROVEN turned up — 'flat'/missing
+        // is not a turn. 27 long bleed-outs showed unproven-1h longs just die.
+        if (h4 === 'down' && h1 !== 'up') {
+          state.actions.push(`${o.symbol}: ⛔ long-in-4H-downtrend — 1h ${h1 ?? 'no-data'} not proven up`);
+          (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, ts: Date.now(), gates: ['long-trend-rule'] });
           continue;
         }
       }
@@ -4134,7 +5087,7 @@ async function main() {
       // measured-negative cell: the answer is zero bullets, not a 0.3x
       // probe size. Operator/setup orders exempt — they don't ride the
       // strategy edge estimate.
-      const kStar = MODE !== 'demo' && !canon && !o.setup && !o.mandate && o.strategy ? kellyStrat[o.strategy] : null;
+      const kStar = MODE !== 'demo' && !canon && !o.setup && o.strategy ? kellyStrat[o.strategy] : null; // EVIDENCE-CLAMP: !o.mandate removed — mandate orders no longer skip the Kelly veto
       if (kStar && kStar.fStar <= 0) {
         state.actions.push(`${o.symbol}: ⛔ kelly-veto — '${o.strategy}' f*=${round(kStar.fStar, 3)} <= 0 over n=${kStar.n} — measured-negative cell stands down`);
         (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, rangePosition: o.rangePosition ?? null, changePct: o.changePct ?? null, ts: Date.now(), px: o.refEntry ?? o.lastPrice ?? null, gates: ['kelly-negative'] });
@@ -4150,7 +5103,14 @@ async function main() {
       // seating abandoned cells (SFP/Sweep longs all day 2026-11-04). Demo
       // now applies it too, judged per strategy:direction cell when the
       // cell has its own record (strategy-policy.json `cells`).
-      if ((!canon || MODE === 'demo') && !o.setup && !o.mandate && o.strategy) {
+      // canon orders stand down to cell-admission for probation/live —
+      // but a TERMINAL conviction (halted/abandoned) is venue-independent:
+      // the rail never sees strategy-policy, so without this a convicted
+      // cell keeps seating live at probation tier (SFP:LONG fired 3 live
+      // orders while marked abandoned — doctrine breach, plugged 2026-11-16).
+      const spTerm = o.strategy ? (stratPolicyCells[`${o.strategy}:${o.direction}`] || stratPolicy[o.strategy]) : null;
+      const canonTerminal = !!canon && !!(spTerm && (spTerm.status === 'halted' || spTerm.status === 'abandoned'));
+      if (((!canon || MODE === 'demo') || canonTerminal) && !o.setup && !o.mandate && o.strategy) {
         const spCell = stratPolicyCells[`${o.strategy}:${o.direction}`];
         const sp = spCell || stratPolicy[o.strategy];
         // trail-rehab carve-out: a cell listed in trail-strategies.json may
@@ -4188,6 +5148,53 @@ async function main() {
           state.actions.push(`${o.symbol}: ⏳ awaiting tape confirm — drift ${round(drift * 100, 2)}% < ${round(minFavor * 100, 2)}% in our favor — queued`);
           continue;
         }
+        // momentum geometry (operator 2026-11-18): refEntry drift can be
+        // minutes stale — score the SHAPE of the tape. Candles newest-
+        // first; rows[1..9] are the last closed 1m bars. Fail-open when
+        // the feed cannot be read (VWAP-gate semantics):
+        //  (a) PROGRESSION — closes rising >=2 of the last 3 bars
+        //  (b) RANGE POSITION — mark in the top ~35% of the 9-bar range
+        //  (c) NO FADE — mark not >0.1% under the last bar close
+        //  (d) VOLUME — last bar vol >= 80% of prior-8 median when read
+        // SENTINEL_CARRY_SKIP_GEOM (demo only, operator order 2026-12-01):
+        // the 1m momentum-geometry gate is a SETUP-entry quality bar — for
+        // core-carry seats (hold liquid major, own 0.6% stop, own target)
+        // it's a category error: carry died on it 30/30 while its real
+        // risk controls sat downstream. Carry still rides drift-confirm,
+        // stop-side sanity, and the VWAP-side gate below.
+        const SKIP_CARRY_GEOM = MODE === 'demo' && +(process.env.SENTINEL_CARRY_SKIP_GEOM || 0) === 1;
+        if (last > 0 && !(SKIP_CARRY_GEOM && o.strategy === 'core-carry')) {
+          try {
+            const rows1 = X.name === 'bybit'
+              ? await fetch(`${X.host}/v5/market/kline?category=linear&symbol=${o.symbol}&interval=1&limit=10`, { signal: AbortSignal.timeout(5000) })
+                  .then((r) => r.json()).then((j) => j?.result?.list || []).catch(() => [])
+              : (await (await fetch(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${o.symbol}&productType=USDT-FUTURES&granularity=1m&limit=10`, { signal: AbortSignal.timeout(5000) })).json())?.data || [];
+            if (rows1.length >= 4) {
+              const closed = rows1.slice(1);
+              const closes = closed.map((r) => +r[4]).filter((x) => x > 0);
+              const sgn = o.direction === "LONG" ? 1 : -1;
+              let rises = 0;
+              for (let i = 0; i + 1 < Math.min(4, closes.length); i++)
+                if ((closes[i] - closes[i + 1]) * sgn > 0) rises++;
+              const progression = rises >= +(process.env.SENTINEL_GEOM_PROG || 2);
+              const hi = Math.max(...closed.map((r) => +r[2]));
+              const lo = Math.min(...closed.map((r) => +r[3]));
+              const rangePos = hi > lo ? (last - lo) / (hi - lo) : 1;
+              const rangeMin = +(process.env.SENTINEL_GEOM_RANGE || 0.65);
+              const inRange = o.direction === "LONG" ? rangePos >= rangeMin : rangePos <= 1 - rangeMin;
+              const c1 = closes[0] || 0;
+              const fade = +(process.env.SENTINEL_1M_FADE_PCT || 0.001);
+              const fading = c1 > 0 && (o.direction === "LONG" ? last < c1 * (1 - fade) : last > c1 * (1 + fade));
+              const vols = closed.map((r) => +r[6] || 0);
+              const med = vols.slice(1).sort((a, b) => a - b)[Math.floor((vols.length - 1) / 2)] || 0;
+              const volOk = med <= 0 || vols[0] >= med * +(process.env.SENTINEL_GEOM_VOL || 0.8);
+              if (!progression || !inRange || fading || !volOk) {
+                state.actions.push(`${o.symbol}: ⏳ geom fail — prog ${rises}/3 · rangePos ${round(rangePos * 100, 0)}% · fade ${c1 > 0 ? round(((last - c1) / c1) * 100, 2) : 0}% · vol ${volOk ? "ok" : "low"} — queued`);
+                continue;
+              }
+            }
+          } catch {}
+        }
         // trigger-side sanity: if mark already sits beyond the modeled stop,
         // the SL trigger is wrong-side the instant it lands (Bitget 43023 /
         // instant trigger) — the position is born dead; if it's already past
@@ -4203,6 +5210,19 @@ async function main() {
           state.actions.push(`${o.symbol}: mark already through modeled target (${last} vs ${round(tpTrig, 6)}) — skipped`);
           continue;
         }
+        // 5m-VWAP side gate (operator doctrine): never take the side VWAP
+        // disagrees with — longs require mark above session VWAP, shorts below.
+        const wpx = (X.name === 'bybit' ? null : vwapPx(o.symbol)) ?? await vwapLive(o.symbol);
+        if (last > 0 && wpx > 0) {
+          const weps = +(process.env.SENTINEL_VWAP_GATE_PCT || 0.0002);
+          const wrongSide = o.direction === 'LONG' ? last <= wpx * (1 + weps) : last >= wpx * (1 - weps);
+          if (wrongSide) {
+            state.actions.push(`${o.symbol}: 🚫 vwap-side — ${o.direction} ${round(((last / wpx) - 1) * 100, 2)}% vs VWAP — refused`);
+            (state.rejects = state.rejects || []).push({ symbol: o.symbol, direction: o.direction, score: o.score, rangePosition: o.rangePosition ?? null, changePct: o.changePct ?? null, ts: Date.now(), px: last, gates: ['vwap-side'] });
+            continue;
+          }
+        }
+
       } catch {} // ticker unreadable — proceed on the plan's own staleness TTL
       // not in this environment's catalog = unroutable here — record it so
       // the scanner stops emitting entries the executor can never fill
@@ -4213,10 +5233,25 @@ async function main() {
       }
       if (MODE === 'live') {
         try {
-          const filled = await openRiskEntry(X, o, cm[o.symbol], { riskScale: effDdScale });
+          // lane-risk cap: non-setup evidence-exception orders get a notional
+          // ceiling sized to their lane's proven risk budget (see LANE_RISK_PCT)
+          if (!o.setup) {
+            const lanePct = LANE_RISK_PCT[`${o.strategy}:${o.direction}`];
+            if (lanePct > 0) {
+              const px = +o.refEntry || 0;
+              const inv = +(o.wyckInvalid ?? o.structInvalid) || 0;
+              const railStop = px > 0 && inv > 0 &&
+                (o.direction === 'LONG' ? inv < px : inv > px)
+                ? inv : px * (o.direction === 'SHORT' ? 1.01 : 0.99);
+              const stopFrac = px > 0 ? Math.abs(px - railStop) / px : 0.01;
+              const cap = equityUsd * (lanePct / 100) / Math.max(stopFrac + 0.002, 0.005);
+              if (Number.isFinite(cap) && cap > 0) o.riskCapNotionalUsd = cap;
+            }
+          }
+          const filled = await openRiskEntry(X, o, cm[o.symbol], { riskScale: effDdScale * (o.direction === 'SHORT' ? +(process.env.SENTINEL_SHORT_RISK_SCALE || 0.5) : 1) });
           const entry = {
             ts: Date.now(), symbol: o.symbol, direction: o.direction,
-            strategy: 'Wyckoff Event', cell: canonicalCell(o.strategy, o.direction),
+            strategy: o.strategy || 'Wyckoff Event', cell: canonicalCell(o.strategy, o.direction),
             exitModel: EXIT_MODEL, seatCtime: filled.cTime, clientOid: filled.clientOid,
             lev: filled.leverage, size: filled.size, marginUsd: filled.marginUsd,
             notionalUsd: filled.notionalUsd, riskUsd: filled.riskUsd,
@@ -4239,7 +5274,7 @@ async function main() {
       // target is met, leftovers spread across any remaining max slots.
       const openNow = posBySym.size + opened;
       const slotsLeft = Math.max(0, MAX_POSITIONS - openNow);
-      const targetLeft = Math.max(0, TARGET_POSITIONS - openNow);
+      const targetLeft = Math.max(0, targetSlots(equityUsd) - openNow);
       // denominator counts REMAINING plan orders, not a static slot count —
       // orders skipped by the gates free their share forward, and the last
       // eligible order deploys everything that's left. No idle margin.
@@ -4255,7 +5290,7 @@ async function main() {
       // peak the multiplier halves — protect capital during a bleed, press
       // it during equity highs. Sizing still uses whatever margin is free.
       const riskMul =
-        +(riskMulOverride ?? (process.env.SENTINEL_RISK_MUL || (RISK_MAX ? 3 : 1))) *
+        +(riskMulOverride ?? (process.env.SENTINEL_RISK_MUL || (RISK_MAX ? 3 : 1))) * brainMul *
         ((state.ddPct ?? 0) > 10 ? 0.5 : 1) *
         // edge-scaled sizing — unproven entries earn proportional
         // bullets: edge 0.5 fires at half size, edge >=1 at full
@@ -4289,7 +5324,7 @@ async function main() {
         Math.floor(Math.min(
           cm[o.symbol].maxLev || 125,
           Math.floor(80 / (o.stopPct + 0.64)),
-          +(process.env.SENTINEL_MAX_LEV || 40), // account ceiling — the max-safety profile pins it lower
+          +(process.env.SENTINEL_MAX_LEV || 15), // account ceiling — was 40 (39x seats fed the bleed); survival default 15
           ruinCap,
           o.core ? Math.max(CORE_LEV, LEV_FLOOR) : Infinity // carry gears to the operator floor when the band allows
         ))
@@ -4342,7 +5377,14 @@ async function main() {
           // + full-margin branch = ~17% equity risk on an unproven cell).
           Math.min(
             marginFree / (1 + lev * FEE_RT * 1.3),
-            Number.isFinite(o.notionalUsd) && o.notionalUsd > 0 ? o.notionalUsd / lev : Infinity)
+            Number.isFinite(o.notionalUsd) && o.notionalUsd > 0 ? o.notionalUsd / lev * kellyMul : Infinity,
+            equityUsd * +(process.env.SENTINEL_POS_CAP_PCT || 0.85),
+            Number.isFinite(o.stopPct) && o.stopPct > 0
+              ? (equityUsd * RISK_CAP_PCT) / Math.max(0.0005, o.stopPct / 100 + FEE_RT) / lev
+              : Infinity)
+        // EVIDENCE-CLAMP 2026-11-17: mandate orders previously skipped
+        // kellyMul, POS_CAP and the stop-risk cap — slot-deploy stamped a
+        // $31.87 (50% equity) seat on an unproven cell (verify-rvo).
         : o.setup
         ? Math.min(
             // VEMA-style risk-% sizing: notional such that a stop-out
@@ -4464,7 +5506,7 @@ async function main() {
         // re-bought 10:17 inside the 60m window). Symbol-filtered pull
         // seconds before the POST closes the gap.
         {
-          const cf = await X.getFills({ symbol: o.symbol, startTime: Date.now() - REENTRY_MS - 60e3, limit: 25 }).catch(() => null);
+          const cf = await X.getFills({ symbol: o.symbol, startTime: Date.now() - Math.max(REENTRY_MS, 30 * 60e3) - 60e3, limit: 25 }).catch(() => null);
           let rc = 0;
           if (Array.isArray(cf)) for (const f of cf) if (f.tradeSide === 'close') rc = Math.max(rc, +f.cTime || +f.uTime || 0);
           // watcher close-journal rides alongside — a fills-feed flake can
@@ -4478,8 +5520,48 @@ async function main() {
             state.actions.push(`${o.symbol}: ⏳ re-entry cooldown — place-time check caught a close ${Math.round((Date.now() - rc) / 6e4)}m ago`);
             continue;
           }
+          // auto-rearm: a losing close seconds ago (not yet in the cached fills) benches the symbol here
+          if (Array.isArray(cf)) AR.ingestFills(cf);
+          { const sb = cooldownExempt.has(o.symbol) ? null : AR.symbolBlock(o.symbol, { equityUsd });
+            if (sb?.blocked) { state.actions.push(`${o.symbol}: ⏳ ${sb.reason} (place-time)`); continue; } }
         }
+        // contra-oracle refuse — LAST-LINE gate every entry lane funnels
+        // through (before maker placement, so no resting contra quote is
+        // left behind either). Longs-only lane + oracle SHORT = all
+        // entries refuse until direction conforms again.
+        if (_oracleDir && o.direction !== _oracleDir) {
+          state.actions.push(`${o.symbol}: 🚫 contra-oracle-${_oracleDir.toLowerCase()} — entry refused at order gate`);
+          continue;
+        }
+        // portfolio heat rail — counted at commit time so resting quotes
+        // and market chases both consume heat; a refused candidate
+        // contributes nothing and next cycle reconciles from positions.
+        // PATCH14: plan-scope heatGate closure is invisible in the setup
+        // path (ReferenceError blocked SOLUSDT entry) — same rail recomputed
+        // against posBySym here.
+        const HEAT_PCT_S = +(process.env.SENTINEL_HEAT_PCT || 12);
+        const HEAT_CAP_S = Math.max(0, equityUsd) * HEAT_PCT_S / 100;
+        const seatRiskS = (s) => {
+          const p = posBySym.get(s); if (!p) return 0;
+          const notl = +p.notionalUsd
+            || (+p.size || +p.total || 0) * (+p.entry || +p.entryPrice || +p.markPrice || 0)
+            || (+p.margin || +p.marginUsd || 0) * (+p.lev || +p.leverage || 1);
+          return notl * 0.033;
+        };
+        let openHeatS = [...posBySym.keys()].reduce((a, s) => a + seatRiskS(s), 0);
+        const heatGate = (sym, riskUsd) => {
+          if (!(HEAT_CAP_S > 0)) return true;
+          const r = +riskUsd || 0;
+          if (openHeatS + r <= HEAT_CAP_S) { openHeatS += r; return true; }
+          state.actions.push(`${sym}: heat-cap — open risk $${round(openHeatS, 2)} + $${round(r, 2)} > $${round(HEAT_CAP_S, 2)} — entry refused`);
+          return false;
+        };
+        const oRiskUsd = +o.riskUsd
+          || (+o.notionalUsd || 0) * ((+o.stopPct || 0) / 100 + FEE_RT)
+          || (+o.notionalUsd || 0) * 0.01;
+        if (!heatGate(o.symbol, oRiskUsd)) continue;
         let needSize = size;
+        const verifyMaker = MODE === 'demo' && DEMO_MAKER_ONLY;
         // operator setups fill at market on trigger (VEMA semantics:
         // condition met → market order) — the pullback quote could leave
         // a triggered setup unfilled while the level runs away
@@ -4496,11 +5578,20 @@ async function main() {
               // instead of buying the local top/bottom.
               // setups quote AT touch — the retest level is the pullback
               const pull = o.setup ? touch : touch * (1 - (sgn * PULLBACK_PCT) / 100);
+              const preSize = verifyMaker ? await makerPositionSize(o.symbol, sgn) : null;
+              if (verifyMaker && preSize === null) {
+                state.actions.push(`${o.symbol}: ⚠️ maker order state unknown — no chase, re-check next cycle`);
+                if (o.setup) makerMissed.add(o.symbol);
+                continue;
+              }
               const lo = await limitOrder(o.symbol, sgn > 0 ? 'buy' : 'sell', size, round(pull, cm[o.symbol]?.pricePlace ?? 6), { clientOid: coid });
               const oid = String(lo?.orderId || '');
               if (war && (o.pimp || o.crack) && oid) (war.orderMap ||= {})[coid] = oid;
               await new Promise((r) => setTimeout(r, 2500));
-              let still = (await pendingOrders(o.symbol).catch(() => [])).find((x) => String(x.orderId) === oid);
+              const pending = verifyMaker && oid ? await pendingOrders(o.symbol).catch(() => null) : null;
+              let still = verifyMaker
+                ? (oid && Array.isArray(pending) ? pending.find((x) => String(x.orderId) === oid) : null)
+                : (await pendingOrders(o.symbol).catch(() => [])).find((x) => String(x.orderId) === oid);
               if (still) {
                 const filled = +(still.filledVolume ?? still.filledQty ?? 0) || 0;
                 const sp2 = Math.pow(10, cm[o.symbol]?.sizePlace ?? 4);
@@ -4517,7 +5608,7 @@ async function main() {
                   state.actions.push(`${o.symbol}: 📍 dip-quote resting @ ${round(pull, cm[o.symbol]?.pricePlace ?? 6)} — fills on first touch (TTL ${Math.round(+(process.env.SENTINEL_DIP_REST_MS || 15 * 60e3) / 60000)}m)`);
                   (state.entriesLog = state.entriesLog || []).push({
                     ts: Date.now(), symbol: o.symbol, direction: o.direction,
-                    strategy: o.strategy || null, setupId: null, setupMode: null, note: 'dip-quote resting',
+                    strategy: o.strategy || null, cell: canonicalCell(o.strategy, o.direction), setupId: null, setupMode: null, note: 'dip-quote resting',
                     rangePosition: Number.isFinite(o.rangePosition) ? o.rangePosition : null,
                     changePct: Number.isFinite(o.changePct) ? o.changePct : null,
                     score: Number.isFinite(o.score) ? o.score : null,
@@ -4546,18 +5637,46 @@ async function main() {
                   const tk2 = Array.isArray(q2) ? q2[0] : q2;
                   const touch2 = sgn > 0 ? +tk2?.bidPr : +tk2?.askPr;
                   if (touch2 > 0) {
+                    const preSize2 = verifyMaker ? await makerPositionSize(o.symbol, sgn) : null;
+                    if (verifyMaker && preSize2 === null) {
+                      state.actions.push(`${o.symbol}: ⚠️ maker order state unknown — no chase, re-check next cycle`);
+                      if (o.setup) makerMissed.add(o.symbol);
+                      continue;
+                    }
                     const lo2 = await limitOrder(o.symbol, sgn > 0 ? 'buy' : 'sell', needSize, round(touch2, cm[o.symbol]?.pricePlace ?? 6), { clientOid: (coid + 'r').slice(0, 38) }).catch(() => null);
                     const oid2 = String(lo2?.orderId || '');
                     if (war && (o.pimp || o.crack) && oid2) (war.orderMap ||= {})[(coid + 'r').slice(0, 38)] = oid2;
                     await new Promise((r) => setTimeout(r, 2000));
-                    const still2 = oid2 ? (await pendingOrders(o.symbol).catch(() => [])).find((x) => String(x.orderId) === oid2) : null;
+                    const pending2 = verifyMaker && oid2 ? await pendingOrders(o.symbol).catch(() => null) : null;
+                    const still2 = verifyMaker
+                      ? (oid2 && Array.isArray(pending2) ? pending2.find((x) => String(x.orderId) === oid2) : null)
+                      : oid2 ? (await pendingOrders(o.symbol).catch(() => [])).find((x) => String(x.orderId) === oid2) : null;
                     if (still2) {
                       const f2 = +(still2.filledVolume ?? still2.filledQty ?? 0) || 0;
                       needSize = f2 > 0 ? Math.floor((needSize - f2) * sp2) / sp2 : needSize;
                       await X.cancelOrder(o.symbol, oid2).catch(() => {});
+                    } else if (verifyMaker) {
+                      if (oid2) await X.cancelOrder(o.symbol, oid2).catch(() => {});
+                      const f2 = await resolveMakerFill(o.symbol, oid2, sgn, preSize2);
+                      if (f2 === null) {
+                        state.actions.push(`${o.symbol}: ⚠️ maker order state unknown — no chase, re-check next cycle`);
+                        if (o.setup) makerMissed.add(o.symbol);
+                        continue;
+                      }
+                      needSize = f2 > 0 ? Math.max(0, Math.floor((needSize - f2) * sp2) / sp2) : needSize;
                     } else if (oid2) needSize = 0;
                   }
                 }
+              } else if (verifyMaker) {
+                if (oid) await X.cancelOrder(o.symbol, oid).catch(() => {});
+                const filled = await resolveMakerFill(o.symbol, oid, sgn, preSize);
+                if (filled === null) {
+                  state.actions.push(`${o.symbol}: ⚠️ maker order state unknown — no chase, re-check next cycle`);
+                  if (o.setup) makerMissed.add(o.symbol);
+                  continue;
+                }
+                const sp2 = Math.pow(10, cm[o.symbol]?.sizePlace ?? 4);
+                needSize = filled > 0 ? Math.max(0, Math.floor((size - filled) * sp2) / sp2) : size;
               } else needSize = 0;
             }
           } catch { /* limit path failed — taker covers full size below */ }
@@ -4579,9 +5698,22 @@ async function main() {
           // paper fills fire as taker the instant a signal clears — no
           // edge-conditioned chase refusal, no re-arm loops. Live keeps the
           // fee-protective gate.
-          const chaseOK = MODE === 'demo' ? true
+          const chaseOK = MODE === 'demo' ? (!DEMO_MAKER_ONLY || flatChase || !!o.core)
             : (o.setup ? !SETUP_MAKER : (o.core || EDGE_LIVE.v >= CHASE_EDGE || flatChase));
           if (chaseOK) {
+            // last-line measured-bleed gate — every entry lane funnels here;
+            // a direction the 72h record condemns never reaches the exchange
+            if (denyDir(o.symbol, sgn > 0 ? 'long' : 'short')) {
+              state.actions.push(`${o.symbol}: 🚫 measured-bleed ${sgn > 0 ? 'long' : 'short'} denied at order gate`);
+              continue;
+            }
+            if (process.env.SENTINEL_ONE_SIDE === '1') {
+              const bs = await committedSide(X, oneSideLedgers());
+              if (bs && (sgn > 0 ? 'long' : 'short') !== bs) {
+                state.actions.push(`${o.symbol}: ⛔ one-side veto — ${sgn > 0 ? 'long' : 'short'} vs book ${bs}`);
+                continue;
+              }
+            }
             const mo = await marketOrder(o.symbol, sgn > 0 ? 'buy' : 'sell', needSize, 'open', { clientOid: (coid + 'm').slice(0, 38) });
             if (war && (o.pimp || o.crack) && mo?.orderId) (war.orderMap ||= {})[(coid + 'm').slice(0, 38)] = String(mo.orderId);
             if (flatChase) {
@@ -4600,7 +5732,7 @@ async function main() {
         // fees per attempt, not per recorded fill)
         (state.entriesLog = state.entriesLog || []).push({
           ts: Date.now(), symbol: o.symbol, direction: o.direction,
-          strategy: o.strategy || null, setupId: o.setupId ?? null,
+          strategy: o.strategy || null, cell: canonicalCell(o.strategy, o.direction), setupId: o.setupId ?? null,
           setupMode: o.setup ? (o.mode || null) : null,
           note: o.setup ? (o.note || null) : null,
           // entry-quality telemetry — the calibration journal needs where
@@ -4862,6 +5994,14 @@ async function main() {
     // sees the reject gate as the reason). Then persist the queue state
     // and publish the public status board the dashboard renders.
     for (const s of setupSeen) {
+      if (MODE === 'demo' && DEMO_MAKER_ONLY && s.clipPending) {
+        s.clipPending = false; setupDirty = true;
+        if (!openedSym.has(s.symbol)) {
+          s.breakClipDone = false;
+          s.note = (s.note || '').replace(' · breakClip filled — retest half armed', ' · breakClip unfilled — retest full armed');
+        }
+        continue;
+      }
       if (s.status !== 'triggered') continue;
       if (openedSym.has(s.symbol)) {
         s.status = 'filled'; s.filledAt = Date.now(); s.fillPx = s.lastPx ?? null;
@@ -4871,7 +6011,7 @@ async function main() {
         s.status = 'armed'; s.reason = 'maker-unfilled — re-armed'; // stage (await-retest) preserved; TTL still governs
       } else {
         const r = (state.rejects || []).filter((x) => x.symbol === s.symbol).at(-1);
-        s.status = 'failed'; s.reason = r?.gates?.join('+') || 'entry-gated';
+        s.status = 'failed'; s.reason = (r?.gates?.join('+') || 'entry-gated') + (r?.reason ? ' — ' + String(r.reason).slice(0, 140) : '');
       }
     }
     if (setupDirty) {
@@ -4884,7 +6024,7 @@ async function main() {
     }
     if (setupFile?.setups?.length) {
       try {
-        writeJson(path.join(API_DIR, 'setups.json'), {
+        writeJson(path.join(API_DIR, `setups${LANE_SFX}.json`), {
           refreshedAt: new Date().toISOString(),
           setups: setupFile.setups.map((s) => ({
             id: s.id, symbol: s.symbol, direction: s.direction, mode: s.mode,
@@ -4909,19 +6049,25 @@ async function main() {
   // kill-switch, massacre governor and CUSUM edge-death. A breaker that
   // gates the queue but not pyramiding is no breaker (CLU autopsy: top-ups
   // re-bought the stopped position 53s later, mid fee-halt).
-  if (MODE !== 'live' && !protectionHalted && !cmdFlat && !feeHalted && !entriesBlocked && marginFree > TOPUP_FLOOR_USD) {
+  if (MODE !== 'live' && !protectionHalted && !cmdFlat && !feeHalted && !entriesBlocked && !regimeFlat() && marginFree > TOPUP_FLOOR_USD) {
     const capUsd = equityUsd * +(process.env.SENTINEL_POS_CAP_PCT || 0.85);
     // pyramiding throttle: persisted because rapid mode respawns the process
     // each cycle. One add per position per window, and only while the trade
     // keeps paying (upl above the last add's mark). Without it the loop
-    // churns — observed on the Bybit book: ~10 adds/trims in an hour.
+    // churns — observed live: ~10 adds/trims in an hour.
     const TOPUP_GAP_MS = +(process.env.SENTINEL_TOPUP_GAP_MS || 15 * 60e3);
     const throttlePath = path.join(__dirname, '..', 'state', `topup-throttle${BOOK_TAG}.json`);
     let throttle = {};
     try { throttle = JSON.parse(fs.readFileSync(throttlePath, 'utf8')); } catch {}
     let throttleDirty = false;
+    // provenance + denyDir gate (2026-11-27): only cells an exec setup
+    // authored for size may be pyramid'd; noise fills never earn big seats,
+    // and a denied direction never tops up mid-quarantine.
+    const _setupOK = new Set(((() => { try { return (JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'state', 'cmd-setups.demo.json'), 'utf8')).setups) || []; } catch { return []; } })())
+      .filter((s) => String(s && s.status || '').toLowerCase() !== 'rejected')
+      .map((s) => String(s.symbol || s.sym || '').toUpperCase().replace('.P', '') + ':' + String(s.direction || s.side || '').toUpperCase()));
     const winners = [...posBySym.values()]
-      .filter((p) => +p.upl > 0 && !MANUAL.has(p.symbol) && !DENY_SYMS.has(p.symbol) && (p.marginMode || '') !== 'crossed')
+      .filter((p) => +p.upl > 0 && !MANUAL.has(p.symbol) && !DENY_SYMS.has(p.symbol) && !denyDir(p.symbol, p.side) && _setupOK.has(p.symbol + ':' + String(p.side || '').toUpperCase()) && (p.marginMode || '') !== 'crossed')
       .sort((a, b) => (b.upl / (b.size * b.entry)) - (a.upl / (a.size * a.entry)))
       .slice(0, TOPUP_MAX);
     for (const p of winners) {
@@ -4932,7 +6078,7 @@ async function main() {
         const t0 = Array.isArray(tk) ? tk[0] : tk; // adapters return the array row shape
         const px = +(t0?.lastPr || t0?.markPr || 0);
         if (!(px > 0)) continue;
-        const lev = Math.max(1, Math.min(Math.max(+p.lev || 10, LEV_FLOOR), +(process.env.SENTINEL_MAX_LEV || 40)));
+        const lev = Math.max(1, Math.min(Math.max(+p.lev || 10, LEV_FLOOR), +(process.env.SENTINEL_MAX_LEV || 15) /* EVIDENCE-CLAMP: latent 40x default -> 15 */));
         // the add rides the symbol's STANDING exchange leverage, not `lev` —
         // LINK 2026-10-15: standing 75x, add landed liq 0.5% from mark,
         // liq-guard DANGER-trimmed all 5 back out within 100s (fees both
@@ -5045,7 +6191,19 @@ async function main() {
     const byId = new Map(store.fills.map((f) => [f.tradeId, f]));
     let added = 0;
     let repaired = 0;
-    for (const f of await getFills().catch(() => [])) {
+    // P3a: sync heartbeat — attempt stamped every cycle, success only when
+    // the exchange answered (was catch([]): dead pull == quiet tape).
+    const fillBatch = await getFills().catch(() => null);
+    state.lastFillSyncAttempt = Date.now();
+    if (fillBatch === null) state.actions.push("fills-sync pull FAILED - heartbeat not advanced");
+    else state.lastFillSyncOk = Date.now();
+    // heartbeat-first persist: under host load a run can be SIGKILLed at the
+    // cycle timeout before the end-of-run writeJson — lastFillSyncOk would
+    // stay stale on disk and risk-entry refuses every entry attribution-blind.
+    // Persist right after the heartbeat so the gate sees a fresh stamp even
+    // when the rest of the cycle never finishes.
+    try { writeJson(outPath, state); } catch {}
+    for (const f of fillBatch || []) {
       const id = f.tradeId || f.fillId || `${f.orderId}:${f.cTime}`;
       if (!id) continue;
       // pre-epoch exchange fills never enter the test journal
@@ -5124,7 +6282,10 @@ async function main() {
       // rolling entry window, the journal) — unshift order depends on the
       // API's return direction, so sort explicitly rather than trust it
       store.fills.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      store.fills = store.fills.slice(0, 400);
+      // 400-row cap only retained ~24h at the current fill rate — the 72h
+      // measured-bleed quarantine was half-blind (SNDK's −$1.35 evidence
+      // rotated out). 1500 rows covers the window with headroom.
+      store.fills = store.fills.slice(0, +(process.env.SENTINEL_FILLS_CAP || 1500));
       writeJson(fillsPath, store);
     }
     // tag AFTER the merge so this cycle's fresh closes attribute too —
@@ -5197,7 +6358,8 @@ async function main() {
           if (vault.sweptIds[f.tradeId]) continue;
           const net = (+f.profit || 0) - (+f.fee || 0);
           if (!(net > 0)) continue;
-          const amt = Math.max(0, Math.min(net * VAULT_SHARE, room));
+          const floorAmt = Math.min(net, net * VAULT_FLOOR_SHARE); // every green close ratchets
+          const amt = Math.max(floorAmt, Math.max(0, Math.min(net * VAULT_SHARE, room)));
           room = Math.max(0, room - net);
           if (!(amt > 0)) { vault.sweptIds[f.tradeId] = 1; continue; }
           // transfer mode: the carry must actually MOVE to spot before it
@@ -5272,11 +6434,28 @@ async function main() {
               }
               const buyUsd = round((vault.transferredUsd || 0) - (vault.deployedUsd || 0), 4);
               if (buyUsd >= VAULT_BUY_MIN_USD && X.spotMarketBuy) {
+                let buyGo = true;
+                try {
+                  const tkB = await X.ticker(VAULT_BUY_SYM).catch(() => null);
+                  const tB = Array.isArray(tkB) ? tkB[0] : tkB;
+                  const pxB = +(tB?.lastPr || tB?.markPr || 0);
+                  if (pxB > 0) {
+                    if (!(vault.buyAnchor > 0)) { vault.buyAnchor = pxB; vault.buyAnchorAt = Date.now(); }
+                    const dipPx = vault.buyAnchor * (1 - VAULT_DIP_PCT / 100);
+                    const aged = Date.now() - (vault.buyAnchorAt || 0) >= VAULT_BUY_MAX_AGE_MS;
+                    buyGo = pxB <= dipPx || aged;
+                    if (!buyGo)
+                      state.actions.push(`🏦 vault smart-buy: $${round(buyUsd, 2)} spot USDT held — ${VAULT_BUY_COIN} ${pxB} > dip ${round(dipPx, 0)} (anchor ${round(vault.buyAnchor, 0)}), waiting`);
+                  }
+                } catch {}
+                if (buyGo) {
                 const bo = await X.spotMarketBuy(VAULT_BUY_SYM, buyUsd);
                 vault.deployedUsd = round((vault.deployedUsd || 0) + buyUsd, 4);
                 (vault.buys ||= []).push({ ts: Date.now(), usd: buyUsd, sym: VAULT_BUY_SYM, orderId: bo?.orderId || null });
                 writeJson(VAULT_PATH, vault);
                 state.actions.push(`🏦 vault deploy: $${round(buyUsd, 2)} -> ${VAULT_BUY_COIN} spot · cost basis $${round(vault.deployedUsd, 2)}`);
+                delete vault.buyAnchor; delete vault.buyAnchorAt;
+                }
               }
               vault.permsOk = true;
             }
@@ -5443,7 +6622,6 @@ async function main() {
     let excludedN = 0;
     for (const [bk, fname] of Object.entries({
       'bitget-demo': 'demo-fills.json',
-      'bybit-demo': 'demo-fills-bybit.json',
       'bitget-live': 'real-fills.json',
     })) {
       let fs2 = [];
@@ -5629,7 +6807,7 @@ async function main() {
   } catch (e) { state.errors.push(`mae/mfe: ${e.message}`); }
 
   writeJson(outPath, { ...state, actions: [...new Set(state.actions)], errors: [...new Set(state.errors)].slice(0, 50), rejects: (state.rejects || []).slice(0, 60) });
-  log(`done — ${state.actions.length} actions, ${state.errors.length} errors`);
+  log(`done — ${state.actions.length} actions, ${state.errors.length} errors — ${Date.now() - tRun}ms cycle — pimpcity ${PIMPCITY ? 'ON' : 'OFF'}`);
   if (state.errors.length) console.log(state.errors.join('\n'));
 }
 

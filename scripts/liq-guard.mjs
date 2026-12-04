@@ -23,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { integrityNote } from './crc32.mjs';
+import { machineProof, pinMachineSeat, isBoosted } from './hands-off.mjs';
 import { makeExchange } from './exchange/index.mjs';
 import { executionSeat } from './risk-entry.mjs';
 
@@ -86,7 +87,7 @@ const EXEMPT = new Set(
 );
 // degenerate-liq guard: on cross-margin accounts with collateral far bigger
 // than the position, the exchange's liqPrice sits hundreds of % from entry
-// (Bybit demo cross: XRP liq $842 vs entry $1.53 -> band 55046%). Pinning a
+// (cross-margin demo: XRP liq $842 vs entry $1.53 -> band 55046%). Pinning a
 // stop at N% of THAT band writes a trigger at absurd prices and the cancel
 // sweep then strips the REAL stop. Any band beyond the cap is unusable for
 // stop geometry — skip deepen/synth for it (MAXLOSS still applies; it's
@@ -235,7 +236,11 @@ const trailAtrFor = (sym) => {
   // per-cell K (2026-10-19): the 90d exit-variant matrix measured different
   // optima — SFP K3 (SQN 2.55), Sweep K2 (2.05), TSMom K2 (1.38); kBy
   // overrides the flat K so each cell rides its measured trail width.
-  return e && trailCfg.set.has(e.strategy) && e.direction === 'LONG' ? { strat: e.strategy, k: +(trailCfg.kBy[e.strategy] || trailCfg.k) } : null;
+  // exec stamps trailAtr:true on the entriesLog row when IT classified the
+  // seat as trail at fill time (slot-deploy/adopted cells whose strategy
+  // name is not in the canonical set). Honor the flag — otherwise the exec
+  // says trail and the guard silently rides tiers instead.
+  return e && (trailCfg.set.has(e.strategy) || e.trailAtr === true) && e.direction === 'LONG' ? { strat: e.strategy, k: +(trailCfg.kBy[e.strategy] || trailCfg.k) } : null;
 };
 const atr15mPct = (sym) => {
   try {
@@ -282,7 +287,7 @@ const DUST_USD = +(process.env.LIQ_GUARD_DUST_USD || 0.15);
 const VANISH_MIN_PEAK = +(process.env.LIQ_GUARD_VANISH_MIN_PEAK || 0.8);  // smallest peak worth protecting
 const VANISH_FRAC = +(process.env.LIQ_GUARD_VANISH_FRAC || 0.55);         // giveback fraction of peak
 const VANISH_MIN_FAV = +(process.env.LIQ_GUARD_VANISH_MIN_FAV || 0.15);   // below this the stop owns it
-// moon-runner (Liam thesis, fills-audit justified): machine seats' vanish
+// moon-runner (RR-tail thesis, fills-audit justified): machine seats' vanish
 // leaves the moon bag — the residual rides the already-locked-green stop and
 // the ratchet carries it toward runner targets if the tape delivers. Floor
 // is the locked stop (can't print red); manual/bagrunner seats keep
@@ -302,6 +307,36 @@ const KEEP_FRAC = +(process.env.LIQ_GUARD_KEEP_FRAC || 0.75);
 // bitget-watch; the resting stop is the only machine exit. Delegated
 // syms (cmd-machine-manage) leave the set and stay fully managed.
 const DEF_CLIP_ON = (process.env.LIQ_GUARD_DEF_CLIP || '0') === '1'; // 2026-10-19: defense clips banned
+// 2026-11-05 selective re-arm (operator order): catastrophic rails back on —
+// crash-brake, liq-zone trim, and the margin-loss cap fire at extreme
+// thresholds and cannot loop (spacing + partial-trim + new-low re-arm).
+// The impatient circuits (stall/dead-seat/pre-favor/time-stop/stop-trim/
+// trim-cap) stay OFF by default — they are the clip→re-enter→clip fee-churn
+// engines. LIQ_GUARD_CLIP_LANES=all restores the old blanket gate; a lane
+// name opts that circuit in individually; empty string kills everything.
+const CLIP_LANES = new Set((process.env.LIQ_GUARD_CLIP_LANES ?? 'crash,maxloss,liqzone').split(',').map((s) => s.trim()).filter(Boolean));
+const clipLane = (name) => DEF_CLIP_ON || CLIP_LANES.has('all') || CLIP_LANES.has(name);
+// doom-loop guard (operator order 2026-11-05): a clipped seat must never
+// clip a same-sym re-entry again inside the cooldown, and the book gets a
+// hard daily clip cap. Every clip journals to state/clip-ledger.json so
+// saved-vs-(-1R) is measurable instead of asserted.
+const CLIP_LEDGER = path.join(__dirname, '..', 'state', 'clip-ledger.json');
+const CLIP_SYM_COOLDOWN_MS = +(process.env.LIQ_GUARD_CLIP_SYM_MS || 6 * 3600e3);
+const CLIP_MAX_DAY = +(process.env.LIQ_GUARD_CLIP_MAX_DAY || 4);
+const clipLedger = (() => { try { return JSON.parse(fs.readFileSync(CLIP_LEDGER, 'utf8')); } catch { return { clips: [] }; } })();
+clipLedger.clips = clipLedger.clips || [];
+const clipAllowed = (sym, lane) => {
+  const now = Date.now(), dayAgo = now - 86400e3;
+  clipLedger.clips = clipLedger.clips.filter((c) => c.ts > dayAgo);
+  if (clipLedger.clips.length >= CLIP_MAX_DAY) { log(`clip-guard ${sym} ${lane}: suppressed — ${clipLedger.clips.length} clips in 24h hits book cap`); return false; }
+  const last = clipLedger.clips.filter((c) => c.sym === sym).pop();
+  if (last && now - last.ts < CLIP_SYM_COOLDOWN_MS) { log(`clip-guard ${sym} ${lane}: suppressed — same-sym clip ${Math.round((now - last.ts) / 6e4)}m ago`); return false; }
+  return true;
+};
+const clipTaken = (sym, lane, note = '') => {
+  clipLedger.clips.push({ ts: Date.now(), sym, lane, note });
+  try { fs.writeFileSync(CLIP_LEDGER, JSON.stringify(clipLedger, null, 1)); } catch { }
+};
 const manualCache = { at: 0, syms: new Set() };
 const manualSyms = () => {
   if (Date.now() - manualCache.at < 20e3) return manualCache.syms;
@@ -398,7 +433,7 @@ const getAllPos = async () => {
     upl: +p.unrealizedPL, liq: +p.liquidationPrice || 0, marginMode: p.marginMode, lev: +p.leverage,
     margin: +p.marginSize || 0, cTime: +p.cTime || 0,
   }));
-  // no liq>0 filter: Bybit cross positions can report empty liqPrice
+  // no liq>0 filter: cross positions can report empty liqPrice
   // (collateral >> position => effectively un-liquidatable). liq-geometry
   // paths treat liq=0 as infinite distance; margin-based circuits still run.
 };
@@ -445,8 +480,8 @@ const closeSmart = async (sym, side, sizeStr, marginMode) => {
       // marketOrder path uses (long close = 'buy' + tradeSide:'close');
       // 'normal' not post_only — a chase order must be allowed to take.
       const extra = posMode === 'hedge'
-        ? { side: side === 'long' ? 'buy' : 'sell', tradeSide: 'close', timeInForceValue: 'normal', marginMode: mm }
-        : { reduceOnly: 'YES', timeInForceValue: 'normal', marginMode: mm };
+        ? { side: side === 'long' ? 'buy' : 'sell', tradeSide: 'close', force: 'gtc', marginMode: mm }
+        : { reduceOnly: 'YES', force: 'gtc', marginMode: mm };
       const r = await X.limitOrder(sym, side === 'long' ? 'sell' : 'buy', sizeStr, String(px), extra);
       await new Promise((rs) => setTimeout(rs, 900));
       const pos = (await getAllPos().catch(() => [])).find((x) => x.sym === sym && x.side === side);
@@ -462,7 +497,7 @@ const closeMarket = async (sym, side, sizeStr, posMode, marginMode) => {
   const closeSide = side === 'long' ? 'sell' : 'buy'; // order side — adapters map close semantics
   // the position's REAL margin mode — bot entries are isolated, manual
   // positions are usually crossed. Bitget rejects a mismatched mode (40774)
-  // exactly when the guard exists to fire; Bybit ignores the field entirely.
+  // exactly when the guard exists to fire; the venue may ignore the field entirely.
   const extra = X.name === 'bitget' ? { marginMode: marginMode === 'crossed' ? 'crossed' : 'isolated' } : {};
   try {
     return await X.marketOrder(sym, closeSide, sizeStr, 'close', extra);
@@ -499,15 +534,6 @@ const WS_DRIVERS = {
       const d = m?.data?.[0];
       return { sym: m?.arg?.instId, px: +(d?.markPrice || d?.lastPr || 0) };
     },
-  },
-  bybit: {
-    url: DEMO ? 'wss://stream-demo.bybit.com/v5/public/linear' : 'wss://stream.bybit.com/v5/public/linear',
-    subMsg: (syms) => ({ op: 'subscribe', args: syms.map((s) => `tickers.${s}`) }),
-    ping: { op: 'ping' }, // v5 wants a JSON op frame
-    parse: (m) => ({
-      sym: (m?.topic || '').startsWith('tickers.') ? m.topic.slice(8) : null,
-      px: +(m?.data?.markPrice || m?.data?.lastPrice || 0),
-    }),
   },
 };
 const WSD = WS_DRIVERS[X.name] || WS_DRIVERS.bitget;
@@ -599,13 +625,8 @@ const toxFor = async (sym) => {
   if (t && Date.now() - t.at < TOX_MS) return t;
   try {
     let rows = [];
-    if (X.name === 'bybit') {
-      const j = await (await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=1&limit=8`, { signal: AbortSignal.timeout(8e3) })).json();
-      rows = (j?.result?.list || []).map((r) => ({ o: +r[1], c: +r[4], v: +r[5] }));
-    } else {
-      const j = await (await fetch(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${sym}&productType=USDT-FUTURES&granularity=1m&limit=8`, { signal: AbortSignal.timeout(8e3) })).json();
-      rows = (j?.data || []).map((r) => ({ o: +r[1], c: +r[4], v: +r[5] }));
-    }
+    const j = await (await fetch(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${sym}&productType=USDT-FUTURES&granularity=1m&limit=8`, { signal: AbortSignal.timeout(8e3) })).json();
+    rows = (j?.data || []).map((r) => ({ o: +r[1], c: +r[4], v: +r[5] }));
     let up = 0, dn = 0;
     for (const r of rows) (r.c >= r.o ? (up += r.v) : (dn += r.v));
     const tot = up + dn;
@@ -751,6 +772,32 @@ async function tick() {
     }
     if (!posModeConfirmed) posMode = await probePosMode();
   }
+
+  // ACCOUNT-LEVEL RUIN FLOOR (external review 2026-11-21): equity below
+  // RUIN_EQ_FLOOR flattens EVERY position incl. manual seats — the only
+  // breaker that reaches manual seats. Default floor covers catastrophic
+  // bleed; operator can raise/lower via service env.
+  try {
+    const RUIN_FLOOR = +(process.env.RUIN_EQ_FLOOR || 0);
+    if (RUIN_FLOOR > 0 && posCache.length) {
+      let eqNow = 0;
+      try {
+        const w = JSON.parse((await import('node:fs')).readFileSync('/opt/sentinel/api/wealth-live.json', 'utf8'));
+        eqNow = +w?.futures?.equityUsd || 0;
+      } catch {}
+      if (eqNow > 0 && eqNow < RUIN_FLOOR) {
+        console.log('RUIN-FLOOR TRIP: equity', eqNow, '< floor', RUIN_FLOOR, '— flattening', posCache.length, 'positions');
+        try {
+          const fsM = await import('node:fs');
+          fsM.writeFileSync('/opt/sentinel/state/ruin-floor-trip.json', JSON.stringify({ at: Date.now(), eq: eqNow, floor: RUIN_FLOOR, pos: posCache.map((p) => p.sym + ':' + p.side) }));
+        } catch {}
+        await Promise.allSettled(posCache.map((p) => closeMarket(p.sym, p.side, String(p.size), posMode, p.marginMode)
+          .then(() => console.log('ruin-close', p.sym, 'ok'))
+          .catch((e) => console.log('ruin-close', p.sym, 'FAIL', String(e?.message || e).slice(0, 90)))));
+      }
+    }
+  } catch (e) { console.log('ruin-floor check warn:', String(e?.message || e).slice(0, 90)); }
+
   ensureSub(SEED_SYM);
 
   // feed hygiene — a symbol's ticker subscription, cached mark and metadata
@@ -769,27 +816,25 @@ async function tick() {
     // when its own opens prove api src — non-api hand in the seat, or an
     // unproven open, fails CLOSED to hands-off. machine-seats.json binds the
     // proof to seat cTime so old seats keep status after fills roll off.
-    const seatsPath = path.join(__dirname, '..', 'state', 'machine-seats.json');
-    let seats = {}; try { seats = JSON.parse(fs.readFileSync(seatsPath, 'utf8')) || {}; } catch { }
-    let seatsDirty = false;
+    // seat pins are written by pinMachineSeat (hands-off.mjs) — no local copy
     for (const p of posCache) {
       if (machineManageSyms().has(p.sym)) continue;
-      const key = `${p.sym}:${p.side}`;
-      const opens = (rf || []).filter((f) => f.symbol === p.sym && f.tradeSide === "open")
-        .sort((a, b) => +b.cTime - +a.cTime);
-      const pCt = +p.cTime || 0;
-      const seatOpens = pCt > 0 ? opens.filter((f) => +f.cTime >= pCt - 2000) : opens.slice(0, 1);
-      const apiProven = seatOpens.length > 0 && seatOpens.every((f) => f.enterPointSource === 'api');
-      if (apiProven) {
-        if (seats[key] !== pCt) { seats[key] = pCt; seatsDirty = true; }
-        manualCache.syms.delete(p.sym);
-      } else if (seatOpens.length === 0 && pCt > 0 && seats[key] === pCt) {
+      // a boosted voucher seat is ALWAYS the operator's — even when its
+      // fills prove api, the credit backs the margin and a loss-close burns it
+      if (isBoosted(p)) { manualCache.syms.add(p.sym); continue; }
+      // ONE shared rule (hands-off.mjs machineProof): the seat's OWN opens,
+      // same side, ±2s of its cTime, all api. This local rule proved ANY
+      // open on the symbol and pinned the seat at its cTime — a manual LONG
+      // was pinned by a machine api SHORT fill (the MSTR burn), live.
+      const seat = { symbol: p.sym, holdSide: p.side, cTime: p.cTime };
+      const proof = machineProof(seat, { fills: rf });
+      if (proof === 'fills' || proof === 'seat') {
+        pinMachineSeat(seat, rf);
         manualCache.syms.delete(p.sym);
       } else {
         manualCache.syms.add(p.sym);
       }
     }
-    if (seatsDirty) try { fs.writeFileSync(seatsPath, JSON.stringify(seats)); } catch { }
   } catch { }
 
   // prefetch marks + tox in parallel — the per-position loop would otherwise
@@ -896,7 +941,7 @@ async function tick() {
           // refuses the cap for margin, the seat itself is too big for the book —
           // sell 25% and let the next cycle retry the cap. Iterative: converges
           // to exactly the size where the cap holds without ever over-selling.
-          if (TRIM_TO_CAP && DEF_CLIP_ON && !manualSyms().has(p.sym) && /margin|40893/i.test(msg) && Date.now() - (g.trimCapAt || 0) >= 60e3) {
+          if (TRIM_TO_CAP && clipLane('trimcap') && !manualSyms().has(p.sym) && /margin|40893/i.test(msg) && Date.now() - (g.trimCapAt || 0) >= 60e3) {
             try {
               const c = cm[p.sym] || {};
               const sp = Math.pow(10, +c.sizePlace || 0);
@@ -954,7 +999,7 @@ async function tick() {
       // a 5x band (20%) needs a 2% gap — keeps low-lev noise out of it.
       const band0 = p.liq > 0 && p.entry > 0 ? Math.abs(p.entry - p.liq) / p.entry * 100 : Infinity;
       const crashTrig = Math.max(CRASH_PCT, band0 * 0.1);
-      if (DEF_CLIP_ON && gapPct >= crashTrig && !manualSyms().has(p.sym) && Date.now() - (g.lastCrash || 0) >= SPACING_MS) {
+      if (clipLane('crash') && gapPct >= crashTrig && !manualSyms().has(p.sym) && Date.now() - (g.lastCrash || 0) >= SPACING_MS && clipAllowed(p.sym, 'crash')) {
         const fresh = await getAllPos().catch(() => null);
         if (fresh) { posCache = fresh; posCacheAt = Date.now(); }
         const fp = (fresh || []).find((x) => x.sym === p.sym && x.side === p.side);
@@ -968,6 +1013,7 @@ async function tick() {
               await closeMarket(fp.sym, fp.side, String(q), posMode, fp.marginMode);
               kickWatcher();
               g.lastCrash = Date.now();
+              clipTaken(fp.sym, 'crash', `gap ${gapPct.toFixed(2)}%, closed ${q}/${fp.size} @ ${mark}`);
               h.length = 0; // consume the window — next gap needs a fresh base
               log(`CRASH-BRAKE ${key}: mark ${mark} gapped ${gapPct.toFixed(2)}% in <=${CRASH_MS}ms — closed ${q}/${fp.size} (${fdist.toFixed(2)}% from liq)`);
               outbox(`🚨 CRASH-BRAKE — ${fp.sym} ${fp.side}: -${gapPct.toFixed(2)}% wick in <${CRASH_MS / 1000}s. Closed ${q}/${fp.size} @ ${mark}${fdist <= CRASH_DEAD_PCT ? ' (full — at liq lip)' : ''}. Wick survival > proximity trims.`);
@@ -981,7 +1027,7 @@ async function tick() {
     // ---- margin-loss circuit: close the whole position when mark-to-market
     // loss crosses -(MAXLOSS_PCT x posted margin). Fires BEFORE the deep
     // pos_loss band — converts tail stop-outs into bounded ~-0.6R losses.
-    if (MAXLOSS_PCT > 0 && DEF_CLIP_ON && p.margin > 0 && !manualSyms().has(p.sym) && p.upl <= -(MAXLOSS_PCT * p.margin)) {
+    if (MAXLOSS_PCT > 0 && clipLane('maxloss') && p.margin > 0 && !manualSyms().has(p.sym) && p.upl <= -(MAXLOSS_PCT * p.margin) && clipAllowed(p.sym, 'maxloss')) {
       const fresh = await getAllPos().catch(() => null);
       const fp = (fresh || []).find((x) => x.sym === p.sym && x.side === p.side);
       if (fp && fp.margin > 0 && fp.upl <= -(MAXLOSS_PCT * fp.margin)) {
@@ -991,6 +1037,7 @@ async function tick() {
           kickWatcher(); // watcher sweeps the orphan plans NOW, not next poll
           log(`LOSS-CAP ${key}: upl ${fp.upl.toFixed(2)} <= -${capUsd} (${(MAXLOSS_PCT * 100).toFixed(0)}% margin) — full close @ ${mark}`);
           outbox(`🛑 LOSS-CAP — ${fp.sym} ${fp.side}: upl $${fp.upl.toFixed(2)} breached -$${capUsd} floor (${(MAXLOSS_PCT * 100).toFixed(0)}% of margin). Full close @ ${mark} — bounded loss, not a band hit.`);
+          clipTaken(fp.sym, 'maxloss', `upl ${fp.upl.toFixed(2)} vs cap -${capUsd} — full close @ ${mark}`);
           g.capped = true; dirty = true;
         } catch (e) { log(`LOSS-CAP ${key} close failed: ${e.message}`); }
         return; // position flat or closing — nothing below applies
@@ -1223,7 +1270,7 @@ async function tick() {
             g.vanishAt = Date.now();
             // moon-runner: machine seats close only the non-moon portion —
             // the residual keeps its locked stop (floor green by then) and
-            // rides for the tail Liam's RR thesis hunts. Both the closeable
+            // rides for the tail the RR thesis hunts. Both the closeable
             // clip and the leftover must satisfy contract minimums.
             const c = cm[fp.sym] || {};
             const sp = Math.pow(10, +c.sizePlace || 0);
@@ -1252,7 +1299,7 @@ async function tick() {
     // of the stop. Plans are cancelled first so the fill can't straddle a
     // stale TP; the whole-position pos_loss stays as backstop until the
     // close lands (it auto-dies with the position).
-    if (NO_DEEPEN.has(p.sym) && p.entry > 0 && p.cTime > 0 && SCALP_STALL_MS > 0 && DEF_CLIP_ON && !manualSyms().has(p.sym)) {
+    if (NO_DEEPEN.has(p.sym) && p.entry > 0 && p.cTime > 0 && SCALP_STALL_MS > 0 && clipLane('stall') && !manualSyms().has(p.sym)) {
       try {
         const ageMs = Date.now() - p.cTime;
         if (ageMs >= SCALP_STALL_MS && p.upl < 0) {
@@ -1263,7 +1310,7 @@ async function tick() {
           if (stopDistPct > 0 && advPct >= SCALP_STALL_FRAC * stopDistPct && advPct < stopDistPct) {
             const fresh = await getAllPos().catch(() => null);
             const fp = (fresh || []).find((x) => x.sym === p.sym && x.side === p.side);
-            if (fp && fp.upl < 0 && Date.now() - fp.cTime >= SCALP_STALL_MS) {
+            if (fp && fp.upl < 0 && Date.now() - fp.cTime >= SCALP_STALL_MS && clipAllowed(fp.sym, 'stall')) {
               // close FIRST — if the market close throws, every plan stays
               // armed and nothing is left half-stripped
               await closeSmart(fp.sym, fp.side, String(fp.size), fp.marginMode);
@@ -1273,6 +1320,7 @@ async function tick() {
               log(`STALL-CUT ${key}: ${Math.round(ageMs / 6e4)}m old, ${advPct.toFixed(2)}% adverse (${(advPct / stopDistPct * 100).toFixed(0)}% of stop) — cut early @ ${mark}`);
               outbox(`✂️ STALL-CUT — ${p.sym} ${p.side}: ${Math.round(ageMs / 6e4)}m old and ${(advPct / stopDistPct * 100).toFixed(0)}% toward its stop — reversion thesis dead, closed @ ${mark} for the smaller loss.`);
               dirty = true;
+              clipTaken(fp.sym, 'stall', `${advPct.toFixed(2)}% adverse (${(advPct / stopDistPct * 100).toFixed(0)}% of stop) @ ${mark}`);
               return;
             }
           }
@@ -1287,7 +1335,7 @@ async function tick() {
     // for the measured asymmetry (avgLoss 1.9x avgWin from full-stop rides).
     // Operator/manual seats exempt — his stops rule his trades; engine
     // seats included (backstop for the engine's own 90s dead-cut).
-    if (p.entry > 0 && p.cTime > 0 && DEADSEAT_MS > 0 && DEF_CLIP_ON && !manualSyms().has(p.sym) && !underMinHold(p)) {
+    if (p.entry > 0 && p.cTime > 0 && DEADSEAT_MS > 0 && clipLane('deadseat') && !manualSyms().has(p.sym) && !underMinHold(p)) {
       try {
         const ageMs = Date.now() - p.cTime;
         const seenMs = Date.now() - (g.seenAt || Date.now());
@@ -1296,12 +1344,13 @@ async function tick() {
           && (g.peakFav || 0) < DEADSEAT_PEAK && advPct >= DEADSEAT_ADV) {
           const fresh = await getAllPos().catch(() => null);
           const fp = (fresh || []).find((x) => x.sym === p.sym && x.side === p.side);
-          if (fp && fp.upl < 0 && Date.now() - fp.cTime >= DEADSEAT_MS) {
+          if (fp && fp.upl < 0 && Date.now() - fp.cTime >= DEADSEAT_MS && clipAllowed(fp.sym, 'deadseat')) {
             await closeSmart(fp.sym, fp.side, String(fp.size), fp.marginMode);
             kickWatcher();
             log(`DEAD-SEAT ${key}: ${Math.round(ageMs / 6e4)}m old, peak favor only +${(g.peakFav || 0).toFixed(2)}%, now -${advPct.toFixed(2)}% — failed deployment cut early @ ${mark}`);
             outbox(`✂️ DEAD-SEAT — ${p.sym} ${p.side}: ${Math.round(ageMs / 6e4)}m old, never saw +${DEADSEAT_PEAK}% favor, -${advPct.toFixed(2)}% down — failed deployment closed @ ${mark} for the smaller loss. (asymmetry fix: losers die cheap)`);
             dirty = true;
+            clipTaken(fp.sym, 'deadseat', `peak +${(g.peakFav || 0).toFixed(2)}%, -${advPct.toFixed(2)}% @ ${mark}`);
             return;
           }
         }
@@ -1311,15 +1360,16 @@ async function tick() {
     // ---- pre-favor cap: seat has never traded +PREFAVOR_PEAK in favor and
     // is already -PREFAVOR_ADV underwater -> the excursion record says it's
     // dead on arrival; take the small loss, not the full stop donation.
-    if (p.entry > 0 && PREFAVOR_ADV > 0 && DEF_CLIP_ON && !manualSyms().has(p.sym)) {
+    if (p.entry > 0 && PREFAVOR_ADV > 0 && clipLane('prefavor') && !manualSyms().has(p.sym)) {
       try {
         const advPct = (p.side === 'long' ? (p.entry - mark) / p.entry : (mark - p.entry) / p.entry) * 100;
-        if (advPct >= PREFAVOR_ADV && (g.peakFav || 0) < PREFAVOR_PEAK) {
+        if (advPct >= PREFAVOR_ADV && (g.peakFav || 0) < PREFAVOR_PEAK && clipAllowed(p.sym, 'prefavor')) {
           await closeSmart(p.sym, p.side, String(p.size), p.marginMode);
           kickWatcher();
           log(`PRE-FAVOR CUT ${key}: never saw +${PREFAVOR_PEAK}% favor, now -${advPct.toFixed(2)}% — dead on arrival, closed @ ${mark}`);
           outbox(`🪦 PRE-FAVOR CUT — ${p.sym} ${p.side}: never traded +${PREFAVOR_PEAK}% favor, bled -${advPct.toFixed(2)}% — killed before the full stop. (losers' median MFE is 0.09% — this seat was never alive)`);
           dirty = true;
+          clipTaken(p.sym, 'prefavor', `peak +${(g.peakFav || 0).toFixed(2)}%, -${advPct.toFixed(2)}% @ ${mark}`);
           return;
         }
       } catch (e) { log(`${key} pre-favor error: ${e.message}`); }
@@ -1331,7 +1381,7 @@ async function tick() {
     // — free it for the next deployment). Manual seats exempt (his stops
     // rule); engine seats included (their own vanish/trail usually fires
     // first — this is the backstop).
-    if (p.entry > 0 && p.cTime > 0 && TIMESTOP_MS > 0 && DEF_CLIP_ON && !manualSyms().has(p.sym) && !underMinHold(p)) {
+    if (p.entry > 0 && p.cTime > 0 && TIMESTOP_MS > 0 && clipLane('timestop') && !manualSyms().has(p.sym) && !underMinHold(p)) {
       try {
         const ageMs = Date.now() - p.cTime;
         if (ageMs >= TIMESTOP_MS) {
@@ -1339,12 +1389,13 @@ async function tick() {
           const fp = (fresh || []).find((x) => x.sym === p.sym && x.side === p.side);
           if (fp) {
             const favNow = (fp.side === 'long' ? (mark - fp.entry) / fp.entry : (fp.entry - mark) / fp.entry) * 100;
-            if (favNow < TIMESTOP_MIN_FAV) {
+            if (favNow < TIMESTOP_MIN_FAV && clipAllowed(fp.sym, 'timestop')) {
               await closeSmart(fp.sym, fp.side, String(fp.size), fp.marginMode);
               kickWatcher();
               log(`TIME-STOP ${key}: ${Math.round(ageMs / 36e5 * 10) / 10}h old, favor ${favNow.toFixed(2)}% < +${TIMESTOP_MIN_FAV}% — dead margin freed @ ${mark}`);
               outbox(`⏱ TIME-STOP — ${p.sym} ${p.side}: ${(ageMs / 36e5).toFixed(1)}h old and only ${favNow.toFixed(2)}% in favor — seat recycled for the next deployment. (mc exit-grid: <=2h holds win)`);
               dirty = true;
+              clipTaken(fp.sym, 'timestop', `${(ageMs / 36e5).toFixed(1)}h, favor ${favNow.toFixed(2)}% @ ${mark}`);
               return;
             }
           }
@@ -1368,7 +1419,7 @@ async function tick() {
         // that covered the position's entire life on tight stops)
         const stopWidthPct = trig > 0 && p.entry > 0 ? Math.abs(p.entry - trig) / p.entry * 100 : 0;
         const zonePct = Math.min(STOP_ZONE, stopWidthPct * STOP_ZONE_FRAC);
-        const ladderOn = STOP_TRIM && DEF_CLIP_ON && stopWidthPct >= STOP_TRIM_MIN_WIDTH;
+        const ladderOn = STOP_TRIM && clipLane('stoptrim') && stopWidthPct >= STOP_TRIM_MIN_WIDTH;
         const newLow = g.lastStopMark == null || (p.side === 'long' ? mark < g.lastStopMark : mark > g.lastStopMark);
         // sDist > 0.05 required — a mark already THROUGH the trigger means
         // the stop is mid-fire; clipping then races the exchange's close.
@@ -1479,7 +1530,7 @@ async function tick() {
     const fp = (fresh || []).find((x) => x.sym === p.sym && x.side === p.side);
     if (!fp?.liq) return;
     const fdist = fp.side === 'long' ? (mark - fp.liq) / fp.liq * 100 : (fp.liq - mark) / fp.liq * 100;
-    if (!DEF_CLIP_ON || manualSyms().has(p.sym) || fdist > zonePct || fp.size <= minFloor) return;   // bounced / shrank between checks — stand down
+    if (!clipLane('liqzone') || manualSyms().has(p.sym) || fdist > zonePct || fp.size <= minFloor) return;   // bounced / shrank between checks — stand down
     const prec = Math.pow(10, +c.sizePlace || 0);
     // floor the clip at the exchange minimum — a small-% clip of a <$100
     // position lands below minTradeUSDT and reject-loops instead of
@@ -1493,6 +1544,7 @@ async function tick() {
     kickWatcher();
     g.lastTrim = Date.now();
     g.lastTrimMark = mark;
+    clipTaken(p.sym, 'liqzone', `${fdist.toFixed(2)}% from liq, trimmed ${q}/${fp.size} @ ${mark}`);
     trims.push({ at: g.lastTrim, iso: new Date(g.lastTrim).toISOString(), sym: p.sym, side: p.side, size: q, mark, postSz: +(fp.size - q).toFixed(+c.sizePlace || 6), kind: 'liq-zone' });
     if (trims.length > 200) trims.splice(0, trims.length - 200); // bounded history — state can't grow forever
     dirty = true;
