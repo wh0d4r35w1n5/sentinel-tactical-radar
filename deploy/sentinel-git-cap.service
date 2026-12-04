@@ -1,0 +1,10 @@
+[Unit]
+Description=Sentinel git/disk cap (bounded .git + logs)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/sentinel-git-cap.sh

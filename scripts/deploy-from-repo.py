@@ -5,13 +5,17 @@
 # Usage: sudo python3 /opt/sentinel/scripts/deploy-from-repo.py [--dry]
 import os, re, shutil, subprocess, sys, time, hashlib
 ROOT, PB, TS, DRY = '/opt/sentinel', '/opt/pushbot', time.strftime('%Y%m%d-%H%M%S'), '--dry' in sys.argv
+# the official deploy follows the gate branch: origin/main is the older
+# snapshot without hands-off.mjs, so resetting to main would deploy the
+# ungated code on a fresh box or a restore. The branch carries the gate.
+BRANCH = os.environ.get('SENTINEL_DEPLOY_BRANCH', 'hands-off-gate')
 INC = re.compile('^(scripts/(?!node_modules/|__pycache__/|retired/|exchange/node_modules/).+\\.(mjs|js|cjs|py|sh)|scripts/(package(-lock)?\\.json|[\\w-]+\\.example\\.json)|deploy/.+|[^/]+\\.(mjs|js|html|css|cmd|webmanifest|txt|xml)|README\\.md|PITCH\\.md)$'); EXC = re.compile('(\\.bak|\\.pre-|\\.pre[a-z]*$|\\.old|\\.tmp$|\\.session|tg-config\\.json$|\\.env|secret|\\.pem$|\\.key$|keypair|wallet.*\\.json$|id_rsa|AGENTS\\.md$)', re.I)
 g = lambda *a: subprocess.run(['sudo', '-u', 'ubuntu', 'git', '-C', PB, *a], capture_output=True, text=True)
 if not os.path.exists(f'{PB}/deploy/SOURCE_OF_TRUTH.md'):
     sys.exit('refusing: the repo has no deploy/SOURCE_OF_TRUTH.md - the server snapshot was never published, deploying would overwrite newer server code')
 subprocess.run(['systemctl', 'stop', 'sentinel-push.timer'])
 try:
-    g('fetch', 'origin', 'main', '-q'); g('reset', '--hard', 'origin/main', '-q')
+    g('fetch', 'origin', BRANCH, '-q'); g('reset', '--hard', 'origin/' + BRANCH, '-q')
     head = g('log', '-1', '--format=%h %s').stdout.strip(); print('repo', head)
     sha = lambda p: hashlib.sha1(open(p, 'rb').read()).hexdigest()
     # HANDS-OFF PRESERVATION (operator order 2026-12-04): a repo snapshot must
