@@ -1,828 +1,961 @@
 {
- "at": "2026-11-05T02:52:43.691Z",
+ "at": "2026-12-05T18:10:40.854Z",
  "counts": {
-  "closed": 1,
+  "closed": 21,
   "rejected": 2,
-  "awaiting-operator": 20,
-  "reviewing": 10
+  "reverted": 10,
+  "reviewing": 284
  },
  "rfcs": [
   {
-   "id": "RFC-TEST-KNOB-1",
-   "class": "state-knob",
-   "title": "probe: nudge gross notional cap 20→18 to verify implement+PIR path",
-   "target": "state/execution-risk.json",
-   "params": {
-    "maxGrossNotionalMultiple": 18
-   },
-   "reviewHours": 1,
-   "revertIfEquityDownPct": 2,
-   "state": "closed",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793795649087,
-     "why": "hypothesis queue"
-    },
-    {
-     "to": "approved",
-     "at": 1793795649188,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
-    },
-    {
-     "to": "reviewing",
-     "at": 1793795830304,
-     "why": "implemented state/execution-risk.json {\"maxGrossNotionalMultiple\":18} — PIR at 2026-11-04T13:37:10.123Z"
-    },
-    {
-     "to": "closed",
-     "at": 1793799443450,
-     "why": "PIR: held or improved (eq 42.5386 vs baseline 42.43)"
-    }
-   ],
-   "prior": {
-    "maxGrossNotionalMultiple": 20
-   },
-   "implementedAt": 1793795830003,
-   "reviewAt": 1793799430123,
-   "baseline": {
-    "equity": 42.43,
-    "at": 1793795830303
-   }
-  },
-  {
-   "id": "RFC-TEST-BOUNDS-1",
-   "class": "state-knob",
-   "title": "probe: exceed declared bound — must be rejected by CAB",
-   "target": "state/execution-risk.json",
-   "params": {
-    "riskPerTradeFraction": 0.15
-   },
-   "state": "rejected",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793795649087,
-     "why": "hypothesis queue"
-    },
-    {
-     "to": "rejected",
-     "at": 1793795649188,
-     "why": "riskPerTradeFraction=0.15 outside bounds {\"min\":0.005,\"max\":0.1}"
-    }
-   ]
-  },
-  {
-   "id": "RFC-TEST-NEVER-1",
-   "class": "state-knob",
-   "title": "probe: never-path field — must be rejected by CAB",
-   "target": "state/execution-risk.json",
-   "params": {
-    "requireForwardEvidence": false
-   },
-   "state": "rejected",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793795649087,
-     "why": "hypothesis queue"
-    },
-    {
-     "to": "rejected",
-     "at": 1793795649188,
-     "why": "field requireForwardEvidence is a never-path"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-Ichimoku",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"Ichimoku\" from the confluence vote pool — measured -1.41% lift across 4155 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MTF 1H",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MTF 1H\" from the confluence vote pool — measured -1.77% lift across 4155 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MTF 1D",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MTF 1D\" from the confluence vote pool — measured -1.81% lift across 4154 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-candles",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"candles\" from the confluence vote pool — measured -2.98% lift across 1892 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-smacro",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"smacro\" from the confluence vote pool — measured -3.33% lift across 4155 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MTF stack",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MTF stack\" from the confluence vote pool — measured -4.1% lift across 4155 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MTF 4H",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MTF 4H\" from the confluence vote pool — measured -4.21% lift across 4155 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MA stack",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MA stack\" from the confluence vote pool — measured -4.69% lift across 4155 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895780,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-fib",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"fib\" from the confluence vote pool — measured -5.64% lift across 3842 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-pattern",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"pattern\" from the confluence vote pool — measured -6.74% lift across 4033 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-effort/result",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"effort/result\" from the confluence vote pool — measured -1.61% lift across 45 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-social",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"social\" from the confluence vote pool — measured -0.5% lift across 2347 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-EQ",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"EQ\" from the confluence vote pool — measured -3.65% lift across 23 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-structure",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"structure\" from the confluence vote pool — measured -4.3% lift across 23 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-minor tr",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"minor tr\" from the confluence vote pool — measured -5.19% lift across 23 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MTF",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MTF\" from the confluence vote pool — measured -5.3% lift across 23 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-macro tr",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"macro tr\" from the confluence vote pool — measured -5.54% lift across 23 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-OBV",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"OBV\" from the confluence vote pool — measured -0.65% lift across 7145 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-MTF 15m",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"MTF 15m\" from the confluence vote pool — measured -1.57% lift across 4124 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895779,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895781,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-downweight-breakout",
-   "auto": true,
-   "class": "code",
-   "title": "einstein: remove or cap \"breakout\" from the confluence vote pool — measured -3.79% lift across 4123 graded signals",
-   "state": "awaiting-operator",
-   "history": [
-    {
-     "to": "submitted",
-     "at": 1793800895780,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "awaiting-operator",
-     "at": 1793800895782,
-     "why": "code changes never auto-implement"
-    }
-   ]
-  },
-  {
-   "id": "EIN-cap-MTF 4H",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"MTF 4H\" vote weight at 0.25 — measured -0.71% lift across 4123 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "MTF 4H": 0.25
-   },
+   "id": "FACX-x:sma50-d2-break-fade:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d2-break-fade:h20:short — sqn 10.02 wr 80% mean 13.912% n=2134 (88d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807525117,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808431528,
-     "why": "implemented state/factor-caps.json {\"MTF 4H\":0.25} — PIR at 2026-11-05T16:07:11.340Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808431340,
-   "reviewAt": 1793894831340,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808431528
-   }
+   ]
   },
   {
-   "id": "EIN-cap-MTF stack",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"MTF stack\" vote weight at 0.25 — measured -0.92% lift across 4124 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "MTF stack": 0.25
-   },
+   "id": "FACX-x:sma50-d2-below-mom:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d2-below-mom:h20:short — sqn 10 wr 81.9% mean 13.855% n=6603 (99d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529786,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808441498,
-     "why": "implemented state/factor-caps.json {\"MTF stack\":0.25} — PIR at 2026-11-05T16:07:21.498Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808441498,
-   "reviewAt": 1793894841498,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808441498
-   }
+   ]
   },
   {
-   "id": "EIN-cap-MTF 1D",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"MTF 1D\" vote weight at 0.25 — measured -0.94% lift across 4122 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "MTF 1D": 0.25
-   },
+   "id": "FACX-x:mom-c203-dn:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:mom-c203-dn:h20:short — sqn 9.83 wr 79.4% mean 12.9% n=9023 (102d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529786,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808442511,
-     "why": "implemented state/factor-caps.json {\"MTF 1D\":0.25} — PIR at 2026-11-05T16:07:22.510Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808442510,
-   "reviewAt": 1793894842510,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808442510
-   }
+   ]
   },
   {
-   "id": "EIN-cap-macro tr",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"macro tr\" vote weight at 0.25 — measured -0.97% lift across 4124 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "macro tr": 0.25
-   },
+   "id": "FACX-x:sma50-d10-below-mom:h15:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d10-below-mom:h15:short — sqn 9.82 wr 83.7% mean 12.484% n=6995 (101d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529787,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808442629,
-     "why": "implemented state/factor-caps.json {\"macro tr\":0.25} — PIR at 2026-11-05T16:07:22.628Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808442628,
-   "reviewAt": 1793894842628,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808442629
-   }
+   ]
   },
   {
-   "id": "EIN-cap-smacro",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"smacro\" vote weight at 0.25 — measured -1.08% lift across 4123 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "smacro": 0.25
-   },
+   "id": "FACX-x:sma50-d1-break-fade:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d1-break-fade:h20:short — sqn 9.81 wr 78.9% mean 13.328% n=2289 (91d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529787,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808442660,
-     "why": "implemented state/factor-caps.json {\"smacro\":0.25} — PIR at 2026-11-05T16:07:22.660Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808442660,
-   "reviewAt": 1793894842660,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808442660
-   }
+   ]
   },
   {
-   "id": "EIN-cap-MTF 1H",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"MTF 1H\" vote weight at 0.25 — measured -1.23% lift across 4124 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "MTF 1H": 0.25
-   },
+   "id": "FACX-x:sma50-d10-break-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d10-break-fade:h10:short — sqn 9.8 wr 85% mean 11.982% n=1903 (85d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529886,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808442948,
-     "why": "implemented state/factor-caps.json {\"MTF 1H\":0.25} — PIR at 2026-11-05T16:07:22.708Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808442708,
-   "reviewAt": 1793894842708,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808442948
-   }
+   ]
   },
   {
-   "id": "EIN-cap-Ichimoku",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"Ichimoku\" vote weight at 0.25 — measured -1.24% lift across 4123 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "Ichimoku": 0.25
-   },
+   "id": "FACX-x:sma50-d1-below-mom:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d1-below-mom:h20:short — sqn 9.79 wr 81.3% mean 13.551% n=6815 (99d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529887,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808442998,
-     "why": "implemented state/factor-caps.json {\"Ichimoku\":0.25} — PIR at 2026-11-05T16:07:22.998Z"
+     "at": 1796212899232,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808442998,
-   "reviewAt": 1793894842998,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808442998
-   }
+   ]
   },
   {
-   "id": "EIN-cap-MTF 15m",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"MTF 15m\" vote weight at 0.25 — measured -1.57% lift across 4124 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "MTF 15m": 0.25
-   },
+   "id": "FACX-x:mom-c202-dn:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:mom-c202-dn:h20:short — sqn 9.67 wr 78.9% mean 12.642% n=9379 (102d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529887,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808443029,
-     "why": "implemented state/factor-caps.json {\"MTF 15m\":0.25} — PIR at 2026-11-05T16:07:23.028Z"
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808443028,
-   "reviewAt": 1793894843028,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808443029
-   }
+   ]
   },
   {
-   "id": "EIN-cap-breakout",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"breakout\" vote weight at 0.25 — measured -3.79% lift across 4123 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "breakout": 0.25
-   },
+   "id": "FACX-x:sma50-d6-below-mom:h15:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d6-below-mom:h15:short — sqn 9.63 wr 82.9% mean 11.831% n=8094 (103d)",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807529887,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808443078,
-     "why": "implemented state/factor-caps.json {\"breakout\":0.25} — PIR at 2026-11-05T16:07:23.078Z"
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808443078,
-   "reviewAt": 1793894843078,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808443078
-   }
+   ]
   },
   {
-   "id": "EIN-cap-effort/result",
-   "auto": true,
-   "class": "state-knob",
-   "title": "einstein: cap \"effort/result\" vote weight at 0.25 — measured -10% lift across 703 graded signals",
-   "target": "state/factor-caps.json",
-   "params": {
-    "effort/result": 0.25
-   },
+   "id": "FACXX-x:rs-lag12-rev:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:rs-lag12-rev:tp1-sl0.75:long — sqn -22.32 wr 11.3% mean -0.672% n=5454 — measured loser, stands down",
    "state": "reviewing",
    "history": [
     {
      "to": "submitted",
-     "at": 1793807524457,
-     "why": "einstein lab proposal"
-    },
-    {
-     "to": "approved",
-     "at": 1793807530176,
-     "why": "CAB rules pass: bounded class, inside declared bounds, no never-paths"
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
     },
     {
      "to": "reviewing",
-     "at": 1793808443088,
-     "why": "implemented state/factor-caps.json {\"effort/result\":0.25} — PIR at 2026-11-05T16:07:23.088Z"
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
     }
-   ],
-   "prior": {},
-   "implementedAt": 1793808443088,
-   "reviewAt": 1793894843088,
-   "baseline": {
-    "equity": 37.7479,
-    "at": 1793808443088
-   }
+   ]
+  },
+  {
+   "id": "FACXX-x:rs-lag8-rev:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:rs-lag8-rev:tp1-sl0.75:long — sqn -21.63 wr 12% mean -0.66% n=8334 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:rs-lag5-rev:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:rs-lag5-rev:tp1-sl0.75:long — sqn -21.6 wr 12.2% mean -0.657% n=11264 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:voldiv-d2-v1.5-bnc:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:voldiv-d2-v1.5-bnc:tp1-sl0.75:long — sqn -21.53 wr 11.2% mean -0.674% n=3367 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:mom-c105-up:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:mom-c105-up:tp1-sl0.75:long — sqn -21.48 wr 12.1% mean -0.658% n=6054 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:rs-lag2-rev:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:rs-lag2-rev:tp1-sl0.75:long — sqn -21.47 wr 12.3% mean -0.654% n=14560 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:rs-lag3-rev:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:rs-lag3-rev:tp1-sl0.75:long — sqn -21.43 wr 12.4% mean -0.654% n=13485 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:mom-c55-rev:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:mom-c55-rev:tp1-sl0.75:long — sqn -21.14 wr 12.3% mean -0.654% n=13284 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796212898338,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796212899233,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom20-lt-20-cont:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom20-lt-20-cont:h10:short — sqn 5.67 wr 73.4% mean 6.773% n=6280 (124d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442491,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445923,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom10-lt-12-cont:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom10-lt-12-cont:h10:short — sqn 5.31 wr 72% mean 5.815% n=7156 (133d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442491,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445931,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom5-lt-5-cont:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom5-lt-5-cont:h10:short — sqn 4.94 wr 71% mean 5.046% n=10134 (147d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445936,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom3-lt-3-cont:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom3-lt-3-cont:h10:short — sqn 4.73 wr 69.8% mean 4.759% n=10750 (149d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445936,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom3-gt-3-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom3-gt-3-fade:h10:short — sqn 4.71 wr 65.7% mean 4.456% n=5394 (152d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445936,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom5-gt-3-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom5-gt-3-fade:h10:short — sqn 4.63 wr 64.8% mean 4.232% n=5875 (162d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom2-gt-3-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom2-gt-3-fade:h10:short — sqn 4.6 wr 67.1% mean 4.68% n=5094 (146d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:mom2-lt-20-cont:tp2-sl1:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:mom2-lt-20-cont:tp2-sl1:short — sqn -18.33 wr 7.2% mean -0.905% n=405 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:sma20-abv-12:tp2-sl2:long",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:sma20-abv-12:tp2-sl2:long — sqn -18.1 wr 19.6% mean -1.334% n=1975 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:mom20-gt-20:tp2-sl1:long",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:mom20-gt-20:tp2-sl1:long — sqn -17.84 wr 11.6% mean -0.772% n=2658 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:mom10-gt-20:tp2-sl2:long",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:mom10-gt-20:tp2-sl2:long — sqn -17.73 wr 19.2% mean -1.353% n=1627 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:vol5x-up:tp2-sl1:long",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:vol5x-up:tp2-sl1:long — sqn -17.63 wr 10.9% mean -0.794% n=1056 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796222442492,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796222445937,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:brk-high10-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:brk-high10-fade:h10:short — sqn 4.11 wr 60.8% mean 3.887% n=964 (122d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810868,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810942,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom5-lt-3-cont:tp8-sl4:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom5-lt-3-cont:tp8-sl4:short — sqn 4.08 wr 43.5% mean 1.052% n=16134 (175d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810902,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810953,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom5-gt-5-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom5-gt-5-fade:h10:short — sqn 4.08 wr 64.6% mean 4.113% n=4255 (158d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810902,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810953,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:mom2-lt-20-cont:tp2-sl2:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:mom2-lt-20-cont:tp2-sl2:short — sqn -18.19 wr 13.6% mean -1.575% n=396 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810902,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810953,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:mom-c201-dn:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:mom-c201-dn:h20:short — sqn 9.45 wr 77.9% mean 12.045% n=9708 (104d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810902,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810953,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:mom-c208-dn:h15:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:mom-c208-dn:h15:short — sqn 8.3 wr 80.9% mean 10.761% n=9990 (108d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810902,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810953,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:mom-c205-dn:h15:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:mom-c205-dn:h15:short — sqn 8.16 wr 79.8% mean 10.257% n=11398 (109d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810902,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810954,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:sma50-d4-below-mom:h15:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:sma50-d4-below-mom:h15:short — sqn 8.11 wr 80.9% mean 10.671% n=8884 (105d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810905,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810954,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:mom-c58-fade:tp1-sl0.75:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:mom-c58-fade:tp1-sl0.75:short — sqn -21.45 wr 12.2% mean -0.656% n=3879 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796388810905,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796388810954,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:down3-cont:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:down3-cont:h10:short — sqn 4.08 wr 67.4% mean 4.068% n=3620 (133d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796400513040,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796400513261,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom5-gt-20-fade:h10:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom5-gt-20-fade:h10:short — sqn 4.07 wr 67.9% mean 6.833% n=780 (115d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796401412417,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796401412462,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:rs-lag5:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:rs-lag5:h20:short — sqn 8.11 wr 74.4% mean 10.877% n=5735 (102d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796402312601,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796402312642,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:down3-cont:h5:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:down3-cont:h5:short — sqn 3.99 wr 67.3% mean 2.729% n=4061 (145d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796406813282,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796406813286,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:rs-lag3:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:rs-lag3:h20:short — sqn 7.74 wr 74.3% mean 10.235% n=6854 (103d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796417630108,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796417642915,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:rs-lag2:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:rs-lag2:h20:short — sqn 7.65 wr 74.2% mean 10.105% n=7393 (103d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796428460541,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796428460930,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:voldiv-d2-v1.2-bnc:tp1-sl0.75:long",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:voldiv-d2-v1.2-bnc:tp1-sl0.75:long — sqn -21.76 wr 11.4% mean -0.67% n=4348 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796443758174,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796443758324,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-x:rs-lag8:h20:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "promoted x:rs-lag8:h20:short — sqn 7.54 wr 73.4% mean 10.641% n=4310 (100d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796453663136,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796453663217,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACXX-x:mom-c58-fade:tp1-sl1:short",
+   "class": "shadow",
+   "source": "sqn-factory-x",
+   "title": "convicted x:mom-c58-fade:tp1-sl1:short — sqn -21.82 wr 14.8% mean -0.824% n=3930 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796463570831,
+     "why": "sqn-factory-x"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796463570833,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FACX-fac:sma10-abv-12-fade:tp2-sl1:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "convicted fac:sma10-abv-12-fade:tp2-sl1:short — sqn -17.73 wr 10.6% mean -0.803% n=1317 — measured loser, stands down",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796485237014,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796485237017,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:down5-cont:h5:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:down5-cont:h5:short — sqn 3.81 wr 68.9% mean 3.28% n=1044 (98d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796489739765,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796489739880,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
+  },
+  {
+   "id": "FAC-fac:mom20-lt-3-cont:tp8-sl2:short",
+   "class": "shadow",
+   "source": "sqn-factory",
+   "title": "promoted fac:mom20-lt-3-cont:tp8-sl2:short — sqn 3.84 wr 28.8% mean 0.723% n=21855 (189d)",
+   "state": "reviewing",
+   "history": [
+    {
+     "to": "submitted",
+     "at": 1796492440429,
+     "why": "sqn-factory"
+    },
+    {
+     "to": "reviewing",
+     "at": 1796492440681,
+     "why": "shadow proposal — recorded for grading only"
+    }
+   ]
   }
  ]
 }
