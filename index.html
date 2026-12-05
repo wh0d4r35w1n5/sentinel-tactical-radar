@@ -932,7 +932,7 @@ function renderJournal(){
   const jAll=((evals&&evals.records)||[]).slice().sort((a,b)=>b.runTs-a.runTs);
   const jrecs=sortRows([...jAll.filter(r=>!r.complete).slice(0,8),...jAll.filter(r=>r.complete).slice(0,28)],SORTS.jrn,JKEYS);
   const jc=jrecs.filter(r=>r.complete),jw=jc.filter(r=>r.outcome==='tp').length;
-  $('jSummary').textContent=jrecs.length?`${jw}/${jc.length} TP-first · latest ${jrecs.length} signals`:'';
+  $('jSummary').textContent=jrecs.length?`${jw}/${jc.length} TP-first · latest ${jrecs.length} signals · evidence ${evals&&evals.refreshedAt?ago(Date.parse(evals.refreshedAt)):'—'} old`:'';
   const jf=v=>v==null?'<span class="sub">—</span>':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${v}%</span>`;
   $('journal').innerHTML=jrecs.map(r=>{
     const done=r.complete,oc=done?r.outcome:'grading';
