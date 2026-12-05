@@ -911,7 +911,7 @@ function renderJournalTaken(){
   const usd=v=>v==null?'<span class="sub">—</span>':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}$${(+v).toFixed(2)}</span>`;
   $('journal').innerHTML=rows.map(t=>{
     const openRow=t.status==='open',chain=t.venue==='solana';
-    return `<tr class="trow"><td><b>${t.symbol}</b>${chain?` <a class="tag strat" style="text-decoration:none" target="_blank" href="https://solscan.io/tx/${t.sig||''}" title="Solana lane trade — entry signature on solscan">⛓</a>`:''}${t.status==='closed-ext'?' <span class="sub" title="closed outside the lane journal — proceeds unknown">ext</span>':''}</td>
+    return `<tr class="trow"><td><b>${t.symbol}</b>${t.lane==='demo'?' <span class="tag strat" style="text-decoration:none;border-color:rgba(255,184,77,.45);color:#ffb84d" title="paper book — demo lane, not a real exchange fill">PAPER</span>':''}${chain?` <a class="tag strat" style="text-decoration:none" target="_blank" href="https://solscan.io/tx/${t.sig||''}" title="Solana lane trade — entry signature on solscan">⛓</a>`:''}${t.status==='closed-ext'?' <span class="sub" title="closed outside the lane journal — proceeds unknown">ext</span>':''}</td>
       <td><span class="tag ${t.dir==='LONG'?'long':'short'}">${t.dir}</span></td>
       <td class="num">$${fmtP(t.entryPx)}</td>
       <td class="num">${openRow?'<span class="tag long">OPEN</span>':'$'+fmtP(t.exitPx)}</td>
