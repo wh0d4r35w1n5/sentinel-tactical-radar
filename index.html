@@ -2328,9 +2328,10 @@ function wireCalc(){
 }
 wireSetupUI();wireCalc();setupCalc();calcRun();
 
-render();
+const safeRender=()=>render().catch(e=>{window.__lastRenderSig=null;console.warn('render retry:',(e&&e.message)||e)});
+safeRender();
 if(window.__live)__live.onTick(livePaint);
-setInterval(render,30000);
+setInterval(safeRender,30000);
 setInterval(renderSetups,30000);
 </script>
 </body>
