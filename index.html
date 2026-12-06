@@ -904,7 +904,7 @@ function renderSigs(){
 }
 function renderJournalTaken(){
   const d=LAST.taken,trades=[...((d&&d.trades)||[]),...((LAST.ocT&&LAST.ocT.trades)||[])].sort((a,b)=>(b.exitTs||b.entryTs)-(a.exitTs||a.entryTs)),stats=(d&&d.stats)||{};
-  const rows=sortRows(trades.slice(0,40),SORTS.tkn,TKEYS);
+  const rows=sortRows(trades,SORTS.tkn,TKEYS);
   const open=trades.filter(t=>t.status==='open').length;
   const ocs=(LAST.ocT&&LAST.ocT.stats)||null;
   $('jSummary').textContent=stats.n!=null?`${stats.wins}/${stats.n} won · net $${(+stats.net).toFixed(2)} · fees $${(+stats.fees).toFixed(2)}${open?` · ${open} open`:''}${ocs&&ocs.n?` · ⛓ ${ocs.n} chain`:(ocs&&ocs.open)?' · ⛓ '+ocs.open+' open':''}`:'no fill data yet';
