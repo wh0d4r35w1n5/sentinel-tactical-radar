@@ -144,6 +144,32 @@ if ! (cd "$STAGING" && bash scripts/ci-checks.sh) >>"$LOG" 2>&1; then
   exit 0
 fi
 
+# VPS snapshot commits change api/state only and arrive every few minutes.
+# They must not restart the demo canary. Only a code/infra path change is a
+# deployable change.
+deployable=1
+changed_paths=""
+if [ -n "$last_deployed" ] && [ "$last_deployed" != "$remote_sha" ]; then
+  if git -C "$STAGING" fetch --depth=1 origin "$last_deployed" >/dev/null 2>&1 \
+     && git -C "$STAGING" cat-file -e "$last_deployed^{commit}" 2>/dev/null; then
+    changed_paths=$(git -C "$STAGING" diff --name-only "$last_deployed" "$remote_sha" 2>/dev/null || true)
+    deployable=0
+    while IFS= read -r changed; do
+      [ -n "$changed" ] || continue
+      case "$changed" in
+        api/*|state/*|data/*|*.json|*.log|*.tmp) ;;
+        *) deployable=1 ;;
+      esac
+    done <<< "$changed_paths"
+  fi
+fi
+if [ "$deployable" -eq 1 ]; then
+  release_mode="release-marker+canary"
+else
+  release_mode="snapshot-marker"
+  log "snapshot-only change ${remote_sha:0:12}; canary restart skipped"
+fi
+
 if freeze_active; then
   log "deploy skipped after validation: Close All/reset freeze became active"
   exit 0
@@ -158,27 +184,27 @@ else
 fi
 
 apply_release() {
-  local commit=$1 previous=$2 health=$3
-  python3 - "$STATE/release.json" "$commit" "$previous" "$health" <<'PY'
+  local commit=$1 previous=$2 health=$3 mode=$4
+  python3 - "$STATE/release.json" "$commit" "$previous" "$health" "$mode" <<'PY'
 import json
 import sys
 from datetime import datetime, timezone
 
-path, commit, previous, health = sys.argv[1:5]
+path, commit, previous, health, mode = sys.argv[1:6]
 json.dump({
     "commit": commit,
     "previous": previous or None,
     "deployed_at": datetime.now(timezone.utc).isoformat(),
-    "mode": "release-marker+canary",
+    "mode": mode,
     "code_applied": False,
     "demo_health": health,
 }, open(path, "w", encoding="utf-8"), indent=2)
 PY
 }
 
-apply_release "$remote_sha" "$previous_commit" "pending"
+apply_release "$remote_sha" "$previous_commit" "pending" "$release_mode"
 
-if [ -n "$CANARY_UNIT" ]; then
+if [ -n "$CANARY_UNIT" ] && [ "$deployable" -eq 1 ]; then
   case "$CANARY_UNIT" in
     sentinel-demo-*|sentinel-seat-close) ;;
     *) log "refusing canary outside demo allowlist: $CANARY_UNIT"; exit 1 ;;
@@ -236,7 +262,7 @@ if [ "${CICD_FORCE_HEALTH_FAIL:-0}" = "1" ]; then
 fi
 
 if [ "$health" -eq 0 ]; then
-  apply_release "$remote_sha" "$previous_commit" "ok"
+  apply_release "$remote_sha" "$previous_commit" "ok" "$release_mode"
   log "deployed release marker ${remote_sha:0:12}; demo health ok: $(tr -d '\n' < "$STATE/health.json")"
   exit 0
 fi
@@ -246,7 +272,7 @@ if [ -f "$STATE/release.previous.json" ]; then
 else
   rm -f "$STATE/release.json"
 fi
-if [ -n "$CANARY_UNIT" ] && ! freeze_active; then
+if [ -n "$CANARY_UNIT" ] && [ "$deployable" -eq 1 ] && ! freeze_active; then
   systemctl restart "$CANARY_UNIT" >>"$LOG" 2>&1 || true
 fi
 log "ROLLBACK to ${previous_commit:-none}: demo health check failed for ${remote_sha:0:12}"
