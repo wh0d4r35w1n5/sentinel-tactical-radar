@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the demo-lane watchdog every 2 minutes
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=120
+AccuracySec=15
+Persistent=true
+Unit=sentinel-cicd-watchdog.service
+
+[Install]
+WantedBy=timers.target

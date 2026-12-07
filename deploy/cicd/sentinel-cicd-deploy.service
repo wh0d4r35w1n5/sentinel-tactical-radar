@@ -1,0 +1,10 @@
+[Unit]
+Description=Sentinel CI/CD GitHub release poll
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinel-infra/deploy.sh
+TimeoutStartSec=900
+Nice=10
