@@ -10,6 +10,7 @@ LOG=${LOG:-/var/log/sentinel-cicd-watchdog.log}
 CLOSE_ALL_FILE=${CLOSE_ALL_FILE:-/opt/sentinel/state/close-all.json}
 RESET_LOCK=${RESET_LOCK:-/opt/sentinel/state/reset.lock}
 UNITS=${UNITS:-"sentinel-demo-bybit sentinel-demo-ledger sentinel-demo-armor sentinel-seat-close"}
+STALE_UNITS=${STALE_UNITS:-"sentinel-demo-bybit sentinel-demo-ledger sentinel-demo-armor"}
 STALE_SECONDS=${STALE_SECONDS:-1800}
 GRACE_SECONDS=${GRACE_SECONDS:-300}
 COOLDOWN_SECONDS=${COOLDOWN_SECONDS:-300}
@@ -64,9 +65,10 @@ for unit in $UNITS; do
   reason=""
   if [ "$active" != "active" ]; then
     reason="not active (state=$active)"
-  elif [ "$uptime" -ge "$GRACE_SECONDS" ]; then
-    # A unit that has been up past its startup grace but has produced no
-    # journal line for 30 minutes is wedged even if systemd calls it active.
+  elif [ "$uptime" -ge "$GRACE_SECONDS" ] && [[ " $STALE_UNITS " == *" $unit "* ]]; then
+    # A heartbeat-emitting unit that has been up past its startup grace but
+    # has produced no journal line for 30 minutes is wedged even if systemd
+    # calls it active. seat-close is action-only and is judged by state alone.
     last_log=$(journalctl -u "$unit" -n 1 --no-pager -o json 2>/dev/null | python3 -c '
 import json, sys
 try:
