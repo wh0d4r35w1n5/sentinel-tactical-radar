@@ -242,7 +242,12 @@ except Exception as exc:
     print(json.dumps({"ok": False, "error": str(exc)}))
     raise SystemExit(1)
 age = int(time.time()) - ts
-ok = age <= max_age and 0 < equity < 100000 and isinstance(positions, list)
+ok = (
+    age <= max_age
+    and 0 < equity < 100000
+    and isinstance(positions, list)
+    and len(positions) <= 20
+)
 print(json.dumps({
     "ok": ok,
     "status_age_s": age,
