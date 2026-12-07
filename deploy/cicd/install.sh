@@ -15,6 +15,7 @@ install -m 0644 "$ROOT/sentinel-cicd-deploy.service" /etc/systemd/system/sentine
 install -m 0644 "$ROOT/sentinel-cicd-deploy.timer" /etc/systemd/system/sentinel-cicd-deploy.timer
 install -m 0644 "$ROOT/sentinel-cicd-watchdog.service" /etc/systemd/system/sentinel-cicd-watchdog.service
 install -m 0644 "$ROOT/sentinel-cicd-watchdog.timer" /etc/systemd/system/sentinel-cicd-watchdog.timer
+install -m 0644 "$ROOT/sentinel-cicd.logrotate" /etc/logrotate.d/sentinel-cicd
 systemctl daemon-reload
 systemctl enable --now sentinel-cicd-deploy.timer sentinel-cicd-watchdog.timer
 systemctl list-timers --all --no-pager | grep -E 'sentinel-cicd' || true
