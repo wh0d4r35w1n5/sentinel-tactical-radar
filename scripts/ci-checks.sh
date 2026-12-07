@@ -8,6 +8,10 @@ cd "$ROOT"
 
 if [ -n "${PYTHON:-}" ]; then
   : # caller supplied an interpreter
+elif command -v python3.12 >/dev/null 2>&1; then
+  # The staged host has Python 3.10 as python3; two existing scripts use
+  # Python 3.12 f-string syntax. GitHub uses 3.12 as well.
+  PYTHON=python3.12
 elif command -v python3 >/dev/null 2>&1; then
   PYTHON=python3
 elif command -v py >/dev/null 2>&1; then
