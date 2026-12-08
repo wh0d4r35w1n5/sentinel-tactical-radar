@@ -115,4 +115,7 @@ fi
 echo "== git whitespace =="
 git diff --check
 
+echo "== display currency (A$ only) =="
+bash scripts/currency-guard.sh
+
 echo "CI checks passed"
