@@ -11,10 +11,14 @@
 // zero demo rows; fills carry no strategy).
 import fs from 'node:fs';
 import path from 'node:path';
-import { verifyJournal, backfillDemoEntry } from './demo-entry-journal.mjs';
 
 const ROOT = process.env.SENTINEL_ROOT || '/opt/sentinel';
 const JOURNAL = process.env.SENTINEL_DEMO_ENTRY_JOURNAL || path.join(ROOT, 'state', 'demo-entry-journal.jsonl');
+// The journal module resolves its path at import time. Point it at the live
+// state file before importing, even when this script runs from a release
+// worktree whose own state/ directory is separate.
+process.env.SENTINEL_DEMO_ENTRY_JOURNAL = JOURNAL;
+const { verifyJournal, backfillDemoEntry } = await import('./demo-entry-journal.mjs');
 const SUMMARY = process.env.SENTINEL_DEMO_ENTRY_BACKFILL || path.join(ROOT, 'state', 'demo-entry-journal-backfill.json');
 
 function readJson(rel, fallback) {

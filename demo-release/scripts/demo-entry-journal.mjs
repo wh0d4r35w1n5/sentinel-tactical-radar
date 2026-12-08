@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const JOURNAL_PATH =
   process.env.SENTINEL_DEMO_ENTRY_JOURNAL ||
-  path.join(__dirname, '..', 'state', 'demo-entry-journal.jsonl');
+  path.join(process.env.SENTINEL_ROOT || '/opt/sentinel', 'state', 'demo-entry-journal.jsonl');
 export const JOURNAL_INTEGRITY_PATH = `${JOURNAL_PATH}.integrity.json`;
 export const GENESIS_HASH = '0'.repeat(64);
 const TAIL_BYTES = 256 * 1024;
