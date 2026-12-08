@@ -24,10 +24,11 @@
 <link rel="dns-prefetch" href="https://stream.bybit.com"/>
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net"/>
 <!-- defer every script — nothing above should block first paint -->
-<script src="/sentinel-tactical-radar/live-feed.js" defer>
+<script>
 const AUD_PER_USD=1.5202; // 1 unit = A$1.5202 (operator order: A$ only everywhere)
 function audf(v,d){if(v==null||v===''||v==='—')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';var a=n*AUD_PER_USD;return (a<0?'−':'')+'A$'+Math.abs(a).toFixed(d==null?2:d);}
 </script>
+<script src="/sentinel-tactical-radar/live-feed.js" defer></script>
 <script src="/sentinel-tactical-radar/harmonics.js" defer></script>
 <script src="/sentinel-tactical-radar/cps-detect.js" defer></script>
 <!-- vendored: removes the only third-party runtime dependency — a compromised
