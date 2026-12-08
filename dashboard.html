@@ -1141,9 +1141,9 @@ async function poll(){
         <span class="dst">${a.dist!=null?a.dist+'%':'—'}</span></div>`;
     });
     if(!(d.arms||[]).length)arms.innerHTML='<span class="chip">no arms live</span>';
-    let logs='';(d.ledger||[]).slice(-150).forEach(a=>logs+=`<div>▸ ${a}</div>`);(d.dm_log||[]).slice(-150).forEach(l=>logs+=`<div>log› ${l}</div>`);
+    let logs='';(d.ledger||[]).slice(-150).forEach(a=>logs+=`<div>▸ ${audText(a)}</div>`);(d.dm_log||[]).slice(-150).forEach(l=>logs+=`<div>log› ${audText(l)}</div>`);
     document.getElementById('logs').innerHTML=logs;
-    if(d.last_trip)document.getElementById('logs').innerHTML=`<div style="color:#b06fc9">last trip ▸ ${d.last_trip}</div>`+logs;
+    if(d.last_trip)document.getElementById('logs').innerHTML=`<div style="color:#b06fc9">last trip ▸ ${audText(d.last_trip)}</div>`+logs;
     // every ticker anywhere -> its Bitget futures page (post-pass over the DOM)
     (function linkSyms(root){
       const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let n;
