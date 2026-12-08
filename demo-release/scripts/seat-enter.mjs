@@ -30,6 +30,13 @@ process.env.SENTINEL_API_TIMEOUT_MS = process.env.SENTINEL_API_TIMEOUT_MS || '80
 const out = (o) => { try { fs.writeSync(1, JSON.stringify(o) + '\n'); } catch { console.log(JSON.stringify(o)); } };
 const round = (v, n) => { const m = Math.pow(10, n || 0); return Math.round(v * m) / m; };
 const rd = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
+const PARK_FILE = process.env.SENTINEL_PARK_BITGET || '/opt/sentinel/state/park-bitget.json';
+const parkStateNow = () => {
+  if (!fs.existsSync(PARK_FILE)) return { parked: false, reason: null };
+  const p = rd(PARK_FILE);
+  if (p && typeof p === 'object' && p.parked === false) return { parked: false, reason: p.reason ?? null };
+  return { parked: true, reason: (p && typeof p === 'object' && p.reason) || 'park state unreadable \u2014 failing closed' };
+};
 
 const raw = String(process.argv[2] || '').toUpperCase().trim();
 const side = String(process.argv[3] || '').toLowerCase();
@@ -144,8 +151,8 @@ if (ex === 'bybit' && !ySym) {
   process.exit(3);
 }
 {
-  const parkState = rd('/opt/sentinel/state/park-bitget.json');
-  if (ex === 'bitget' && parkState && parkState.parked !== false) {
+  const parkState = parkStateNow();
+  if (ex === 'bitget' && parkState.parked) {
     // A$100 round: one Bybit book. Say WHY this name cannot use Bybit instead
     // of suggesting a route the venue does not have: Bybit's demo refuses its
     // stock/ETF/commodity perps behind the one-time TradFi agreement, so the
@@ -157,7 +164,7 @@ if (ex === 'bybit' && !ySym) {
       : (!ySym ? `only the Bitget demo book lists ${sym}` : `Bybit lists ${sym}, so use that lane`);
     const tail = bybitRoute
       ? ' — enter again without :BG to use Bybit'
-      : '; unpark /opt/sentinel/state/park-bitget.json to re-enable the Bitget demo book';
+      : '; unpark and re-seed the Bitget demo book to re-enable it';
     out({ ok: false, err: `Bitget demo lane is parked (${reason}): ${why}${tail}` });
     process.exit(0);
   }
@@ -180,7 +187,9 @@ const mark = +((tr && (tr.markPr || tr.lastPr)) || 0);
 if (!(mark > 0)) { out({ ok: false, err: 'no mark price for ' + venueSym }); process.exit(3); }
 
 const entryLedger = rd('/opt/sentinel/api/live-ledger.' + (ex === 'bitget' ? 'demo' : 'demo-bybit') + '.json') || {};
-const eqUsd = +(entryLedger.equityUsd || (((rd('/opt/sentinel/state/status.json') || {}).demo || {}).equityUsd) || 0);
+// status.demo is the Bybit book; a Bitget lane must read only its own ledger,
+// or a parked/empty :BG lane would borrow the Bybit equity for its risk checks.
+const eqUsd = +(entryLedger.equityUsd || (ex === 'bybit' ? (((rd('/opt/sentinel/state/status.json') || {}).demo || {}).equityUsd) : 0) || 0);
 if (entryLedger.bookBust) {
   out({ ok: false, err: 'paper book is bust — reset the round before entering' });
   process.exit(8);
@@ -217,6 +226,12 @@ const roundSeed = ex === 'bybit'
 // fill-ingest lag one can still show the pre-close NAV, and a brake must never
 // be blinded by a stale positive.
 const trueEq = Math.min(...[eqUsd, laneStatusEq].filter((v) => v > 0)) || eqUsd;
+// A lane that has been unparked must be funded before it can take a seat: a
+// zero ledger sizes at the $20 floor and computes a 0% round-DD brake.
+if (ex === 'bitget' && (!(eqUsd > 0) || !(roundSeed > 0))) {
+  out({ ok: false, err: `Bitget demo book is not funded (equity $${round(eqUsd, 2)}, base $${round(roundSeed, 2)}) \u2014 re-seed the lane before entering` });
+  process.exit(8);
+}
 const roundDdPct = roundSeed > 0 && trueEq > 0 ? Math.max(0, ((roundSeed - trueEq) / roundSeed) * 100) : 0;
 const dayDdPct = Math.max(0, +(entryLedger.dayDDPct || 0), +(entryLedger.dd24Pct || 0), +(entryLedger.autoRearm?.eff?.dd24Pct || 0));
 // .env intentionally carries the old 9999/99.9 global values (live scripts);
