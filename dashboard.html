@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>SENTINEL LIVE — VICE</title>
+<style>
+  * { box-sizing:border-box;margin:0;padding:0 }
+  body { background:#08020f;color:#e8dff5;font-family:'Segoe UI','Cascadia Code',monospace;
+         min-height:100vh;padding:18px 24px;position:relative;overflow-x:hidden }
+  body::before { content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+         background:radial-gradient(ellipse 900px 500px at 50% -10%,rgba(255,45,149,.16),transparent),
+                    radial-gradient(ellipse 700px 400px at 90% 110%,rgba(0,240,255,.08),transparent),
+                    radial-gradient(ellipse 600px 400px at 8% 110%,rgba(139,61,255,.12),transparent) }
+  .wrap { position:relative;z-index:1;max-width:1280px;margin:0 auto }
+  .flag { height:4px;border-radius:2px;background:linear-gradient(90deg,#00c853 0 33%,#f5f5f5 33% 66%,#ff1744 66%);box-shadow:0 0 12px rgba(255,255,255,.25);margin-bottom:18px }
+  .hdr { display:flex;align-items:center;gap:16px;margin-bottom:6px }
+  .dot { width:11px;height:11px;border-radius:50%;background:#00f0a8;box-shadow:0 0 14px #00f0a8;animation:p 1s infinite }
+  @keyframes p { 50%{opacity:.2} }
+  h1 { font-size:40px;font-style:italic;font-weight:900;letter-spacing:5px;line-height:1;
+       background:linear-gradient(90deg,#ff2d95,#8b3dff,#00f0ff);-webkit-background-clip:text;background-clip:text;color:transparent;
+       filter:drop-shadow(0 0 22px rgba(255,45,149,.6)) }
+  .vice { font-size:10px;letter-spacing:6px;color:#ff9ecf;opacity:.85;font-style:italic;margin-top:4px }
+  .tick { margin-left:auto;min-width:0;color:#7a5a9e;font-size:12px;text-align:right }
+  .cockpit { display:flex;justify-content:center;align-items:center;gap:26px;flex-wrap:wrap;margin:8px 0 4px }
+  .dialwrap { position:relative;width:340px;height:245px }
+  .dialwrap svg { width:100%;height:100% }
+  .dialnum { position:absolute;left:0;right:0;bottom:50px;text-align:center }
+  .dialnum .v { font-size:42px;font-weight:900;font-style:italic;line-height:1;
+       background:linear-gradient(90deg,#ffd75e,#ff9ecf,#ffd75e);-webkit-background-clip:text;background-clip:text;color:transparent;
+       filter:drop-shadow(0 0 18px rgba(255,215,94,.5)) }
+  .dialnum .l { font-size:10px;letter-spacing:4px;color:#b06fc9 }
+  .dialnum .u { font-size:10px;color:#6a4a85;margin-top:2px }
+  .stars { position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:8px }
+  .star { font-size:16px;color:#241038;transition:all .4s }
+  .star.lit { color:#ffd75e;text-shadow:0 0 14px rgba(255,215,94,.9);transform:scale(1.2) }
+  .wlab { position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:9px;letter-spacing:4px;color:#b06fc9;font-style:italic }
+  .subs { display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:14px }
+  .sub2 { background:rgba(20,8,40,.7);border:1px solid rgba(139,61,255,.3);border-radius:10px;padding:8px 18px;text-align:center;min-width:130px }
+  .sub2 .l { font-size:9px;letter-spacing:3px;color:#b06fc9 }
+  .sub2 .v { font-size:20px;font-weight:900;font-style:italic;color:#fff }
+  .sub2 .v.up { color:#00f0a8;text-shadow:0 0 12px rgba(0,240,168,.6) }
+  .sub2 .v.dn { color:#ff3d5e;text-shadow:0 0 12px rgba(255,61,94,.6) }
+  .sub2 .s { font-size:9px;color:#6a4a85 }
+  .sect { color:#ff9ecf;font-size:12px;letter-spacing:5px;margin:14px 0 10px;font-weight:700;font-style:italic }
+  .sect::before { content:'//';color:#8b3dff;margin-right:8px }
+  .sect small { color:#6a4a85;font-size:9px;letter-spacing:2px;font-weight:400 }
+  /* ====== EQUITY CURVE ====== */
+  .eqbox { background:rgba(16,6,32,.9);border:1px solid rgba(139,61,255,.35);border-radius:12px;padding:14px 18px }
+  canvas { width:100%;display:block }
+  #eqchart { height:150px }
+  #spark { height:56px;margin-bottom:14px }
+  /* ====== SEATS ====== */
+  .grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px }
+  .card { background:repeating-linear-gradient(45deg,rgba(255,255,255,.014) 0 2px,transparent 2px 4px),
+          repeating-linear-gradient(-45deg,rgba(255,255,255,.014) 0 2px,transparent 2px 4px),rgba(16,6,32,.9);
+          border:1px solid rgba(139,61,255,.35);border-radius:12px;padding:14px 18px 10px;box-shadow:0 0 24px rgba(139,61,255,.1) }
+  .card .top { display:flex;align-items:center;gap:10px;flex-wrap:wrap;row-gap:6px;min-width:0 }
+  .sym { font-size:16px;font-weight:900;font-style:italic;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;max-width:100% }
+  .badge { font-size:9px;padding:3px 9px;border-radius:3px;letter-spacing:2px;font-weight:700 }
+  .long { background:rgba(0,240,168,.12);color:#00f0a8;border:1px solid rgba(0,240,168,.45) }
+  .short { background:rgba(255,61,94,.12);color:#ff3d5e;border:1px solid rgba(255,61,94,.45) }
+  .upl { font-size:21px;font-weight:900;font-style:italic;flex-shrink:0;white-space:nowrap }
+  .pos { color:#00f0a8;text-shadow:0 0 14px rgba(0,240,168,.7) }
+  .neg { color:#ff3d5e;text-shadow:0 0 14px rgba(255,61,94,.7) }
+  .xbtn { background:rgba(255,61,94,.08);border:1px solid rgba(255,61,94,.4);color:#ff3d5e;
+          border-radius:6px;font-size:11px;line-height:1;padding:3px 8px;cursor:pointer;flex-shrink:0 }
+  .xbtn:hover { background:rgba(255,61,94,.25);box-shadow:0 0 10px rgba(255,61,94,.4) }
+  .xbtn:disabled { opacity:.45;cursor:default }
+  .card .top .tail { margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0 }
+  /* ====== OPERATOR CONTROLS ====== */
+  .ctlrow { display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0 }
+  .ctlrow+.ctlrow { border-top:1px dashed rgba(139,61,255,.25) }
+  .cbtn { background:rgba(139,61,255,.10);border:1px solid rgba(139,61,255,.5);color:#e8dff5;
+          font:700 10px 'Segoe UI',sans-serif;letter-spacing:1.5px;padding:7px 12px;border-radius:6px;cursor:pointer;
+          text-transform:uppercase;transition:all .15s;white-space:nowrap }
+  .cbtn:hover { background:rgba(139,61,255,.28);box-shadow:0 0 12px rgba(139,61,255,.45) }
+  .cbtn:active { transform:scale(.97) }
+  .cbtn:disabled { opacity:.4;cursor:default }
+  .cbtn.on { background:rgba(0,240,168,.16);border-color:rgba(0,240,168,.7);color:#00f0a8;
+             box-shadow:0 0 14px rgba(0,240,168,.35) }
+  .cbtn.buy { border-color:rgba(0,240,168,.45);color:#7cf5c6 }
+  .cbtn.sell { border-color:rgba(255,61,94,.45);color:#ff9aab }
+  .cbtn.danger { border-color:rgba(255,61,94,.8);background:rgba(255,61,94,.14);color:#ff3d5e }
+  .cbtn.danger:hover { background:rgba(255,61,94,.3);box-shadow:0 0 14px rgba(255,61,94,.5) }
+  /* instant enter — one click, market + stop on the demo book */
+  .iesel { background:rgba(16,6,32,.95);border:1px solid rgba(139,61,255,.5);color:#e8dff5;
+           font:700 10px 'Segoe UI',sans-serif;padding:6px 8px;border-radius:6px;min-width:140px;outline:none }
+  .cand.ie { grid-template-columns:96px minmax(0,1fr) 74px 44px }
+  .cand.ie.gated { opacity:.62 }
+  .cand.ie .gatewhy { color:#b07a4a;font-style:normal }
+  .gatelegend { font-size:9.5px;line-height:1.45;color:#b07a4a;padding:5px 0 4px;border-bottom:1px solid rgba(176,122,74,.22) }
+  .cbtn.ie { padding:4px 6px;font-size:9px;letter-spacing:1px;min-width:0 }
+  .senswrap { flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px }
+  #sensrange { -webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:6px;cursor:pointer;
+    background:linear-gradient(90deg,#00f0a8 0%,#ffd75e 50%,#ff3d5e 100%);outline:none }
+  #sensrange::-webkit-slider-thumb { -webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;
+    background:#fff;border:2px solid #8b3dff;box-shadow:0 0 10px rgba(139,61,255,.8) }
+  #sensrange::-moz-range-thumb { width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #8b3dff }
+  .ctlticks { display:flex;justify-content:space-between;font-size:9px;letter-spacing:2px;color:#6a4a85 }
+  .gauge { width:170px;margin:2px auto 0;display:block }
+  .tps { display:flex;flex-wrap:wrap;justify-content:center;gap:1px 6px;margin:-1px 0 2px;font:8px/1.4 monospace;color:#7a5a9e }
+  .tps span { white-space:nowrap }
+  .tps b { color:#00f0a8;font-weight:700;margin-right:2px }
+  .tps em { color:#b06fc9;font-style:normal;margin-right:1px }
+  .tps span.pass { opacity:.5 }
+  .kv { display:flex;justify-content:space-between;font-size:10.5px;color:#7a5a9e;margin:3px 0 }
+  .kv b { color:#c9aee0 }
+  /* ====== REASONING: momentum board ====== */
+  .split { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px }
+  @media(max-width:900px){ .split{grid-template-columns:minmax(0,1fr)} }
+  .panel { background:rgba(16,6,32,.9);border:1px solid rgba(139,61,255,.3);border-radius:12px;padding:14px 16px;min-width:0 }
+  #instbar { position:sticky;top:0;z-index:70;background:rgba(12,4,24,.97);border-color:rgba(0,240,168,.45);box-shadow:0 8px 24px rgba(0,0,0,.55);backdrop-filter:blur(10px);padding:8px 12px }
+  #profit-loop-root { overflow-x:auto;max-width:100% }
+  .cand { display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(139,61,255,.08) }
+  .cand .cs { font-size:12px;font-weight:700;color:#fff }
+  .cand .cnote { grid-column:1/-1;font-size:9.5px;color:#8a5aa8;font-style:italic }
+  .ie-no { font-size:9px;letter-spacing:.02em;opacity:.5;border:1px solid rgba(255,255,255,.28);border-radius:3px;padding:0 3px;white-space:nowrap;cursor:help }
+  .mb { position:relative;height:14px;background:rgba(36,16,56,.6);border-radius:3px;overflow:hidden }
+  .mb .zero { position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.25) }
+  .mb .fill { position:absolute;top:2px;bottom:2px;border-radius:2px }
+  .mb .fill.up { background:linear-gradient(90deg,rgba(0,240,168,.4),#00f0a8);box-shadow:0 0 8px rgba(0,240,168,.5) }
+  .mb .fill.dn { background:linear-gradient(270deg,rgba(255,61,94,.4),#ff3d5e);box-shadow:0 0 8px rgba(255,61,94,.5) }
+  .mb .val { position:absolute;right:4px;top:0;font-size:9px;color:#c9aee0;line-height:14px }
+  /* ====== EVENTS ====== */
+  .ev { font-size:10.5px;padding:3px 0;border-bottom:1px solid rgba(139,61,255,.07);color:#9a7ab8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+  .ev b { color:#d8c2f0 }
+  .ev .t { color:#5a3d75 }
+  /* ====== PNL24 ====== */
+  .pnlrow { display:grid;grid-template-columns:90px minmax(0,1fr) 64px;gap:8px;align-items:center;padding:3px 0;font-size:11px }
+  .pnlrow .ps { color:#fff;font-weight:700 }
+  .pnlrow .pv { text-align:right;font-weight:700 }
+  .sspark { width:100%;height:46px;display:block;background:rgba(255,255,255,.03);border-radius:4px;margin:4px 0 }
+  .pnlbar { height:10px;background:rgba(36,16,56,.6);border-radius:2px;position:relative;overflow:hidden }
+  .pnlbar i { position:absolute;top:0;bottom:0;border-radius:2px }
+  .pnlbar i.up { background:#00f0a8;right:50% }
+  .pnlbar i.dn { background:#ff3d5e;left:50% }
+  .arm { display:flex;gap:10px;align-items:center;background:rgba(255,215,94,.05);border:1px solid rgba(255,215,94,.3);
+         border-radius:8px;padding:9px 14px;margin-bottom:6px;font-size:12px }
+  .arm .dst { margin-left:auto;color:#ffd75e;font-weight:900;text-shadow:0 0 10px rgba(255,215,94,.5) }
+  .chip { display:inline-block;background:rgba(255,45,149,.07);border:1px solid rgba(255,45,149,.3);border-radius:20px;padding:4px 12px;font-size:11px;color:#c99ae0;margin:0 8px 8px 0 }
+  .chip b { color:#ffb8de }
+  .chip.gold { background:rgba(255,215,94,.08);border-color:rgba(255,215,94,.4);color:#ffd75e }
+  .logs { background:rgba(10,4,20,.85);border:1px solid rgba(139,61,255,.25);border-radius:8px;padding:10px 14px;
+          font-size:10.5px;color:#6a4a85;max-height:130px;overflow:hidden }
+  .logs div { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0 }
+  .palm { position:fixed;bottom:-6px;right:16px;font-size:76px;opacity:.15;pointer-events:none;filter:hue-rotate(280deg) }
+  .palm.l { left:16px;right:auto;transform:scaleX(-1) }
+  /* WX — full-screen water sheet over everything (glass-cam look):
+     transparent drops slide, merge, bounce off UI, splash at floor.
+     pointer-events none so clicks pass through. Above .wrap (z1),
+     below the alert banner (z9999). */
+  .wx { position:fixed;inset:0;width:100vw;height:100vh;
+        pointer-events:none;z-index:0 }
+  .wx.r { display:none }
+  @media(max-width:1279px){ .wx{z-index:6} } /* phones: rain on top (looked good) */
+  /* ====== AGGR-STYLE LIVE TAPE — side rails (bottom strip when there are no gutters) ====== */
+  .tape { position:fixed;top:0;pointer-events:none;z-index:0;opacity:.95 }
+  #tapeL { left:0;border-right:1px solid rgba(139,61,255,.18) }
+  #tapeR { right:0;border-left:1px solid rgba(255,61,94,.15) }
+  body.tape-strip .tape { z-index:5;opacity:1;border:0;border-top:1px solid rgba(255,62,207,.35);background:rgba(8,2,15,.84) }
+  #wxflash { position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0;
+             background:radial-gradient(ellipse at 50% -10%,rgba(190,215,255,.20),rgba(190,215,255,.05) 55%,transparent 80%);
+             transition:opacity .07s }
+  #closefeed{position:fixed;right:14px;bottom:14px;z-index:99;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .toast{font:600 11px/1.4 ui-monospace,monospace;background:rgba(8,10,18,.94);border:1px solid rgba(255,255,255,.14);color:#e9f1ff;border-radius:8px;padding:7px 10px;max-width:360px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+  .toast.ok{border-color:rgba(0,240,168,.5);color:#00f0a8}
+  .toast.bad{border-color:rgba(255,61,94,.55);color:#ff8497}
+  /* narrow screens: nothing may spill out of its box */
+  @media(max-width:560px){
+    body { padding:14px 12px }
+    .hdr { flex-wrap:wrap;row-gap:4px }
+    h1 { font-size:28px;letter-spacing:3px }
+    .vice { letter-spacing:3px;font-size:9px }
+    .tick { flex:1 1 100%;margin-left:0;text-align:left }
+    .sub2 { min-width:0;flex:1 1 130px;padding:7px 12px }
+    .eqbox { padding:12px 12px }
+    .panel { padding:12px 12px }
+    .card { padding:12px 12px 8px }
+    .cand { grid-template-columns:88px minmax(0,1fr) 72px }
+    .cand.ie { grid-template-columns:84px minmax(0,1fr) 64px 34px; }
+    .cand.ie .cbtn.ie { padding:4px 2px }
+    .pnlrow { grid-template-columns:76px minmax(0,1fr) 58px }
+  }
+</style>
+</head>
+<body>
+<canvas class="wx l" id="wxl"></canvas><canvas class="wx r" id="wxr"></canvas><div id="wxflash"></div>
+<canvas class="tape" id="tapeL"></canvas><canvas class="tape" id="tapeR"></canvas>
+<div class="palm">🌴</div><div class="palm l">🌴</div>
+<div class="wrap">
+  <div class="flag"></div>
+  <div class="hdr"><div class="dot" id="dot"></div>
+    <div><h1>SENTINEL</h1><div class="vice">VICE CITY OPS · FORZA FAMIGLIA</div></div>
+    <div class="tick" id="tick">connecting…</div></div>
+
+  <div class="panel" id="instbar" aria-label="Instant demo entry" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px">
+    <span class="vice" style="letter-spacing:2px">⚡ INSTANT ENTER</span>
+    <select id="iesym" class="iesel" title="symbol — the seat enters on its own demo book"></select>
+    <button class="cbtn buy" id="ielong" title="market LONG + 1.5% stop on the demo book">LONG</button>
+    <button class="cbtn sell" id="ieshort" title="market SHORT + 1.5% stop on the demo book">SHORT</button>
+    <span class="chip" id="iemsg">demo · market + 1.5% stop · 2R target</span>
+  </div>
+
+  <div class="cockpit"><div class="dialwrap">
+    <svg viewBox="0 0 420 300">
+      <defs>
+        <linearGradient id="arcg" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ff3d5e"/><stop offset=".5" stop-color="#8b3dff"/><stop offset="1" stop-color="#00f0a8"/>
+        </linearGradient>
+      </defs>
+      <path d="M 40 260 A 180 180 0 0 1 380 260" fill="none" stroke="#1c0d38" stroke-width="22" stroke-linecap="round"/>
+      <path id="arcfill" d="M 40 260 A 180 180 0 0 1 380 260" fill="none" stroke="url(#arcg)" stroke-width="22" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="565.5" style="transition:stroke-dashoffset .6s"/>
+      <g id="ticks"></g>
+      <g id="needle"><line x1="210" y1="260" x2="210" y2="100" stroke="#ffd75e" stroke-width="4" stroke-linecap="round" style="filter:drop-shadow(0 0 8px #ffd75e)"/>
+        <circle cx="210" cy="260" r="12" fill="#1c0d38" stroke="#ffd75e" stroke-width="3"/></g>
+    </svg>
+    <div class="dialnum"><div class="v" id="tot">—</div><div class="l" id="booklbl" style="margin-top:2px">PAPER BOOK · AUD</div><div class="u" id="totu">A$ —</div></div>
+    <div class="stars"><span class="star" id="s1">★</span><span class="star" id="s2">★</span><span class="star" id="s3">★</span><span class="star" id="s4">★</span><span class="star" id="s5">★</span></div>
+    <div class="wlab" id="wamt">WANTED LEVEL</div>
+  </div>
+  <div class="dialwrap">
+    <svg viewBox="0 0 420 300">
+      <path d="M 40 260 A 180 180 0 0 1 380 260" fill="none" stroke="#1c0d38" stroke-width="22" stroke-linecap="round"/>
+      <path id="arcfillL" d="M 40 260 A 180 180 0 0 1 380 260" fill="none" stroke="url(#arcg)" stroke-width="22" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="565.5" style="transition:stroke-dashoffset .6s"/>
+      <g id="ticksL"></g>
+      <g id="needleL"><line x1="210" y1="260" x2="210" y2="100" stroke="#ffd75e" stroke-width="4" stroke-linecap="round" style="filter:drop-shadow(0 0 8px #ffd75e)"/>
+        <circle cx="210" cy="260" r="12" fill="#1c0d38" stroke="#ffd75e" stroke-width="3"/></g>
+    </svg>
+    <div class="dialnum"><div class="v" id="totL">—</div><div class="l" id="booklblL" style="margin-top:2px">LIVE BOOK · AUD</div><div class="u" id="totuL">A$ —</div></div>
+    <div class="stars"><span class="star" id="sL1">★</span><span class="star" id="sL2">★</span><span class="star" id="sL3">★</span><span class="star" id="sL4">★</span><span class="star" id="sL5">★</span></div>
+    <div class="wlab" id="wamtL">WANTED LEVEL</div>
+  </div></div>
+
+  <div class="subs">
+    <div class="sub2"><div class="l">AVAIL A$</div><div class="v" id="av">—</div><div class="s">deployable</div></div>
+    <div class="sub2"><div class="l">P&L A$</div><div class="v" id="ses">—</div><div class="s">1m → 24h windows</div></div>
+    <div class="sub2"><div class="l">LIVE AUTO NET A$</div><div class="v" id="pnl">—</div><div class="s" id="fee">—</div></div>
+    <div class="sub2"><div class="l">GATE</div><div class="v" id="gate" style="font-size:15px">—</div><div class="s" id="pipe">—</div></div>
+    <div class="sub2"><div class="l">VAULT</div><div class="v" id="vault" style="font-size:15px">—</div><div class="s" id="vaults">—</div></div>
+  </div>
+
+  <div class="sect">OPERATOR CONTROLS <small>demo books only · 1 safest → 100 riskiest</small></div>
+  <div class="panel" id="ctlbar">
+    <div class="ctlrow" id="modes">
+      <button class="cbtn" data-mode="longs-only" title="refuse every SHORT entry on the demo books">LONGS ONLY</button>
+      <button class="cbtn" data-mode="shorts-only" title="refuse every LONG entry on the demo books">SHORTS ONLY</button>
+      <button class="cbtn" data-mode="mixed" title="both sides allowed · one-side veto stands down">MIXED MODE</button>
+      <button class="cbtn" data-mode="hedge-long" title="both sides allowed · long is the primary book">HEDGE MODE LONG</button>
+      <button class="cbtn" data-mode="hedge-short" title="both sides allowed · short is the primary book">HEDGE MODE SHORT</button>
+      <span class="chip" id="ctlmsg" style="margin-left:auto">ready</span>
+    </div>
+    <div class="ctlrow" id="sizerow">
+      <span class="vice" style="letter-spacing:2px">TRADE SIZE</span>
+      <button class="cbtn" data-size="1" title="restore 1× entry notional">1× TRADE SIZE</button>
+      <button class="cbtn" data-size="2" title="every new demo entry at 2× notional">DOUBLE TRADE SIZE</button>
+      <button class="cbtn" data-size="3" title="every new demo entry at 3× notional">TRIPLE TRADE SIZE</button>
+    </div>
+    <div class="ctlrow" id="scalerow">
+      <span class="vice" style="letter-spacing:2px">SELL</span>
+      <button class="cbtn sell" data-scale="sell" data-pct="25" title="reduce every open demo seat by 25%">SELL 25%</button>
+      <button class="cbtn sell" data-scale="sell" data-pct="50" title="reduce every open demo seat by 50%">SELL 50%</button>
+      <button class="cbtn sell" data-scale="sell" data-pct="75" title="reduce every open demo seat by 75%">SELL 75%</button>
+      <span class="vice" style="letter-spacing:2px;margin-left:10px">BUY</span>
+      <button class="cbtn buy" data-scale="buy" data-pct="25" title="add 25% to every open demo seat">BUY 25%</button>
+      <button class="cbtn buy" data-scale="buy" data-pct="50" title="add 50% to every open demo seat">BUY 50%</button>
+      <button class="cbtn buy" data-scale="buy" data-pct="75" title="add 75% to every open demo seat">BUY 75%</button>
+      <button class="cbtn danger" id="closeall" title="flatten every open demo seat now" style="margin-left:auto">CLOSE ALL</button>
+    </div>
+    <div class="ctlrow" id="sensrow">
+      <button class="cbtn" id="sensminus" title="one notch safer">− DECREASE SENSITIVITY</button>
+      <div class="senswrap">
+        <input type="range" id="sensrange" min="1" max="100" step="1" value="50" list="sensnotches" title="1 safest · 100 riskiest">
+        <datalist id="sensnotches"></datalist>
+        <div class="ctlticks"><span>1 SAFE</span><span>25</span><span>50</span><span>75</span><span>100 RISK</span></div>
+      </div>
+      <button class="cbtn" id="sensplus" title="one notch riskier">INCREASE SENSITIVITY +</button>
+      <span class="chip" id="sensval">50 · balanced</span>
+    </div>
+  </div>
+  <div class="eqbox"><canvas id="eqchart" title="demo book cash · seed + realized net after fees (marked equity before the first cash sample)"></canvas></div>
+  <canvas id="spark"></canvas>
+
+<div id="profit-loop-root"></div>
+<script src="/profit-loop-panel.js?v=3" defer></script>
+
+  <div class="sect">ON TRACK <small>live seats · stop→tp geometry</small></div>
+  <div class="grid" id="seats"></div>
+
+  <div class="sect">PAPER BOOK · DEMO <small>A$100 bankroll · bybit demo book · paper only</small></div>
+  <div class="panel" id="demobook"><span class="chip">—</span></div>
+  <div class="grid" id="dseats"></div>
+
+  <div class="sect">BITGET DEMO · STOCKS <small>venue-read seats · exchange SL/TP · ⚡ entries</small></div>
+  <div class="panel" id="bgbook"><span class="chip">—</span></div>
+  <div class="grid" id="bgseats"></div>
+
+  <div class="split">
+    <div>
+      <div class="sect">EDGE BOARD <small>multi-TF momentum + confluence + EQ · vol = fill filter only</small></div>
+      <div class="panel" id="edgefilters" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <span class="vice" style="letter-spacing:2px">EDGE UNIVERSE</span>
+        <button type="button" class="cbtn on" data-edge-filter="all" aria-pressed="true" title="show the full Edge Board">ALL</button>
+        <button type="button" class="cbtn" data-edge-filter="crypto" aria-pressed="false" title="show crypto candidates only">CRYPTO</button>
+        <button type="button" class="cbtn" data-edge-filter="stocks" aria-pressed="false" title="show stock and ETF candidates only · commodity TradFi excluded">STOCKS</button>
+        <span class="chip" id="edgefcount" style="margin-left:auto">—</span>
+      </div>
+      <div class="panel" id="cands"><span class="chip">scanning…</span></div>
+      <div class="sect">BOUNCE SCAN <small>BTC-anchored fade / continuation triggers · sector breadth</small></div>
+  <div class="panel" id="edge"><span class="chip">scanning…</span></div>
+      <div class="sect">NEWS RADAR <small>multi-wire story convergence · dots close in as sources stack</small></div>
+      <canvas id="radar" style="width:100%;height:170px;background:radial-gradient(circle at 50% 50%,rgba(20,8,40,.55),rgba(5,3,12,.85));border:1px solid rgba(139,61,255,.18);border-radius:10px"></canvas>
+      <div class="panel" id="radarlist"><span class="chip">scanning wires…</span></div>
+      <div class="sect">IN THE MIRRORS <small>armed setups stalking their level</small></div>
+      <div id="arms"></div>
+    </div>
+    <div>
+      <div class="sect">P&L ATTRIBUTION <small id="pnlhint">net 24h A$ by symbol</small></div>
+      <div class="panel" id="pnl24"><span class="chip">—</span></div>
+      <div class="sect">TAG BOARD <small>per-pattern proof · full episodes net of all fees</small></div>
+      <div class="panel" id="tagboard"><span class="chip">—</span></div>
+      <div class="sect">REASONING <small>the machine's last calls</small></div>
+      <div class="panel" id="events"><span class="chip">—</span></div>
+    </div>
+  </div>
+
+  <div class="sect">THE WIRE</div>
+  <div class="logs" id="logs"></div>
+</div>
+<script src="/venue-alias.js"></script>
+<script>
+// ---- instant-lane gate: ⚡ fills on a DEMO book — Bybit, or Bitget's :BG book ----
+// statusd publishes two catalogs and the board must agree with both:
+//   /instant-symbols.json — Bybit's demo perp catalog (what the lane can send)
+//   /enter-blocked.json  — Bybit TradFi perps (stock/ETF/commodity) that the
+//                          Bitget demo book does NOT list. Bybit answers 110126
+//                          for those and its own demo web app refuses the
+//                          agreement outright ("Demo trading are not supported"),
+//                          so no demo book can ever fill them: show "no book"
+//                          rather than a button whose only answer is a refusal.
+// Venue naming comes from /venue-alias.js, shared with seat-enter.mjs.
+var IE={at:0,set:null,dead:null,park:false,funded:false,lane:{}};
+function ieLaneOf(sym){
+  var k=String(sym||'').toUpperCase().trim();
+  return (IE.lane&&IE.lane[k])||'';
+}
+function ieLanes(d){
+  var lm={};
+  [].concat(d.cands||[],d.stocks||[],(d.edge&&d.edge.cands)||[]).forEach(function(c){
+    var k=c&&(c.sym||c.s),v=c&&c.v;
+    if(k&&v)lm[String(k).toUpperCase()]=v;
+  });
+  var L=d.lanes&&d.lanes.bitget;
+  // no lane object (old/rolled-back statusd) must fail closed: never arm a
+  // lane the entry path cannot verify.
+  IE.park=L?!!L.parked:true;
+  IE.funded=!!(L&&L.funded===true);
+  IE.lane=lm;
+}
+function ieWhy(sym){
+  var V=window.SENTINEL_VENUE;
+  var list=V?V.candidates(sym):[String(sym||'').toUpperCase().trim()];
+  // a proxied name (TQQQ/SQQQ -> NDX100USDT) IS fillable: the map lives in
+  // /venue-alias.js beside the naming rules, so board and entry agree.
+  if((window.SENTINEL_PROXY||{})[String(sym||'').toUpperCase().trim()])return IE.park?'parked':(IE.funded?'':'unfunded');
+  var i;
+  if(IE.dead)for(i=0;i<list.length;i++)if(IE.dead[list[i]])return 'agreement';
+  // the demo router sends every Bybit stock/ETF/commodity perp to the Bitget
+  // demo book; while that lane is parked (A$100 round, single Bybit book) an
+  // instant enter there can only be refused, so show the state, not a button.
+  if(ieLaneOf(sym)==='bitget'){
+    if(IE.park)return 'parked';
+    if(!IE.funded)return 'unfunded';
+    return '';                       // the router sends this name to Bitget
+  }
+  if(IE.park&&!ieLaneOf(sym))return 'parked';   // unverified lane: fail closed
+  if(!IE.set)return '';                    // catalog not in yet: hide nothing
+  for(i=0;i<list.length;i++)if(IE.set[list[i]])return '';
+  return 'perp';
+}
+function ieHref(sym,v){
+  var p=(window.SENTINEL_PROXY||{})[String(sym||'').toUpperCase().trim()];
+  var s=p?(p.sym||sym):sym;
+  var venue=p?'bitget':v;
+  return venue==='bybit'?`https://www.bybit.com/trade/usdt/${s}`:`https://www.bitget.com/futures/usdt/${s}`;
+}
+function ieGateNote(c){
+  var sym=String(c&&c.sym||'').toUpperCase().trim();
+  var p=(window.SENTINEL_PROXY||{})[sym];
+  if(p)return 'proxy route — trades '+p.sym+' on the Bitget demo book'+(p.invert?' (inverted side: a long here is a short there)':'');
+  var w=(typeof ieWhy==='function')?ieWhy(sym):'';
+  if(w==='agreement')return 'Bybit: TradFi 110126 · Bitget demo: not listed · no proxy';
+  if(w==='perp')return 'neither demo book lists it · no proxy';
+  if(w==='parked')return 'Bitget demo book paused for the A\$100 round — reason: lane parked';
+  if(w==='unfunded')return 'Bitget demo book has no seed/equity — re-seed before entering';
+  return '';
+}
+function ieVenueLabel(c){
+  var p=(window.SENTINEL_PROXY||{})[String(c&&c.sym||'').toUpperCase().trim()];
+  if(p)return ' · PROXY '+String(p.sym||'').replace('USDT','')+' · BITGET';
+  return c.v==='bybit'?' · BYBIT':(c.v==='bitget'?' · BITGET':'');
+}
+function ieLinkTitle(sym,v){
+  var p=(window.SENTINEL_PROXY||{})[String(sym||'').toUpperCase().trim()];
+  if(p){
+    var t=sym+' is proxied to '+p.sym+' on the Bitget demo book'+(p.invert?' (inverted side)':'');
+    if(IE.park)return t+', and that lane is parked for the A$100 round — no demo book can fill it while parked';
+    if(!IE.funded)return t+', and that lane has no seed/equity — re-seed it before entering';
+    return t;
+  }
+  var why=ieWhy(sym);
+  if(why==='agreement')return sym+' is a Bybit stock/ETF perp behind the one-time TradFi agreement (110126). The demo API has no signing endpoint — POST /v5/user/agreement answers 404 on api-demo — and the Bitget demo paper book does not list it. No proxy route exists.';
+  if(why==='parked')return sym+' fills on the Bitget demo book only, and that lane is parked for the A$100 round — no demo book can fill it while parked';
+  if(why==='unfunded')return sym+' fills on the Bitget demo book only, and that lane has no seed/equity — re-seed it before entering';
+  if(why==='perp')return sym+' trades on Bitget only — the ⚡ lane sends demo perp orders on Bybit or the :BG book, and neither lists a contract here';
+  return v==='bybit'?'⚡ fills this on the Bybit demo book':'⚡ fills this on the Bitget demo book — TradFi names need no agreement there';
+}
+function ieOk(sym){ return !ieWhy(sym); }
+function ieBtn(sym,cls,side,stale){
+  var why=ieWhy(sym);
+  if(why==='agreement')return '<span class="ie-no" style="grid-column:4;grid-row:1;justify-self:end" title="'+sym+' is a Bybit stock/ETF perp behind the one-time TradFi agreement, and the Bitget demo book does not list it — no demo book can fill it">no book</span>';
+  if(why==='parked')return '<span class="ie-no" style="grid-column:4;grid-row:1;justify-self:end" title="'+sym+' fills on the Bitget demo book only (Bybit demo refuses its stock/ETF TradFi perps), and that lane is parked for the A$100 round — single Bybit book; no demo book can fill it while parked">bitget parked</span>';
+  if(why==='unfunded')return '<span class="ie-no" style="grid-column:4;grid-row:1;justify-self:end" title="'+sym+' fills on the Bitget demo book only, and that lane has no seed/equity — re-seed it before entering">lane unfunded</span>';
+  if(why==='perp')return '<span class="ie-no" style="grid-column:4;grid-row:1;justify-self:end" title="'+sym+' trades on Bitget only — the ⚡ lane sends demo perp orders on Bybit or the :BG book, and neither lists a contract here">no perp</span>';
+  var PX=(window.SENTINEL_PROXY||{})[String(sym||'').toUpperCase().trim()];
+  // a proxied name can invert the side the book holds (SQQQ long = NDX short),
+  // so the operator mode has to bind the EXECUTED side, not the ETF label —
+  // otherwise a longs-only mandate could open a short. The same rule binds every
+  // instant button, not just proxies: the server refuses the whole side.
+  // the operator mode is whatever the highlighted control says (same button the
+  // operator pressed), so the gate cannot drift from the visible state
+  var _mb=document.querySelector('button[data-mode].on');
+  var M=_mb?String(_mb.getAttribute('data-mode')||'').toLowerCase():'';
+  var exLong=(side==='long')!==!!(PX&&PX.invert);
+  if((M==='longs-only'&&!exLong)||(M==='shorts-only'&&exLong)){
+    var _mt=PX?(' would hold '+PX.sym+' '+(exLong?'long':'short')):(' is '+side.toUpperCase());
+    return '<span class="ie-no" style="grid-column:4;grid-row:1;justify-self:end" title="'+sym+_mt+' — the operator mode is '+M+'">'+(M==='longs-only'?'longs only':'shorts only')+'</span>';
+  }
+  var tt=PX?('instant demo '+side.toUpperCase()+' — fills '+PX.sym+' on the Bitget demo book (no TradFi agreement needed)'+(PX.invert?'; SQQQ is the bear fund, so a long here is a SHORT NDX100':'')):('instant demo '+side.toUpperCase()+' — market + stop');
+  return '<button class="cbtn '+cls+' ie" style="grid-column:4;grid-row:1"'+(stale?' disabled':'')+' data-isym="'+sym+'" data-iside="'+side+'" title="'+tt+'">⚡</button>';
+}
+function ieLoad(){
+  fetch('/instant-symbols.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+    var syms=(j&&j.syms)||[]; if(!syms.length)return;
+    var st={}; for(var i=0;i<syms.length;i++)st[syms[i]]=1;
+    IE.set=st; IE.at=+(j.at||Date.now());
+  }).catch(function(){});
+  fetch('/enter-blocked.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+    var a=(j&&j.blocked)||[]; if(!a.length)return;
+    var d={}; for(var k=0;k<a.length;k++)d[a[k]]=1;
+    IE.dead=d;
+  }).catch(function(){});
+}
+ieLoad(); setInterval(ieLoad,3600000);
+(function(){
+  let last=Date.now();
+  const b=document.createElement('div');
+  b.style.cssText='display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#c0392b;color:#fff;padding:12px 16px;font:600 14px/1.5 monospace;text-align:center';
+  b.innerHTML='FEED LOST — this page cannot reach the live server.<br>Live dashboard: <a href="https://52-65-5-228.sslip.io/dashboard.html" style="color:#ffe08a">https://52-65-5-228.sslip.io/dashboard.html</a> (bookmark this, old IP is dead)';
+  document.body.prepend(b);
+  const of=window.fetch;
+  window.fetch=function(){const a=arguments;return of.apply(this,a).then(r=>{if(r.ok)last=Date.now();return r;});};
+  setInterval(()=>{b.style.display=(Date.now()-last>25000)?'block':'none';},5000);
+})();
+let hist=[],prevT=null,t0=0,firstT=null,loT=null,hiT=null;
+const R=180,CX=210,CY=260;
+function ang(p){return (-180+p*180)*Math.PI/180}
+function tickMarks(id){
+  const g=document.getElementById(id);if(!g)return;let h='';
+  for(let i=0;i<=10;i++){
+    const a=ang(i/10),r1=R-16,r2=R-30;
+    const x1=CX+r1*Math.cos(a),y1=CY+r1*Math.sin(a),x2=CX+r2*Math.cos(a),y2=CY+r2*Math.sin(a);
+    h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#3d2560" stroke-width="3"/>`;
+  }
+  g.innerHTML=h;
+}
+tickMarks('ticks');tickMarks('ticksL');
+function setDial(p,sfx){
+  p=Math.max(0,Math.min(1,p));
+  const a=-90+p*180;
+  document.getElementById('needle'+sfx).setAttribute('transform',`rotate(${a} ${CX} ${CY})`);
+  document.getElementById('arcfill'+sfx).setAttribute('stroke-dashoffset',565.5*(1-p));
+}
+const prevD={},dialRange={lo:null,hi:null};
+function updDial(sfx,T,DEP,NET,FREE,isStale,staleS,extra){
+  const el=document.getElementById('tot'+sfx);
+  el.textContent=T!=null?T.toFixed(2):'—';
+  el.style.opacity=isStale?'0.35':'1';
+  el.title=staleS!=null?('feed age '+staleS+'s'):'';
+  if(T!=null){dialRange.lo=dialRange.lo===null?T:Math.min(dialRange.lo,T);dialRange.hi=dialRange.hi===null?T:Math.max(dialRange.hi,T)}
+  if(prevD[sfx]!==undefined&&T!==prevD[sfx]&&T!=null){el.style.filter='drop-shadow(0 0 26px '+(T>prevD[sfx]?'rgba(0,240,168,.9)':'rgba(255,61,94,.9)')+')';setTimeout(()=>el.style.filter='',800)}
+  if(T!=null)prevD[sfx]=T;
+  document.getElementById('totu'+sfx).textContent=(isStale?'STALE '+staleS+'s · ':'')+'A$ '+(T!=null?T.toFixed(2):'—')+(DEP!=null?' · deployed '+DEP+'%':'')+(FREE!=null?' · free '+(+FREE).toFixed(2):'')+(NET!=null?' · net '+(NET>=0?'+':'')+(+NET).toFixed(2):'')+(extra||'');
+  if(DEP!=null)setDial(DEP/100,sfx);else if(T!=null){const base=(dialRange.hi!==null&&dialRange.hi>dialRange.lo)?(T-dialRange.lo)/(dialRange.hi-dialRange.lo):0.5;setDial(base,sfx)}
+}
+function starsFor(base,sfx,step,tag){
+  step=step||0.10;
+  const stars=Math.max(0,Math.min(5,Math.floor((base||0)/step)));
+  for(let i=1;i<=5;i++)document.getElementById('s'+sfx+i).className='star'+(i<=stars?' lit':'');
+  document.getElementById('wamt'+sfx).textContent=(stars>=5?'★ MOST WANTED ★':'WANTED LEVEL · '+(base>=0?'+':'-')+'A$ '+Math.abs(base||0).toFixed(2)+' · A$'+step.toFixed(0)+'/★')+(tag||'');
+}
+function drawChart(canvasId, data, opts){
+  const c=document.getElementById(canvasId);if(!c)return;
+  const x=c.getContext('2d');const W=c.clientWidth,H=c.clientHeight||150;
+  c.width=W*2;c.height=H*2;x.scale(2,2);x.clearRect(0,0,W,H);
+  if(!data||data.length<2){
+    x.font='10px monospace';x.fillStyle='#6a4a85';x.textAlign='center';
+    x.fillText('acquiring telemetry …',W/2,H/2+3);return;
+  }
+  const vs=data.map(d=>d[1]),mn=Math.min(...vs),mx=Math.max(...vs),rg=(mx-mn)||1e-9;
+  const pad=8;
+  const px=i=>i/(data.length-1)*(W-pad*2)+pad;
+  const py=v=>H-pad-((v-mn)/rg)*(H-pad*2);
+  // grid
+  x.strokeStyle='rgba(139,61,255,.12)';x.lineWidth=1;
+  for(let gy=1;gy<4;gy++){x.beginPath();x.moveTo(0,H*gy/4);x.lineTo(W,H*gy/4);x.stroke()}
+  // zero line if range crosses
+  if(mn<0&&mx>0){x.strokeStyle='rgba(255,255,255,.18)';x.beginPath();x.moveTo(0,py(0));x.lineTo(W,py(0));x.stroke()}
+  const up=data[data.length-1][1]>=data[0][1];
+  const col=up?'#00f0a8':'#ff3d5e';
+  x.beginPath();
+  data.forEach((d,i)=>{i?x.lineTo(px(i),py(d[1])):x.moveTo(px(i),py(d[1]))});
+  x.strokeStyle=col;x.lineWidth=2;x.shadowColor=col;x.shadowBlur=8;x.stroke();x.shadowBlur=0;
+  x.lineTo(px(data.length-1),H);x.lineTo(px(0),H);x.closePath();
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,up?'#00f0a833':'#ff3d5e33');g.addColorStop(1,'transparent');
+  x.fillStyle=g;x.fill();
+  // min/max labels
+  x.font='9px monospace';x.fillStyle='#6a4a85';x.textAlign='left';
+  x.fillText(mx.toFixed(3),4,10);x.fillText(mn.toFixed(3),4,H-2);
+}
+function spark(v){
+  hist.push(v);if(hist.length>240)hist.shift();
+  const c=document.getElementById('spark'),x=c.getContext('2d');
+  const W=c.clientWidth,H=56;c.width=W*2;c.height=H*2;x.scale(2,2);x.clearRect(0,0,W,H);
+  if(hist.length<2){x.font='9px monospace';x.fillStyle='#6a4a85';x.textAlign='center';x.fillText('session telemetry …',W/2,H/2);return}
+  const mn=Math.min(...hist),mx=Math.max(...hist),rg=(mx-mn)||1e-9;
+  x.beginPath();
+  hist.forEach((p,i)=>{const px=i/(hist.length-1)*W,py=H-4-((p-mn)/rg)*(H-8);i?x.lineTo(px,py):x.moveTo(px,py)});
+  const up=hist[hist.length-1]>=hist[0];
+  x.strokeStyle=up?'#00f0a8':'#ff3d5e';x.lineWidth=1.5;x.stroke();
+}
+function tpDistLabel(p){
+  const hasLevels=Array.isArray(p.tp_levels);
+  let raw=(hasLevels?p.tp_levels:[]).map(v=>v&&typeof v==='object'?+v.px:+v).filter(v=>v>0);
+  if(!hasLevels&&+p.tp_px>0)raw.push(+p.tp_px);
+  if(!raw.length)return 'next TP';
+  const isLong=String(p.side||'').toUpperCase()==='LONG',mark=+p.mark;
+  return raw.some(t=>isLong?t>mark:t<mark)?'next TP':'final TP';
+}
+function seatGauge(p){
+  if(p.stop_px==null||!p.mark)return '';
+  // Every partial profit target is a tick on the same stop→final-target arc.
+  // The numbered ticks and the legend below share one scale, so TP1 is always
+  // the nearest rung even after a later rung fills or price runs past them.
+  const RED='#ff3d5e', GREEN='#00f0a8';
+  const isLong=String(p.side||'').toUpperCase()==='LONG';
+  const stop=+p.stop_px;
+  if(!(stop>0))return '';
+  const hasLevels=Array.isArray(p.tp_levels);
+  const raw=(hasLevels?p.tp_levels:[]).map(v=>{
+    if(v&&typeof v==='object')return {px:+v.px,size:(+v.size||null)};
+    return {px:+v,size:null};
+  }).filter(v=>v.px>0);
+  // Only a legacy payload with no tp_levels key may use the single tp_px
+  // endpoint. An explicit empty actual ladder means no gauge, even if an
+  // old nearest-target field is still sitting in the JSON.
+  if(!hasLevels&&+p.tp_px>0)raw.push({px:+p.tp_px,size:null});
+  const byPx=new Map();
+  raw.forEach(v=>{const k=+v.px.toFixed(10);if(!byPx.has(k))byPx.set(k,v)});
+  let levels=[...byPx.values()].filter(v=>isLong?v.px>stop:v.px<stop);
+  if(!levels.length)return '';
+  levels.sort((a,b)=>a.px-b.px);
+  if(!isLong)levels.reverse();
+  const finalTp=levels[levels.length-1].px;
+  const pct=Math.max(0,Math.min(1,
+    isLong?((+p.mark)-stop)/(finalTp-stop):(stop-(+p.mark))/(stop-finalTp)));
+  const a=-90+pct*180;
+  const pt=(f,r)=>{const th=Math.PI*(1-f);return [85+r*Math.cos(th),85-r*Math.sin(th)]};
+  const frac=t=>Math.max(0,Math.min(1,
+    isLong?(t-stop)/(finalTp-stop):(stop-t)/(stop-finalTp)));
+  const firstF=frac(levels[0].px);
+  const redEnd=Math.min(0.12,firstF);
+  // a one-rung seat needs a visible target band too: keep the green arc at
+  // least 6% of the dial even when TP1 is also the final target.
+  const greenStart=(1-firstF<0.06)?Math.max(redEnd,firstF-0.06):firstF;
+  const arcPath=(f0,f1)=>{
+    const [x0,y0]=pt(f0,70),[x1,y1]=pt(f1,70);
+    return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A 70 70 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  };
+  const fmtPx=v=>v.toPrecision(6).replace(/0+$/,'').replace(/\.$/,'');
+  const fmtSize=v=>{const n=Math.abs(v);return (n>=1?v.toFixed(2):v.toPrecision(3)).replace(/0+$/,'').replace(/\.$/,'')};
+  const passedFor=t=>isLong?(+p.mark>=t):(+p.mark<=t);
+  const ticks=levels.map((lvl,i)=>{
+    const t=lvl.px,f=frac(t),[x1,y1]=pt(f,62),[x2,y2]=pt(f,78),[lx,ly]=pt(f,54);
+    const passed=passedFor(t);
+    const col=passed?'#6a8f82':GREEN;
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${i===levels.length-1?2.6:1.8}" opacity="${passed?.55:.95}" stroke-linecap="round"/>`
+      +`<text x="${lx.toFixed(1)}" y="${(ly+2).toFixed(1)}" fill="${col}" font-size="6.5" font-family="monospace" text-anchor="middle" opacity="${passed?.7:1}">${i+1}</text>`;
+  }).join('');
+  const ladder=levels.map((lvl,i)=>{
+    const t=lvl.px,passed=passedFor(t);
+    const qty=lvl.size?`<em>${fmtSize(lvl.size)}</em>@`:'';
+    return `<span class="${passed?'pass':''}" title="TP ${i+1} · ${fmtPx(t)}${lvl.size?` · qty ${fmtSize(lvl.size)}`:''}"><b>${i+1}</b>·${qty}${fmtPx(t)}</span>`;
+  }).join('');
+  const tpsTitle=levels.map(l=>fmtPx(l.px)).join(' · ');
+  return `<svg class="gauge" viewBox="0 0 170 100">
+    <title>${isLong?'long':'short'} ${p.sym||p.symbol||''} · stop ${fmtPx(stop)} (red, left) → ${levels.length} target${levels.length===1?'':'s'} (green ticks, right) · TPs ${tpsTitle} · needle = progress stop→final</title>
+    <path d="${arcPath(0,1)}" fill="none" stroke="#241038" stroke-width="12" stroke-linecap="round"/>
+    <path d="${arcPath(0,redEnd)}" fill="none" stroke="${RED}" stroke-width="12" stroke-linecap="round" opacity=".8"/>
+    <path d="${arcPath(greenStart,1)}" fill="none" stroke="${GREEN}" stroke-width="12" stroke-linecap="round" opacity=".8"/>
+    <g>${ticks}</g>
+    <g transform="rotate(${a} 85 85)"><line x1="85" y1="85" x2="85" y2="30" stroke="#ffd75e" stroke-width="3.5" stroke-linecap="round" style="filter:drop-shadow(0 0 6px #ffd75e)"/>
+    <circle cx="85" cy="85" r="7" fill="#241038" stroke="#ffd75e" stroke-width="2"/></g>
+    <text x="15" y="98" fill="${RED}" font-size="9.5" font-family="monospace">STOP</text>
+    <text x="155" y="98" fill="${GREEN}" font-size="9.5" text-anchor="end" font-family="monospace">FINAL</text>
+  </svg>
+  <div class="kv" style="margin-top:0"><span>stop ← <b style="color:${RED}">${fmtPx(stop)}</b></span><span>${levels.length} TP${levels.length===1?'':'s'} · final → <b style="color:${GREEN}">${fmtPx(finalTp)}</b></span></div>
+  <div class="tps">${ladder}</div>`;
+}
+function momBar(v){
+  if(v==null)return '<div class="mb"><div class="zero"></div><span class="val">—</span></div>';
+  const w=Math.min(48,Math.abs(v)/12*48),up=v>=0;
+  const pos=up?'left:50%':'right:50%';
+  return `<div class="mb"><div class="zero"></div><div class="fill ${up?'up':'dn'}" style="${pos};width:${w}px"></div><span class="val">${v>0?'+':''}${v.toFixed(1)}</span></div>`;
+}
+let lastOk=0,lastReload=0;
+// close buttons are the operator hand: the CARD LEAVES THE SCREEN NOW and a
+// toast says what is happening. The venue close settles in the background
+// (2026-12-05: the old path only dimmed the card and left it sitting for
+// the 20s a blind four-book probe took — the operator read that as broken).
+// A failed close puts the card straight back with the venue own reason.
+const closingSyms=new Set();
+function toasts(txt,kind){
+  const host=document.getElementById("closefeed");if(!host)return null;
+  const el=document.createElement("div");el.className="toast"+(kind?" "+kind:"");el.textContent=txt;
+  host.appendChild(el);
+  setTimeout(function(){el.style.transition="opacity .6s";el.style.opacity="0"},5200);
+  setTimeout(function(){el.remove()},5900);
+  return el;
+}
+// The click hides the card at once; the toast reports the venue verdict.
+// The card stays hidden only until the status feed stops listing the seat
+// (poll releases it), so a re-opened seat can never be hidden from the
+// operator (a blind 2-minute timer hid fresh seats - 2026-12-05 review).
+async function seatClose(sym,btn){
+  if(btn.dataset.busy)return;btn.dataset.busy="1";
+  const card=btn.closest(".card");
+  const demo=!!(card&&(card.closest("#dseats")||card.closest("#bgseats")));
+  const lane=demo?(/:BG$/i.test(sym)?"demo-bitget":"demo-bybit"):"live";
+  const name=sym.replace(/:BG$/i,"");
+  const nonce=Date.now()+"-"+Math.random().toString(36).slice(2,10);
+  closingSyms.add(sym);
+  if(card)card.remove();
+  const t=toasts(name+" closing…");
+  const fail=function(why){
+    closingSyms.delete(sym);
+    if(t){t.className="toast bad";t.textContent=name+" NOT closed — "+(why||"venue refused")}
+  };
+  let j=null;
+  try{
+    const r=await fetch("/seat-close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:sym,lane:lane,nonce:nonce})});
+    j=await r.json();
+  }catch(e){fail("request failed");return;}
+  if(!j||!j.ok){fail((j&&j.err)||"intake refused");return;}
+  for(let k=0;k<70;k++){
+    await new Promise(function(r){setTimeout(r,500)});
+    let v=null;
+    try{const g=await (await fetch("/seat-close?symbol="+encodeURIComponent(sym),{cache:"no-store"})).json();v=g&&g.result;}catch(e){continue;}
+    if(!v||v.symbol!==sym||v.nonce!==nonce)continue;
+    if(v.ok){
+      const q=v.mode==="queued-timeout";
+      if(t){t.className="toast ok";t.textContent=name+(q?" close queued — exec flattens":" closed ✓")+(q||v.net==null?"":" net "+(v.net>=0?"+":"")+v.net.toFixed(3))+(q||!v.lane?"":" · "+v.lane)+(q||v.ms==null?"":" · "+v.ms+"ms")}
+      return;
+    }
+    if(/not an open position/i.test(String(v.err||""))){
+      if(t){t.className="toast ok";t.textContent=name+" already flat ✓"}
+      return;
+    }
+    fail(v.err||"venue refused");return;
+  }
+  fail("close verdict late");
+}
+// Edge Board universe filter: ALL / CRYPTO / STOCKS. Selection is local to
+// the browser and does not change the scanner's ranking or any trading lane.
+var EDGE_FILTER='all';
+var lastStatusData=null;
+try{var _ef=localStorage.getItem('sentinel.edgeFilter');if(['all','crypto','stocks'].indexOf(_ef)>=0)EDGE_FILTER=_ef}catch(e){}
+function edgeFilterPaint(){
+  document.querySelectorAll('#edgefilters [data-edge-filter]').forEach(function(b){
+    var on=b.getAttribute('data-edge-filter')===EDGE_FILTER;
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+  });
+}
+// STOCKS is the equities/ETF lane; commodity TradFi stays out of it even on
+// the fallback path used before statusd has published d.stocks.
+function edgeStock(c){
+  var k=String(c&&c.kind||'').toLowerCase();
+  if(k)return k==='stock'||k==='etf';
+  var sec=String(c&&c.sec||'').toUpperCase();
+  return !!sec&&sec!=='ENERGY'&&sec!=='MINERS-METALS';
+}
+function renderEdgeCands(d){
+  // edge board — score-ranked (multi-TF momentum + confluence + EQ)
+  const cb=document.getElementById('cands');cb.innerHTML='';
+  const allCands=d.cands||[];
+  const stockSet={};
+  (d.stocks||[]).forEach(function(r){if(r&&r.sym)stockSet[r.sym]=1});
+  let cands;
+  if(EDGE_FILTER==='stocks'){
+    // d.stocks is the full liquid stock/ETF lane and is already capped by
+    // statusd; fall back for a statusd that predates it.
+    cands=(Array.isArray(d.stocks)&&d.stocks.length)?d.stocks:allCands.filter(edgeStock);
+  } else if(EDGE_FILTER==='crypto'){
+    // kind is authoritative. The old !sec test called a null-sector stock
+    // "crypto" whenever one ranked into the mixed board.
+    cands=allCands.filter(function(c){
+      if(stockSet[c.sym])return false;   // never show a stock as crypto
+      var k=String(c&&c.kind||'').toLowerCase();
+      if(k)return k==='crypto'||k==='innovation';
+      return !c.sec;
+    });
+  } else {
+    cands=allCands.slice(0,14); // statusd ranks and caps — one owner
+  }
+  if(EDGE_FILTER!=='stocks')cands=cands.slice(0,14);
+  const efc=document.getElementById('edgefcount');
+  if(efc){
+    // freshness is visible on every filter, so a stale scan cannot look live
+    // edge.age_s is fixed at feed write time; add feed age so a dead feed
+    // keeps counting up instead of freezing at its last healthy number.
+    var _feedAge=(d.ts!=null)?Math.max(0,Math.round(Date.now()/1000-d.ts)):0;
+    var _ea=(d.edge&&d.edge.age_s!=null)?Math.max(0,Math.round(d.edge.age_s+_feedAge)):null;
+    var _ageTxt=_ea!=null?(' · '+_ea+'s'+(((d.edge&&d.edge.stale)||_ea>120)?' STALE':'')):'';
+    if(EDGE_FILTER==='stocks'){
+      var _sa=d.stocks_at?Math.max(0,Math.round(Date.now()/1000-d.stocks_at)):null;
+      var _liq=d.stocks_liquid||(d.stocks||[]).length||cands.length;
+      var _tot=d.stocks_total||d.stocks_scanned||_liq;
+      var _qa=(d.quotes_age_s!=null)?Math.max(0,Math.round(d.quotes_age_s+_feedAge)):null;
+      efc.textContent=_liq+' liquid / '+_tot+' stock/ETF'+(_sa!=null?' · scan '+_sa+'s'+(_sa>120?' STALE':''):'')+(_qa!=null?' · px '+_qa+'s'+(_qa>180?' STALE':''):'');
+    } else {
+      efc.textContent=cands.length+(EDGE_FILTER==='crypto'?' crypto':' shown')+_ageTxt;
+    }
+  }
+  if(!cands.length)cb.innerHTML='<span class="chip">'+(EDGE_FILTER==='stocks'?'no stock/ETF candidates right now':EDGE_FILTER==='crypto'?'no crypto candidates right now':'no scan data')+'</span>';
+  // Count what the entry path will actually do for each row. A stock/ETF on
+  // Bybit is behind the TradFi gate and is NOT fillable there; only a row
+  // with a demo book (IE.dead clear, lane funded/unparked) gets a number.
+  var _lane={parked:0,agreement:0,unfunded:0,perp:0},_book=0,_modeBlocked=0;
+  var _mb=document.querySelector('button[data-mode].on');
+  var _M=_mb?String(_mb.getAttribute('data-mode')||'').toLowerCase():'';
+  cands.forEach(function(c){
+    var w=(typeof ieWhy==='function')?ieWhy(c.sym):'';
+    if(_lane[w]!=null)_lane[w]++;
+    else if(w===''){
+      _book++;
+      var _dj=(String(c.dir||'').toUpperCase()==='LONG')||(!c.dir&&(c.score??0)>=0);
+      var _PX=(window.SENTINEL_PROXY||{})[String(c.sym||'').toUpperCase().trim()];
+      var _exLong=((_dj?'long':'short')==='long')!==!!(_PX&&_PX.invert);
+      if((_M==='longs-only'&&!_exLong)||(_M==='shorts-only'&&_exLong))_modeBlocked++;
+    }
+  });
+  var _bits=[];
+  if(_lane.parked)_bits.push(_lane.parked+' parked on the Bitget demo book');
+  if(_lane.agreement)_bits.push(_lane.agreement+' with no demo book (Bybit TradFi gate, reason on each row)');
+  if(_lane.unfunded)_bits.push(_lane.unfunded+' on the unfunded Bitget lane');
+  if(_lane.perp)_bits.push(_lane.perp+' with no perp');
+  if(_modeBlocked)_bits.unshift(_modeBlocked+(_book>0?' of '+_book:'')+' blocked by '+_M.replace('-',' ').toUpperCase());
+  if(_bits.length||_book===0){
+    var _head=_book===0?'No shown entry has a demo book':_book+' with a demo book';
+    cb.innerHTML+='<span class="chip" style="border-color:rgba(122,184,255,.45);color:#9cc9ff">'+_head+(_bits.length?' — '+_bits.join(' · '):'')+'</span>';
+  }
+  // Gated rows stay on the bar with the reason spelled out per name (operator
+  // order 2026-12-08): a name that vanishes reads as a bug, and "Bybit TradFi
+  // 110126 / the Bitget demo book does not list it" is the honest answer. They
+  // sort below the fillable rows so the tradeable names stay on top.
+  var _gate=function(c){var w=(typeof ieWhy==='function')?ieWhy(c.sym):'';return (w==='agreement'||w==='perp')?w:'';};
+  var _render=(EDGE_FILTER==='stocks')?cands.slice().sort(function(a,b){return (_gate(a)?1:0)-(_gate(b)?1:0);}):cands;
+  var _legendDone=false;
+  _render.forEach(c=>{
+    if(!_legendDone&&_gate(c)){
+      _legendDone=true;
+      cb.innerHTML+='<div class="gatelegend">Gated by the venues — Bybit refuses these with 110126 (the TradFi agreement; the demo API has no signing endpoint, /v5/user/agreement 404 on api-demo) and the Bitget demo book does not list them. No proxy route exists for any of these names.</div>';
+    }
+    const dj=(String(c.dir||'').toUpperCase()==='LONG')||(!c.dir&&(c.score??0)>=0);
+    const cblink=ieHref(c.sym,c.v);
+    cb.innerHTML+=`<div class="cand ie${_gate(c)?' gated':''}"><a class="cs" style="text-decoration:none;color:inherit" href="${cblink}" target="_blank" rel="noopener" title="${ieLinkTitle(c.sym,c.v)}">${c.sym.replace('USDT','')}</a>${momBar(c.mom5)}${c.note?`<span class="cnote" style="grid-column:2/4">↳ ${c.score!=null?'edge '+c.score.toFixed(1)+' · ':''}${c.dir||((c.score??0)>=0?'LONG':'SHORT')}${c.chase?' · no-chase':''} · ${c.note}${ieVenueLabel(c)}${c.sec?' · TradFi':''}</span>`:''}${(_gate(c)||(window.SENTINEL_PROXY||{})[String(c.sym||'').toUpperCase().trim()])?`<span class="cnote gatewhy" style="grid-column:2/4">↳ ${ieGateNote(c)}</span>`:''}${ieBtn(c.sym,dj?'buy':'sell',dj?'long':'short',false)}</div>`;
+  });
+}
+document.addEventListener('click',function(ev){
+  var b=ev.target&&ev.target.closest?ev.target.closest('#edgefilters [data-edge-filter]'):null;
+  if(!b)return;
+  EDGE_FILTER=b.getAttribute('data-edge-filter')||'all';
+  try{localStorage.setItem('sentinel.edgeFilter',EDGE_FILTER)}catch(e){}
+  edgeFilterPaint();
+  // Repaint from the last successful feed immediately, without starting a
+  // second poll loop (poll() schedules itself).
+  if(lastStatusData)renderEdgeCands(lastStatusData);
+});
+edgeFilterPaint();
+async function poll(){
+  try{
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),5000);
+    const d=await (await fetch('/status.json?'+Date.now(),{signal:ctl.signal,cache:'no-store'})).json();
+    clearTimeout(to);lastOk=Date.now();FX=1.5202;lastStatusData=d;
+    // the fetch can succeed while the file is frozen — judge freshness by the
+    // payload's own timestamp, not by the HTTP result.
+    const _fage=Math.max(0,Math.round(Date.now()/1000-(+(d.ts||0))));
+    // the A$100 round parks the Bitget demo book; mirror the router's lane so
+    // a stock/ETF row can never offer an instant enter the lane will refuse
+    ieLanes(d);
+    document.getElementById('dot').style.background=_fage>30?'#ff3d5e':'#00f0a8';
+    document.getElementById('tick').innerHTML=_fage>30
+      ? '<b style="color:#ff8095">FEED STALE '+_fage+'s</b><br>last status '+new Date((+(d.ts||0))*1000).toLocaleTimeString()
+      : 'tick '+(++t0)+'<br>'+new Date().toLocaleTimeString()+'<br>A$'+(+FX).toFixed(4)+' / unit';
+    const dm0=d.demo, paper=!!(dm0&&dm0.equityUsd!=null);
+    // release a closed card the moment the feed stops listing the seat —
+    // no timer, so a seat the bot re-opens is visible on the next tick
+    const liveSyms=new Set((d.pos||[]).map(p=>p.sym));
+    const paperSyms=new Set(((dm0&&dm0.positions)||[]).map(p=>p.sym));
+    for(const s of closingSyms){if(!liveSyms.has(s)&&!paperSyms.has(s))closingSyms.delete(s)}
+    const PT=paper?(dm0.equity_aud!=null?dm0.equity_aud:dm0.equityUsd*FX):null;
+    const LT=d.total_aud;
+    const openAud=paper?((dm0.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0)):0;
+    // the dial is BOOK VALUE, not cash: statusd already re-marks the paper
+    // seats from Bybit tickers every cycle, so PT carries open uPnL. A cash
+    // headline (equity - uPnL) sat frozen while a seat bled and read as a
+    // dead speedo. Cash stays visible in the subline.
+    const cashAud=paper&&PT!=null?(PT-openAud):null;
+    const T=paper?PT:LT; // dial + sparkline: book value, open uPnL included
+    const DEP=paper?dm0.dep:d.dep, AV=paper?dm0.marginfree_aud:d.avail_aud, NET=paper?dm0.epochnet_aud:null;
+    if(firstT===null&&T!=null)firstT=T;
+    const staleS=d.ts?Math.max(0,Math.floor(Date.now()/1000)-d.ts):null;
+    const isStale=staleS!=null&&staleS>120;
+    // the paper dial's freshness is its own: the heartbeat re-stamps d.ts
+    // every second even when a slow pass leaves the demo block frozen, so
+    // paper ages off statusd's pass stamp (demo.asof), not the feed ts.
+    const dAge=paper&&dm0.asof?Math.max(0,Math.floor(Date.now()/1000)-dm0.asof):staleS;
+    const dStale=dAge!=null&&dAge>120;
+    // ...and so does the live dial: d.asof is stamped by the pass that read
+    // the live book, while d.ts is bumped every second by the heartbeat.
+    const lAge=d.asof?Math.max(0,Math.floor(Date.now()/1000)-d.asof):staleS;
+    const lStale=lAge!=null&&lAge>120;
+    // live 24h delta from the live equity history — feeds the live dial
+    // subline + its own wanted-level stars.
+    const HL=(d.hist||[]).map(x=>[x[0]<1e12?x[0]*1000:x[0],x[1]]);let dl24L=null;
+    if(HL.length>=2){
+      const nowL=HL[HL.length-1][0],rateL=FX,tgtL=nowL-864e5;
+      let refL=HL[0];for(const h of HL){if(h[0]<=tgtL)refL=h;else break}
+      if(nowL-refL[0]>=864e5*0.5)dl24L=(HL[HL.length-1][1]-refL[1])*rateL;
+    }
+    updDial('',paper?T:PT,paper?dm0.dep:null,paper?dm0.epochnet_aud:null,paper?dm0.marginfree_aud:null,paper?dStale:isStale,paper?dAge:staleS,paper?' · cash A$ '+(cashAud!=null?cashAud.toFixed(2):'—')+' · open '+(openAud>=0?'+':'-')+'A$ '+Math.abs(openAud).toFixed(2):'');
+    updDial('L',LT,d.dep,(d.pnl&&d.pnl.net_aud!=null)?d.pnl.net_aud:null,d.avail_aud,lStale,lAge,
+      dl24L!=null?' · 24h '+(dl24L>=0?'+':'')+dl24L.toFixed(2):'');
+    starsFor(dl24L!=null?dl24L:((d.pnl&&d.pnl.net_aud!=null)?d.pnl.net_aud:0),'L',Math.max(5,(LT||0)*0.025),dl24L!=null?' · 24h':'');
+    document.getElementById('av').textContent=AV!=null?AV.toFixed(2):'—';
+    const se=document.getElementById('ses');
+    // time-windowed P&L ladder (operator order 2026-11-29): real elapsed
+    // windows from the equity history, not since-page-open — survives refresh.
+    const WINS=[[60e3,'1m'],[300e3,'5m'],[9e5,'15m'],[18e5,'30m'],[36e5,'1h'],[144e5,'4h'],[216e5,'6h'],[432e5,'12h'],[864e5,'24h']];
+    const H=((paper&&dm0.hist&&dm0.hist.length)?dm0.hist:(d.hist||[])).map(x=>[x[0]<1e12?x[0]*1000:x[0],x[1]]);
+    if(H.length>=2&&T!=null){
+      // same FX as the dial this ladder sits under: the paper book's
+      // pinned rate for paper history, live FX for the live book.
+      const rate=(((paper&&dm0.hist&&dm0.hist.length)&&dm0.rate)?dm0.rate:FX);
+      // the ladder's last point is the dial's live value: hist stamps once a
+      // minute, so a window could otherwise quote a delta the dial above it
+      // has already left behind (or skip a window whose span just elapsed).
+      if(paper)H.push([Date.now(),T/rate]);
+      const now=H[H.length-1][0];
+      const lastAud=H[H.length-1][1]*rate;
+      // epoch clip (operator order 2026-11-29 — "polluting data from other
+      // rounds"): any window reaching before the round epoch reads foreign
+      // history — suppress it entirely. The round's own delta shows first.
+      const ep=+(dm0&&dm0.epochMs||0);
+      let html='';
+      if(paper&&dm0.epochnet_aud!=null){
+        const ne=dm0.epochnet_aud;
+        html+='<b style="color:'+(ne>=0?'#00f0a8':'#ff3d5e')+'">RND '+(ne>=0?'+':'')+ne.toFixed(2)+'</b> ';
+      }
+      let dl24=null;
+      for(const [ms,lab] of WINS){
+        const tgt=now-ms;
+        if(ep&&tgt<ep)continue; // window predates the round — foreign data
+        let ref=H[0];
+        for(const h of H){if(h[0]<=tgt)ref=h;else break}
+        if(ep&&ref[0]<ep)continue; // ref sample itself predates epoch
+        if(now-ref[0]<ms*0.5)continue;
+        const dl=lastAud-ref[1]*rate;
+        if(lab==='24h')dl24=dl;
+        html+='<span style="color:'+(dl>=0?'#00f0a8':'#ff3d5e')+';white-space:nowrap">'+lab+' '+(dl>=0?'+':'')+dl.toFixed(2)+'</span> ';
+      }
+      se.innerHTML=html||'—';se.style.fontSize='10.5px';se.style.lineHeight='1.5';
+      // stars ride the round's real tally (paper epochNet) else the 24h window
+      const starBase=(paper&&dm0.epochnet_aud!=null)?dm0.epochnet_aud:(dl24||0);
+      starsFor(starBase,'',Math.max(10,(PT||0)*0.025),(paper&&dm0.epochnet_aud!=null)?' · RND':' · 24h');
+    }
+    if(d.pnl){document.getElementById('pnl').textContent=d.pnl.net_aud;document.getElementById('fee').textContent='fees A$ '+d.pnl.fees_aud+' · fills '+d.pnl.fills}
+    if(d.breadth)document.getElementById('gate').textContent='up '+d.breadth.up+'% dn '+d.breadth.dn+'%';
+    if(d.dm){const dma=d.dm_age_s||0;document.getElementById('pipe').textContent=dma>600?('deploy-mgr stale '+Math.round(dma/3600)+'h — exec live '+(d.exec_age_s||0)+'s'):('arms '+d.dm.arms+' · seats '+d.dm.pos+' · hb '+dma+'s')}
+    if(d.vault){const vAge=d.vault.stale_s||0;
+      const vBal=(vAge>7200&&d.vault.spotUsd!=null)?d.vault.spotUsd:d.vault.bal;
+      document.getElementById('vault').textContent='A$'+((vBal||0)* FX).toFixed(2);
+      document.getElementById('vaults').textContent='hwm A$'+((d.vault.hwm||0)*FX).toFixed(2)+' · '+(d.vault.sweeps||0)+' sweeps'+(vAge>7200?' · stale '+Math.round(vAge/3600)+'h':'')}
+    else{document.getElementById('vault').textContent='—';document.getElementById('vaults').textContent='—'}
+    if(T!=null)spark(T);
+    // the paper series is A$-converted at the paper book's own rate — the
+    // live FX converts the live dial, never the paper chart (2026-12-04).
+    const cr=(((paper&&dm0.hist&&dm0.hist.length)&&dm0.rate)?dm0.rate:FX);
+    // the chart moves with the dial: plot the MARKED-equity column (row
+    // [t, equityUsd, cashUsd]) and stamp the dial's current value on the
+    // right edge — status hist samples once a minute, so without it the
+    // line ends up to a minute behind the number above.
+    const hh=(paper&&dm0.hist&&dm0.hist.length)?dm0.hist:(d.hist||[]);
+    const pts=hh.slice(-800).map(h=>[h[0],h[1]*cr]);
+    if(T!=null)pts.push([Date.now(),T]); // T is already A$
+    drawChart('eqchart',pts);
+    // seats
+    const seats=document.getElementById('seats');seats.innerHTML='';
+    const drawSeatSpark=(p,host)=>{
+      const cv=document.createElement('canvas');cv.className='sspark';cv.width=560;cv.height=92;
+      const g=cv.getContext('2d'),d=p.spark||[];
+      if(d.length<2){host.appendChild(cv);return}
+      const vals=d.concat([p.entry,p.stop_px,p.tp_px,p.mark].filter(v=>v!=null));
+      const lo=Math.min(...vals),hi=Math.max(...vals),rg=(hi-lo)||1e-9;
+      const X=i=>3+i/(d.length-1)*(cv.width-6),Y=v=>cv.height-3-((v-lo)/rg)*(cv.height-6);
+      g.strokeStyle='rgba(255,158,207,.95)';g.lineWidth=1.6;g.beginPath();
+      d.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
+      const hline=(px,col)=>{if(px==null)return;g.strokeStyle=col;g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(0,Y(px));g.lineTo(cv.width,Y(px));g.stroke();g.setLineDash([])};
+      hline(p.entry,'rgba(255,255,255,.75)');hline(p.stop_px,'#ff1744');hline(p.tp_px,'#00f0a8');
+      host.appendChild(cv);
+    };
+    (d.pos||[]).filter(p=>!closingSyms.has(p.sym)).slice().sort((a,b)=>(b.upl_aud||0)-(a.upl_aud||0)).forEach(p=>{
+      const ug=(p.upl_aud!=null?p.upl_aud:0);
+      const u=ug-((p.notional||0)*0.00055)*FX,uc=u>=0?'pos':'neg';
+      seats.innerHTML+=`<div class="card"><div class="top"><a class="sym" style="text-decoration:none" href="https://www.bitget.com/futures/usdt/${p.sym}" target="_blank" rel="noopener">${p.sym}</a>
+        <span class="badge ${p.side==='LONG'?'long':'short'}">${p.side}</span>
+        ${p.lev?`<span class="chip" style="margin:0">${p.lev}x</span>`:''}
+        <span class="tail"><span class="upl ${uc}" title="net of est close fee · gross ${ug>=0?'+':''}${ug.toFixed(3)}">${u>=0?'+':''}${u.toFixed(3)}</span>
+        <button class="xbtn" title="close ${p.sym}" onclick="seatClose('${p.sym}',this)">✕</button></span></div>
+        <div class="sparkbox"></div>
+        ${seatGauge(p)}
+        <div class="kv"><span>entry <b>${p.entry||'—'}</b></span><span>mark <b>${p.mark||'—'}</b></span><span>A$ ${p.margin_aud||'—'}</span></div>
+        <div class="kv"><span>s-dist <b>${p.stop_dist!=null?p.stop_dist+'%':'—'}</b></span><span>${tpDistLabel(p)} <b>${p.tp_dist!=null?p.tp_dist+'%':'—'}</b></span><span>pk/tr <b>${p.pk!=null?p.pk+'/'+p.tr:'—'}</b></span></div>
+        ${p.liqok!=null?`<div class="kv" style="font-size:10px"><span>liq-guard <b style="color:${p.liqok?'#00f0a8':'#ff3d5e'}">${p.liqok?'✓ stop above liq':'✗ VIOLATION'}</b></span><span>liq-dist <b>${p.liq_dist!=null?p.liq_dist+'%':'—'}</b></span></div>`:''}
+        <div class="kv"><span>qty <b>${p.size!=null?(+p.size).toPrecision(4):'—'}</b></span><span>notional <b>${p.notional!=null?'A$'+(p.notional*FX).toFixed(0):'—'}</b></span><span>margin <b>${p.margin!=null?'A$'+(+p.margin*FX).toFixed(2):'—'}</b></span></div>
+        ${p.reason?`<div class="kv" style="display:block;font-size:10px;opacity:.85;margin-top:3px"><b>why</b> ${p.reason}</div>`:''}
+        ${(p.rtag||p.rproof)?`<div class="kv" style="font-size:10px"><span>${p.rtag||'—'} <b>${p.rproof?(p.rproof.ep+'ep '+p.rproof.wr+'% exp '+(p.rproof.exp>=0?'+':'')+'A$'+(p.rproof.exp*FX).toFixed(2)+' · net '+(p.rproof.net>=0?'+':'')+'A$'+(p.rproof.net*FX).toFixed(2)):'no episodes yet'}</b></span><span>pub <b>${p.rpub||'—'}</b></span></div>`:''}
+      </div>`;
+      const _card=seats.lastElementChild;
+      if(_card&&_card.querySelector('.sparkbox'))drawSeatSpark(p,_card.querySelector('.sparkbox'));
+    });
+    if(!(d.pos||[]).length)seats.innerHTML='<span class="chip">no open seats</span>';
+    // paper book — bybit demo lane (live-ledger.demo-bybit.json via status.py)
+    const dbEl=document.getElementById('demobook'),dsEl=document.getElementById('dseats'),dm=d.demo;
+    if(dm&&(dm.equityUsd!=null||((dm.positions||[]).length))){
+      // one derivation for the paper book: reuse the dial's PT/openAud so the
+      // chip cannot drift from the dial through a second FX fallback.
+      const eq=(PT!=null?PT:(dm.equity_aud!=null?dm.equity_aud:(dm.equityUsd||0)*(dm.rate||FX)));
+      const net=(dm.epochnet_aud!=null?dm.epochnet_aud:(dm.epochNetUsd||0)*(dm.rate||FX));
+      const openP=paper?openAud:(dm.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0);
+      const cash=eq-openP; // realized balance = book value - open uPnL
+      dbEl.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8">PAPER · cash A$ ${cash.toFixed(2)} · open ${openP>=0?'+':''}A$ ${openP.toFixed(2)} · net ${net>=0?'+':''}A$ ${net.toFixed(2)}</span>`;
+      if(dm.bookBust)dbEl.innerHTML+=`<span class="chip" style="border-color:rgba(255,107,107,.65);color:#ff6b6b" title="The A$ paper round is bust; the Bybit demo wallet is fake money and is still funded.">⚠ PAPER ROUND BUST · base A$ ${(dm.round_seed_aud||0).toFixed(2)} · demo wallet $${Math.round(dm.equityReal||0).toLocaleString()} fake, still funded</span>`;
+      dsEl.innerHTML='';
+      (dm.positions||[]).filter(p=>!closingSyms.has(p.sym)).slice().sort((a,b)=>(b.upl_aud||0)-(a.upl_aud||0)).forEach(p=>{
+        const ug=(p.upl_aud!=null?p.upl_aud:0);
+        const RTF=0.0012; // taker×2 — both demo venues bill ~0.06%/side (measured in fills)
+        const u=ug-((p.notional||0)*RTF)*(dm.rate||FX),uc=u>=0?'pos':'neg';
+        const isBg=(p.sym||'').endsWith(':BG'),raw=(p.sym||'').replace(/:BG$/,''),venue=isBg?`https://www.bitget.com/futures/usdt/${raw}`:`https://www.bybit.com/trade/usdt/${raw}`;
+        dsEl.innerHTML+=`<div class="card"><div class="top"><a class="sym" style="color:inherit;text-decoration:none" href="${venue}" target="_blank" rel="noopener">${raw.replace(/USDT$/,'')}</a>
+          <span class="chip" style="margin:0;padding:1px 5px;font-size:8px;color:${isBg?'#7ab8ff':'#ffb84d'};border-color:${isBg?'rgba(122,184,255,.45)':'rgba(255,184,77,.45)'}">${isBg?'BG':'BYB'}</span>
+          <span class="badge ${p.side==='LONG'?'long':'short'}">${p.side}</span>
+          ${p.owner?`<span class="chip" style="margin:0;padding:1px 5px;font-size:8px;color:${p.owner==='AUTO'?'#00f0a8':'#7ab8ff'};border-color:${p.owner==='AUTO'?'rgba(0,240,168,.45)':'rgba(122,184,255,.45)'}">${p.owner}</span>`:''}
+          ${p.lev?`<span class="chip" style="margin:0">${p.lev}x</span>`:''}
+          <span class="tail"><span class="upl ${uc}" title="net of est round-trip fees · gross ${ug>=0?'+':''}${ug.toFixed(3)}">${u>=0?'+':''}${u.toFixed(3)}</span>
+          <button class="xbtn" title="close ${raw}" onclick="seatClose('${p.sym}',this)">✕</button></span></div>
+          ${seatGauge(p)}${p.armed===false?`<div class="kv" style="font-size:9px;opacity:.6;margin-top:-2px"><span>plan levels · ${p.owner==='AUTO'?'exec-managed':'manual seat'} (armor hands-off)</span></div>`:''}
+          <div class="kv"><span>entry <b>${p.entry||'—'}</b></span><span>mark <b>${p.mark||'—'}</b></span><span>A$ ${p.margin_aud!=null?(+p.margin_aud).toFixed(2):'—'}</span></div>
+          <div class="kv"><span>qty <b>${p.size!=null?(+p.size).toPrecision(4):'—'}</b></span><span>notional <b>${p.notional!=null?'A$'+(p.notional*FX).toFixed(0):'—'}</b></span><span>liq <b>${p.liq?p.liq.toFixed(4):'—'}</b></span></div>
+          <div class="kv"><span>s-dist <b>${p.stop_dist!=null?p.stop_dist+'%':'—'}</b></span><span>${tpDistLabel(p)} <b>${p.tp_dist!=null?p.tp_dist+'%':'—'}</b></span><span></span></div>
+        </div>`;
+      });
+      if(!(dm.positions||[]).length)dsEl.innerHTML='<span class="chip">paper book flat</span>';
+      const _df=(dm.fills||[]).slice(-10).reverse();
+      if(_df.length)dsEl.innerHTML+=`<div style="grid-column:1/-1;font-size:9.5px;line-height:1.9;opacity:.92;border-top:1px solid rgba(255,255,255,.08);padding-top:5px;display:flex;flex-wrap:wrap;gap:2px 10px">${_df.map(f=>{const t=new Date(f.ts);const hh=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');const inst=f.owner==='INSTANT';return `<span><b style="color:${inst?'#7ab8ff':'#00f0a8'}">${inst?'INST':'AUTO'}</b> ${hh} ${String(f.symbol||'').replace(/USDT$/,'')} ${f.side}</span>`}).join('')}</div>`;
+    } else { dbEl.innerHTML='<span class="chip">demo lane offline</span>'; dsEl.innerHTML=''; }
+    // bitget demo lane — stock/ETF ⚡ seats, published from the venue by
+    // sentinel-bitget-seats (read-only: nothing here opens or manages a seat)
+    const bgB=document.getElementById('bgbook'),bgS=document.getElementById('bgseats');
+    if(bgB&&bgS){
+      const B=d.bg;
+      if(B){
+        const rate=d.rate||1.5;
+        const beq=(+B.equityUsd||0)*rate,bfree=(+B.availableUsd||0)*rate;
+        const bup=(B.positions||[]).reduce((a,p)=>a+(+p.upl||0),0)*rate;
+        const bAge=B.at?Math.max(0,Math.round((Date.now()-B.at)/1000)):(B.age_s!=null?B.age_s:null);
+        bgB.innerHTML=`<span class="chip" style="border-color:rgba(122,184,255,.45);color:#9cc9ff">VENUE · A$ ${beq.toFixed(2)} · free A$ ${bfree.toFixed(2)} · open ${bup>=0?'+':''}A$ ${bup.toFixed(2)}</span>`
+          +(bAge!=null&&bAge>20?`<span class="chip" style="border-color:rgba(255,184,77,.5);color:#ffb84d">seat feed ${bAge}s behind</span>`:'')
+          +(B.err?`<span class="chip" style="border-color:rgba(255,61,94,.5);color:#ff8095">${B.err}</span>`:'');
+        bgS.innerHTML='';
+        const _bp=(B.positions||[]).filter(p=>!closingSyms.has(p.sym)).slice().sort((a,b)=>(b.upl||0)-(a.upl||0));
+        _bp.forEach(p=>{
+          const raw=String(p.symbol||'').replace(/USDT$/,'');
+          const RTF=0.0012; // taker*2, measured on this ven
+          const gross=+p.upl||0, net=gross-((+p.notional||0)*RTF), netA=net*rate;
+          const uc=net>=0?'pos':'neg';
+          const dpx=v=>v!=null&&v!==''?(+v).toPrecision(6).replace(/0+$/,'').replace(/\.$/,''):'—';
+          bgS.innerHTML+=`<div class="card"><div class="top">
+            <a class="sym" style="color:inherit;text-decoration:none" href="https://www.bitget.com/futures/usdt/${p.symbol}" target="_blank" rel="noopener">${raw}</a>
+            <span class="chip" style="margin:0;padding:1px 5px;font-size:8px;color:#7ab8ff;border-color:rgba(122,184,255,.45)">BG</span>
+            <span class="badge ${p.side==='LONG'?'long':'short'}">${p.side}</span>
+            ${p.owner?`<span class="chip" style="margin:0;padding:1px 5px;font-size:8px;color:#7ab8ff;border-color:rgba(122,184,255,.45)">${p.owner}</span>`:''}
+            ${p.lev?`<span class="chip" style="margin:0">${p.lev}x</span>`:''}
+            <span class="tail"><span class="upl ${uc}" title="net of est round-trip fees · gross A$${(gross*FX).toFixed(3)}">${netA>=0?'+':''}${netA.toFixed(2)}</span>
+            <button class="xbtn" title="close ${raw}" onclick="seatClose('${p.sym}',this)">✕</button></span></div>
+            <div class="kv"><span>entry <b>${dpx(p.entry)}</b></span><span>mark <b>${dpx(p.mark)}</b></span><span>margin <b>A$${(+p.margin*FX).toFixed(2)}</b></span></div>
+            <div class="kv"><span>qty <b>${p.size!=null?(+p.size).toPrecision(4):'—'}</b></span><span>notional <b>A$${((+p.notional||0)*rate).toFixed(0)}</b></span><span>liq <b>${p.liq?dpx(p.liq):'—'}</b></span></div>
+            <div class="kv"><span>s-dist <b>${p.stopDist!=null?p.stopDist+'%':'<span style="color:#ff8095">NOT ARMED</span>'}</b></span><span>tp1 <b>${p.tpDist!=null?p.tpDist+'%':'—'}</b></span><span>${p.tpCount?(p.tpCount+(p.tpCount===1?' rung':' rungs')):'no rungs'}</span></div>
+          </div>`;
+        });
+        if(!_bp.length)bgS.innerHTML='<span class="chip">no bitget demo seats</span>';
+      } else { bgB.innerHTML='<span class="chip">seat feed offline</span>'; bgS.innerHTML=''; }
+    }
+    // bounce scan — BTC-anchored fade/continuation triggers (both are short-side reads)
+    const eb=document.getElementById('edge');eb.innerHTML='';
+    const ed=d.edge;
+    const _ago=s=>s==null?'—':(s<90?s+'s':s<5400?Math.round(s/60)+'m':(s/3600).toFixed(1)+'h');
+    const edBounceAge=(ed&&ed.age_s!=null)?ed.age_s:null;
+    const edSectorAge=(ed&&ed.sector_age_s!=null)?ed.sector_age_s:null;
+    const edStale=!!(ed&&(edBounceAge==null||edBounceAge>900)); // >15m = not a live tape
+    const edSecStale=!!(ed&&(edSectorAge==null||edSectorAge>900));
+    // A dead scanner used to freeze this panel silently for ~12 days: name it.
+    if(ed&&(edStale||edSecStale))eb.innerHTML+=`<span class="chip" style="border-color:rgba(255,61,94,.6);color:#ff9ab0">⚠ SCANNER STALLED — bounce ${_ago(edBounceAge)} · sector ${_ago(edSectorAge)}</span>`;
+    if(!ed)eb.innerHTML+='<span class="chip" style="border-color:rgba(255,61,94,.6);color:#ff9ab0">edge feed missing — no scan data</span>';
+    if(ed&&!((ed.cands||[]).length))eb.innerHTML+='<span class="chip">no triggers right now</span>';
+    if(ed&&(ed.cands||[]).length){
+      const bt=ed.btc||{};
+      eb.innerHTML+=`<div class="cand"><span class="cs" style="color:#8b3dff">BTC ${bt.state||'—'} · day ${bt.day!=null?(bt.day>=0?'+':'')+bt.day+'%':'—'} · rng ${bt.rng!=null?bt.rng.toFixed(2):'—'}</span><span class="cnote" style="grid-column:2/4">anchor · ${ed.n||0} scanned · ${ed.age_s!=null?ed.age_s+'s ago':''}</span></div>`;
+      ed.cands.forEach(c=>{
+        const fade=c.trig==='UP-REV';
+        const clink=ieHref(c.s,c.v);
+        eb.innerHTML+=`<div class="cand ie"${edStale?' style="opacity:.55"':''}><a class="cs" style="text-decoration:none;color:inherit" href="${clink}" target="_blank" rel="noopener" title="${ieLinkTitle(c.sym,c.v)}">${c.s.replace('USDT','')}</a>
+          <span class="cs" style="color:${fade?'#ffd75e':'#ff3d5e'};font-size:10px">${fade?'UP-REV · pump fading':c.trig==='MOM-CONT'?'MOM-CONT · dump continuing':(c.trig||'—')}</span>
+          <span class="cnote" style="grid-column:2/4">day ${(c.day>=0?'+':'')+(c.day||0)}% · ext ${c.ext}${c.fromHi!=null?' · fromHi '+c.fromHi+'%':''}${c.gb!=null?' · gave back '+c.gb+'%':''}${c.chg15!=null?' · 15m '+c.chg15+'%':''} · rng ${c.rng}% · px ${c.px}${c.v==='bybit'?' · BYBIT':(c.v==='bitget'?' · BITGET':'')}${edStale?' · STALE':''}</span>${ieBtn(c.s,'sell','short',edStale)}</div>`;
+      });
+    }
+    if(ed){
+      const secs=ed.sectors||{};
+      const top=Object.entries(secs).sort((a,b)=>(b[1].breadth||0)-(a[1].breadth||0)).slice(0,4);
+      if(top.length)eb.innerHTML+=`<div class="cand"><span class="cs" style="color:${edSecStale?'#ff3d5e':'#b06fc9'}">SECTORS${edSectorAge!=null?' '+_ago(edSectorAge)+' ago':''}</span><span class="cnote" style="grid-column:2/4">${top.map(([k,v])=>{const l=(v.lead||[])[0];return `${k} ${(v.breadth*100||0).toFixed(0)}%${l&&l.s?' · '+String(l.s).replace('USDT','')+' '+(l.ch>=0?'+':'')+(l.ch||0)+'%':''}`}).join(' · ')}</span></div>`;
+    }
+    renderEdgeCands(d);
+    const execAge=d.exec_age_s!=null?d.exec_age_s:d.dm_age_s;
+    if(execAge!=null&&execAge>600){document.getElementById('pipe').textContent='exec engine OFFLINE — clone lane live'}
+    // news radar — dots converge toward center as story strength builds
+    const rcv=document.getElementById('radar');
+    if(rcv){
+      const rg=rcv.getContext('2d'),rw=rcv.width=rcv.clientWidth*devicePixelRatio,rh=rcv.height=170*devicePixelRatio;
+      const stories=(d.radar&&d.radar.stories)||[];
+      if(!window._radarDots)window._radarDots={};
+      const dots=window._radarDots,nowT=Date.now();
+      const cx=rw/2,cy=rh/2,R=Math.min(rw,rh)/2-14*devicePixelRatio;
+      rg.clearRect(0,0,rw,rh);
+      // rings + sweep
+      rg.strokeStyle='rgba(139,61,255,.14)';rg.lineWidth=1;
+      for(let i=1;i<=3;i++){rg.beginPath();rg.arc(cx,cy,R*i/3,0,7);rg.stroke()}
+      const sw=(nowT%4000)/4000;
+      const grd=rg.createConicGradient?rg.createConicGradient(sw*Math.PI*2,cx,cy):null;
+      if(grd){grd.addColorStop(0,'rgba(139,61,255,0)');grd.addColorStop(.12,'rgba(160,90,255,.35)');grd.addColorStop(.2,'rgba(160,90,255,0)');rg.strokeStyle=grd;rg.lineWidth=1.5*devicePixelRatio;rg.beginPath();rg.arc(cx,cy,R,0,7);rg.stroke();rg.strokeStyle='rgba(139,61,255,.14)'}
+      rg.fillStyle='rgba(200,160,255,.5)';rg.font=(10*devicePixelRatio)+'px monospace';rg.textAlign='center';
+      rg.fillText('ANALYZE',cx,cy+3*devicePixelRatio);
+      const seenK=new Set();
+      stories.forEach((s,idx)=>{
+        const k=s.entity+'|'+s.theme;seenK.add(k);
+        let dt=dots[k];
+        if(!dt)dt=dots[k]={a:(idx*2.399)% (Math.PI*2),r:R*(0.55+((idx*37)%50)/100),pulse:0};
+        const targetR=s.phase==='HOT'?R*0.16:s.phase==='BUILDING'?R*0.45:R*0.8;
+        dt.r+=(targetR-dt.r)*0.06; dt.a+=0.0012+ (s.phase==='HOT'?0.004:0);
+        if(s.phase==='HOT'&&!dt.pulse)dt.pulse=nowT;
+        const x=cx+Math.cos(dt.a)*dt.r,y=cy+Math.sin(dt.a)*dt.r;
+        const hot=s.phase==='HOT',bld=s.phase==='BUILDING';
+        const col=hot?'#ff5e8a':bld?'#ffd75e':'#7fd4ff';
+        const sz=(hot?4.5:bld?3.2:2.4)*devicePixelRatio;
+        rg.beginPath();rg.arc(x,y,sz,0,7);rg.fillStyle=col;rg.globalAlpha=hot?0.95:0.7;rg.fill();rg.globalAlpha=1;
+        if(hot&&dt.pulse&&(nowT-dt.pulse<1600)){
+          const pr=((nowT-dt.pulse)/1600);
+          rg.beginPath();rg.arc(x,y,sz+pr*22*devicePixelRatio,0,7);rg.strokeStyle='rgba(255,94,138,'+(0.5*(1-pr))+')';rg.lineWidth=1.5*devicePixelRatio;rg.stroke();
+        }
+        if(idx<8){rg.fillStyle=hot?'#ffb3c8':'rgba(200,170,255,.75)';rg.font=(8.5*devicePixelRatio)+'px monospace';rg.fillText(s.entity,x,y-sz-4*devicePixelRatio)}
+      });
+      for(const k of Object.keys(dots))if(!seenK.has(k))delete dots[k];
+    }
+    const rlst=document.getElementById('radarlist');
+    if(rlst){
+      const stories=(d.radar&&d.radar.stories)||[];
+      if(!stories.length){rlst.innerHTML='<span class="chip">wires quiet</span>'}
+      else{
+        rlst.innerHTML=stories.slice(0,8).map(s=>{
+          const pc=s.phase==='HOT'?'#ff5e8a':s.phase==='BUILDING'?'#ffd75e':'#7fd4ff';
+          return `<div class="cand"><span class="cs" style="color:${pc}">${s.entity}</span><span class="cs" style="font-size:9px;color:#8a7aa8">${s.theme} · ${s.srcs} wires · ${s.mentions}x</span><span class="cnote" style="grid-column:2/4">${s.phase} ${s.score} · ${s.ageMin}m — ${s.title||''}</span></div>`;
+        }).join('');
+      }
+    }
+    // pnl24
+    const pb=document.getElementById('pnl24');pb.innerHTML='';
+    const p24=d.pnl24||[];
+    const roundPnl=d.pnlScope==='round';
+    const phint=document.getElementById('pnlhint');
+    if(phint)phint.textContent=(roundPnl?'net round':'net 24h')+' A$ by symbol';
+    if(!p24.length)pb.innerHTML='<span class="chip">no closes '+(roundPnl?'this round':'24h')+'</span>';
+    const mx=Math.max(...p24.map(x=>Math.abs(x[1])),0.001);
+    p24.forEach(([s,v])=>{
+      const w=Math.abs(v)/mx*50,pct=(w/50*100).toFixed(0);
+      pb.innerHTML+=`<div class="pnlrow"><span class="ps">${s.replace('USDT','')}</span>
+        <div class="pnlbar"><i class="${v>=0?'up':'dn'}" style="width:${pct}%"></i></div>
+        <span class="pv ${v>=0?'pos':'neg'}">${v>=0?'+':''}${(v*(d.pnlRate||FX)).toFixed(2)}</span></div>`;
+    });
+    // tag board — per-pattern audited stats: full episodes, all-leg fees
+    const tb=document.getElementById('tagboard');tb.innerHTML='';
+    const tg=Object.entries(d.tags||{}).sort((a,b)=>(b[1].net||0)-(a[1].net||0));
+    if(!tg.length)tb.innerHTML='<span class="chip">no closed episodes yet</span>';
+    tg.forEach(([t,v])=>{
+      const dlt=v.d!=null?`<span class="${v.d>=0?'pos':'neg'}" style="font-size:10px">Δpub ${v.d>=0?'+':''}${v.d}pts</span>`:'<span style="font-size:10px;opacity:.5">Δpub —</span>';
+      const sig=v.ep<20?'<span style="font-size:9px;color:#ffd75e;border:1px solid #ffd75e44;border-radius:3px;padding:0 3px">n&lt;20 directional</span>':'';
+      tb.innerHTML+=`<div class="pnlrow"><span class="ps" style="font-size:10px">${t} ${sig}</span>
+        <span style="font-size:10px;color:#9a7fc4">${v.ep}ep ${v.wr}%${v.wlb!=null?` (lb${v.wlb}%)`:''} · exp ${v.exp>=0?'+':''}A$${(v.exp*FX).toFixed(2)} · PF ${v.pf!=null?v.pf:'—'} · W/L ${v.aw!=null?'A$'+(v.aw*FX).toFixed(2):'—'}/${v.al!=null?'A$'+(v.al*FX).toFixed(2):'—'}</span>
+        ${dlt}
+        <span class="pv ${v.net>=0?'pos':'neg'}">${v.net>=0?'+':''}A$${(v.net*FX).toFixed(2)}</span></div>`;
+    });
+    // events
+    const ev=document.getElementById('events');ev.innerHTML='';
+    (d.events||[]).forEach(e=>{ev.innerHTML+=`<div class="ev"><span class="t">${(e.match(/^\S+/)||[''])[0]}</span> <b>${e.slice(20)}</b></div>`});
+    if(!(d.events||[]).length)ev.innerHTML='<span class="chip">quiet</span>';
+    // arms
+    const arms=document.getElementById('arms');arms.innerHTML='';
+    (d.arms||[]).forEach(a=>{
+      arms.innerHTML+=`<div class="arm"><span class="badge ${a.dir==='LONG'?'long':'short'}">${a.dir}</span>
+        <b><a style="color:inherit;text-decoration:none" href="https://www.bitget.com/futures/usdt/${a.sym}" target="_blank" rel="noopener">${(a.sym||'').replace(/USDT$/,'').replace(/:BG$/,'·BG')}</a></b><span style="color:#7a5a9e">lvl ${a.level} · mark ${a.mark}</span>
+        <span class="dst">${a.dist!=null?a.dist+'%':'—'}</span></div>`;
+    });
+    if(!(d.arms||[]).length)arms.innerHTML='<span class="chip">no arms live</span>';
+    let logs='';(d.ledger||[]).slice(-150).forEach(a=>logs+=`<div>▸ ${a}</div>`);(d.dm_log||[]).slice(-150).forEach(l=>logs+=`<div>log› ${l}</div>`);
+    document.getElementById('logs').innerHTML=logs;
+    if(d.last_trip)document.getElementById('logs').innerHTML=`<div style="color:#b06fc9">last trip ▸ ${d.last_trip}</div>`+logs;
+    // every ticker anywhere -> its Bitget futures page (post-pass over the DOM)
+    (function linkSyms(root){
+      const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let n;
+      while(n=w.nextNode()){if(/[A-Z0-9]{2,}USDT/.test(n.nodeValue)&&!n.parentNode.closest('a'))nodes.push(n);}
+      for(const n of nodes){
+        const frag=document.createDocumentFragment();
+        for(const part of n.nodeValue.split(/([A-Z0-9]{2,}USDT)/g)){
+          if(/^[A-Z0-9]{2,}USDT$/.test(part)){
+            const a=document.createElement('a');
+            a.href='https://www.bitget.com/futures/usdt/'+part;a.target='_blank';a.rel='noopener';
+            a.style.color='inherit';a.style.textDecoration='none';a.textContent=part;
+            frag.appendChild(a);
+          } else if(part) frag.appendChild(document.createTextNode(part));
+        }
+        n.parentNode.replaceChild(frag,n);
+      }
+    })(document.body);
+  }catch(e){
+    document.getElementById('dot').style.background='#ff3d5e';
+    document.getElementById('tick').textContent='stream lost — retrying';
+  }
+  // self-heal: if the stream's been dead >12s, reload the page (max once/30s)
+  // so a wedged renderer or stale tab can never sit frozen forever.
+  if(Date.now()-lastOk>12000&&Date.now()-lastReload>30000){lastReload=Date.now();location.reload()}
+  setTimeout(poll,1000);
+}
+poll();
+</script>
+<script>
+// WX — CHAOS MODE: water drops sheet the screen (glass-cam), merge on
+// contact, bounce off UI panels AND the live speedo needle, splash at
+// floor/obstacles. Melodic lightning follows account heat.
+// Perf: sprite drops (1 drawImage each), adaptive quality governor —
+// if frame time sags it sheds drops/trails/splashes automatically.
+(function(){
+  var cv=document.getElementById('wxl');
+  var F=document.getElementById('wxflash');
+  var x=cv.getContext('2d');
+  var drops=[],splashes=[],obs=[],bolts=[],W=0,H=0,T=0,heat=0.15,stormT=-99;
+  var RAIN=false; // operator: drops off (headache) — bolts/storms stay
+  var DPR=1,needSpriteRebuild=false;
+  var MAXD=42, tier=0;              // tier 0 full / 1 lean / 2 minimal
+  var ftEMA=16, ftLast=0, ftCount=0;
+  function size(){
+    DPR=Math.min(window.devicePixelRatio||1, tier===2?1.25:1.5);
+    W=window.innerWidth;H=window.innerHeight;
+    cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+    x.setTransform(DPR,0,0,DPR,0,0);
+    needSpriteRebuild=true;
+  }
+  function makeSprite(p){
+    var r=p.r*1.2,pad=p.r*0.8;
+    var cw=r*2+pad*2,ch=r*2.7+pad*2;
+    var c=document.createElement('canvas');
+    c.width=Math.ceil(cw*DPR);c.height=Math.ceil(ch*DPR);
+    var g=c.getContext('2d');g.scale(DPR,DPR);
+    var cx=cw/2,cy=ch/2+r*0.1;
+    g.beginPath();
+    g.arc(cx,cy+r*0.12,r*0.96,0,6.2832);
+    g.arc(cx,cy-r*0.62,r*0.52,0,6.2832);
+    var gr=g.createLinearGradient(cx,cy-r*1.05,cx,cy+r);
+    gr.addColorStop(0,'rgba(185,212,248,.07)');
+    gr.addColorStop(0.6,'rgba(200,224,252,.13)');
+    gr.addColorStop(1,'rgba(215,236,255,.26)');
+    g.fillStyle=gr;g.fill();
+    g.strokeStyle='rgba(238,248,255,.85)';g.lineWidth=1.2;
+    g.beginPath();g.arc(cx,cy+r*0.12,r*0.96,Math.PI*0.30,Math.PI*0.70);g.stroke();
+    g.strokeStyle='rgba(205,228,252,.28)';g.lineWidth=0.8;
+    g.beginPath();g.arc(cx,cy+r*0.12,r*0.96,0,6.2832);g.stroke();
+    g.beginPath();g.arc(cx,cy-r*0.62,r*0.52,0,6.2832);g.stroke();
+    g.strokeStyle='rgba(230,242,255,.4)';g.lineWidth=0.8;
+    g.beginPath();g.arc(cx,cy-r*0.62,r*0.52,Math.PI*1.15,Math.PI*1.85);g.stroke();
+    g.fillStyle='rgba(255,255,255,.6)';
+    g.beginPath();g.arc(cx-r*0.27,cy-r*0.15,r*0.14,0,6.2832);g.fill();
+    p.spr=c;p.ax=cx;p.ay=cy;p.cw=cw;p.ch=ch;
+  }
+  function spawn(){
+    var p={x:Math.random()*W,y:-10-Math.random()*H*0.3,
+      vx:(Math.random()-0.5)*0.5,vy:0.5+Math.random()*0.9,
+      r:2+Math.random()*3.2,grown:0,ph:Math.random()*6.28,sw:0.4+Math.random()*0.8,
+      trail:[]};
+    makeSprite(p);drops.push(p);
+  }
+  function splash(sx,sy,pw){
+    if(tier===2)return;
+    var parts=[],n=tier===1?3:5;
+    for(var i=0;i<n;i++){
+      var a=-Math.PI/2+(Math.random()-0.5)*2.0;
+      var sp=1+Math.random()*2.4*(pw||1);
+      parts.push({x:sx,y:sy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:0.6+Math.random()*1});
+    }
+    splashes.push({x:sx,y:sy,t:0,parts:parts});
+    if(splashes.length>10)splashes.splice(0,splashes.length-10);
+  }
+  // obstacles: UI boxes + gauge dial + LIVE needle segment
+  function refreshObs(){
+    obs=[];
+    try{
+      // needle segments FIRST — ancestor panels must not swallow them
+      ['needle','needleL'].forEach(function(nid){
+        var nd=document.getElementById(nid),svg=nd&&nd.ownerSVGElement;
+        if(!svg)return;
+        var rc=svg.getBoundingClientRect();
+        if(rc.width<=40)return;
+        var sx=rc.width/420,sy=rc.height/300;
+        var tr=nd.getAttribute('transform')||'';
+        var m=tr.match(/rotate\(([-\d.]+)/);
+        var a=m?+m[1]:0,rad=a*Math.PI/180;
+        var dx=0,dy=-160;
+        var rx=dx*Math.cos(rad)-dy*Math.sin(rad), ry=dx*Math.sin(rad)+dy*Math.cos(rad);
+        obs.push({t:2,x1:rc.left+210*sx,y1:rc.top+260*sy,
+            x2:rc.left+(210+rx)*sx,y2:rc.top+(260+ry)*sy});
+      });
+      // rain lives BEHIND .wrap — panels occlude drops visually, so the
+      // only solid obstacles that matter are the speedo needles.
+    }catch(e){}
+  }
+  function collide(p){
+    for(var i=0;i<obs.length;i++){
+      var o=obs[i],hit=false,nx=0,ny=0;
+      if(o.t===0){
+        var cx=Math.max(o.x,Math.min(p.x,o.x+o.w)),cy=Math.max(o.y,Math.min(p.y,o.y+o.h));
+        var ddx=p.x-cx,ddy=p.y-cy,d2=ddx*ddx+ddy*ddy;
+        if(d2<p.r*p.r){
+          var d=Math.sqrt(d2)||0.01;
+          if(d<0.01){p.y=o.y-p.r;ny=-1;hit=true}
+          else{nx=ddx/d;ny=ddy/d;p.x+=nx*(p.r-d);p.y+=ny*(p.r-d);hit=true}
+        }
+      }else if(o.t===1){
+        var ddx=p.x-o.x,ddy=p.y-o.y,d=Math.sqrt(ddx*ddx+ddy*ddy);
+        if(d<o.r+p.r&&d>0.01){nx=ddx/d;ny=ddy/d;p.x+=nx*(o.r+p.r-d);p.y+=ny*(o.r+p.r-d);hit=true}
+      }else{
+        var abx=o.x2-o.x1,aby=o.y2-o.y1,L2=abx*abx+aby*aby||1;
+        var tt=Math.max(0,Math.min(1,((p.x-o.x1)*abx+(p.y-o.y1)*aby)/L2));
+        var qx=o.x1+abx*tt,qy=o.y1+aby*tt;
+        var ddx=p.x-qx,ddy=p.y-qy,d=Math.sqrt(ddx*ddx+ddy*ddy);
+        if(d<p.r+2.6&&d>0.01){
+          nx=ddx/d;ny=ddy/d;p.x+=nx*(p.r+2.6-d);p.y+=ny*(p.r+2.6-d);
+          var vn=p.vx*nx+p.vy*ny;
+          if(vn<0){p.vx-=2*vn*nx;p.vy-=2*vn*ny}
+          p.vx*=0.7;p.vy*=0.7;
+          hit=true;
+        }
+      }
+      if(hit){
+        if(o.t!==2){var vn2=p.vx*nx+p.vy*ny;
+          if(vn2<0){p.vx-=1.8*vn2*nx;p.vy-=1.8*vn2*ny}}
+        p.vx*=0.75;p.vy*=0.75;
+        if(Math.random()<0.22)splash(p.x,p.y,0.5);
+      }
+    }
+  }
+  function frame(now){
+    if(document.hidden){ftLast=0;return}
+    requestAnimationFrame(frame);
+    if(!ftLast)ftLast=now;
+    var dt=now-ftLast;ftLast=now;
+    ftEMA=ftEMA*0.92+dt*0.08;
+    ftCount++;
+    // governor: shed quality if we can't hold ~55fps for a while
+    if(ftCount===120){
+      if(ftEMA>19&&tier<2){tier++;ftCount=0;applyTier()}
+      else if(ftEMA<17&&tier>0){tier--;ftCount=0;applyTier()}
+      else ftCount=0;
+    }
+    T+=0.016;
+    if(needSpriteRebuild){for(var rs=0;rs<drops.length;rs++)makeSprite(drops[rs]);needSpriteRebuild=false}
+    x.clearRect(0,0,W,H);
+    var showTrails=tier<2;
+    // trails — one stroke per drop, capped points
+    if(showTrails){
+      x.strokeStyle='rgba(185,212,248,.10)';x.lineWidth=1.3;x.lineCap='round';
+      for(var d=0;d<drops.length;d++){
+        var p=drops[d],tr=p.trail,n=tr.length;
+        if(n<2)continue;
+        x.beginPath();x.moveTo(tr[0].x,tr[0].y);
+        var step=n>24?2:1;
+        for(var i=step;i<n;i+=step)x.lineTo(tr[i].x,tr[i].y);
+        x.stroke();
+      }
+    }
+    // splashes
+    for(var s=splashes.length-1;s>=0;s--){
+      var sp=splashes[s];sp.t+=0.045;
+      if(sp.t>=1){splashes.splice(s,1);continue}
+      var rx=2+sp.t*18,ry=rx*0.3;
+      x.strokeStyle='rgba(215,235,255,'+((1-sp.t)*0.45).toFixed(3)+')';x.lineWidth=1.2;
+      x.beginPath();x.ellipse(sp.x,sp.y,rx,ry,0,0,6.2832);x.stroke();
+      for(var k=0;k<sp.parts.length;k++){
+        var pt=sp.parts[k];
+        pt.vy+=0.16;pt.x+=pt.vx;pt.y+=pt.vy;
+        var al=Math.max(0,1-sp.t*1.4);
+        if(al<=0||pt.y>H)continue;
+        x.fillStyle='rgba(205,228,252,'+(al*0.55).toFixed(3)+')';
+        x.beginPath();x.arc(pt.x,pt.y,pt.r,0,6.2832);x.fill();
+      }
+    }
+    // bolts — glow pass + core pass, strobe decay
+    for(var bi=bolts.length-1;bi>=0;bi--){
+      var b=bolts[bi];b.life-=0.028;
+      if(b.life<=0){bolts.splice(bi,1);continue}
+      drawBolt(b);
+    }
+    // drops
+    for(var d2=0;d2<drops.length;d2++){
+      var q=drops[d2],sc=1+q.grown*0.3;
+      x.drawImage(q.spr,q.x-q.ax*sc,q.y-q.ay*sc,q.cw*sc,q.ch*sc);
+    }
+    // physics — storm surge: drops run faster & thicker while stormT hot
+    var storming=(T-stormT)<2.6,boost=storming?1.55:1;
+    var cap=(tier===0?MAXD:(tier===1?30:18))+(storming?10:0);
+    for(var i2=drops.length-1;i2>=0;i2--){
+      var p2=drops[i2];
+      p2.vy+=0.004*boost;
+      p2.x+=p2.vx+Math.sin(T*p2.sw+p2.ph)*0.35;
+      p2.y+=p2.vy*(0.7+p2.r*0.15)*boost;
+      if(p2.x<p2.r)p2.x=p2.r;else if(p2.x>W-p2.r)p2.x=W-p2.r;
+      p2.grown+=p2.vy*0.004;if(p2.grown>1.7)p2.grown=1.7;
+      if(showTrails){
+        var last=p2.trail[p2.trail.length-1];
+        if(!last||Math.abs(p2.y-last.y)>1.6){p2.trail.push({x:p2.x,y:p2.y});if(p2.trail.length>26)p2.trail.shift()}
+        else{last.x=p2.x;last.y=p2.y}
+      }
+      collide(p2);
+      if(p2.y>H-4){splash(p2.x,H-3,p2.r/3);drops.splice(i2,1)}
+    }
+    // merge pass
+    for(var a=0;a<drops.length;a++)for(var b=drops.length-1;b>a;b--){
+      var A=drops[a],B=drops[b];
+      var dx=B.x-A.x,dy=B.y-A.y,rr=(A.r+B.r)*0.72,d2=dx*dx+dy*dy;
+      if(d2<rr*rr){
+        var na=Math.sqrt(A.r*A.r+B.r*B.r);
+        if(na>9.5){B.r=2;makeSprite(B);B.grown=0;B.vx=(Math.random()-0.5)*0.8;B.vy=0.6}
+        else{
+          var w1=A.r*A.r,w2=B.r*B.r,tw=w1+w2;
+          A.x=(A.x*w1+B.x*w2)/tw;A.y=(A.y*w1+B.y*w2)/tw;
+          A.vx=(A.vx*w1+B.vx*w2)/tw;A.vy=(A.vy*w1+B.vy*w2)/tw;
+          A.r=na;A.grown=Math.min(1.7,A.grown+0.7);makeSprite(A);
+          drops.splice(b,1);
+        }
+      }
+    }
+    var guard=0;while(RAIN&&drops.length<cap&&guard++<cap)spawn();
+  }
+  function applyTier(){
+    // shed drops immediately when stepping down
+    var cap=tier===0?MAXD:(tier===1?30:18);
+    while(drops.length>cap)drops.splice(drops.length-1,1);
+    if(tier===2&&splashes.length>4)splashes.splice(0,splashes.length-4);
+    size();
+  }
+  function drawBolt(b){
+    var fl=0.7+Math.random()*0.3;
+    x.lineJoin='round';x.lineCap='round';
+    function stroke(pts,w,alpha){
+      x.strokeStyle='rgba('+b.col+','+alpha.toFixed(3)+')';x.lineWidth=w;
+      x.beginPath();x.moveTo(pts[0][0],pts[0][1]);
+      for(var j=1;j<pts.length;j++)x.lineTo(pts[j][0],pts[j][1]);
+      x.stroke();
+    }
+    stroke(b.pts,b.w*4,b.life*0.14*fl);              // glow
+    for(var k=0;k<b.branches.length;k++)stroke(b.branches[k],b.w*2.4,b.life*0.10*fl);
+    stroke(b.pts,b.w,b.life*fl);                     // core
+    for(var k2=0;k2<b.branches.length;k2++)stroke(b.branches[k2],b.w*0.55,b.life*fl*0.8);
+  }
+  // ---- STORM ENGINE: jagged bolts + multi-color flash + rain surge ----
+  var cols=['225,238,255','120,170,255','175,95,255','255,255,255','90,40,160','10,6,24','140,220,255'];
+  function pickCol(){return cols[(Math.random()*cols.length)|0]}
+  function flashPulse(col,a){
+    F.style.transition='none';
+    F.style.background='radial-gradient(ellipse at 50% -10%,rgba('+col+','+a.toFixed(2)+'),rgba('+col+','+(a*0.35).toFixed(2)+') 55%,transparent 80%)';
+    F.style.opacity='1';
+    setTimeout(function(){F.style.transition='opacity .07s';F.style.opacity='0.18';},60+Math.random()*50);
+    setTimeout(function(){F.style.transition='opacity .38s';F.style.opacity='0';},210+Math.random()*130);
+  }
+  function makeBolt(){
+    var x0=W*(0.06+Math.random()*0.88),y0=-12;
+    var y1=H*(0.4+Math.random()*0.55);
+    var pts=[[x0,y0]],x=x0,segs=7+((Math.random()*6)|0);
+    for(var i=1;i<=segs;i++){
+      var t=i/segs;
+      x+=(Math.random()-0.5)*W*0.09*(1-t*0.6);
+      pts.push([x,y0+(y1-y0)*t]);
+    }
+    var col=pickCol(),b={pts:pts,life:1,col:col,w:1.4+Math.random()*1.6,branches:[]};
+    if(Math.random()<0.65){
+      var nb=1+((Math.random()*2)|0);
+      for(var k=0;k<nb;k++){
+        var bi=2+((Math.random()*(segs-4))|0),bp=[[pts[bi][0],pts[bi][1]]];
+        var bx=pts[bi][0],by=pts[bi][1];
+        for(var j=0;j<4;j++){bx+=(Math.random()-0.5)*70;by+=18+Math.random()*34;bp.push([bx,by])}
+        b.branches.push(bp);
+      }
+    }
+    bolts.push(b);
+    if(bolts.length>14)bolts.splice(0,bolts.length-14);
+  }
+  function stormBurst(){
+    stormT=T;
+    var n=3+((Math.random()*4)|0);
+    for(var i=0;i<n;i++)setTimeout(makeBolt,i*80+Math.random()*170);
+    for(var f=0;f<7;f++)setTimeout(function(){flashPulse(pickCol(),0.45+Math.random()*0.45)},f*100+Math.random()*190);
+    setTimeout(nextBolt,5500+Math.random()*8000);
+  }
+  function nextBolt(){
+    var storm=heat>0.22||(Math.random()<0.16);
+    if(storm){stormBurst();return}
+    makeBolt();
+    flashPulse(pickCol(),0.28+Math.max(0,heat)*0.55);
+    var interval=40000-(heat+1)/2*36000;
+    interval*=(0.65+Math.random()*0.7);
+    setTimeout(nextBolt,interval);
+  }
+  function nextFlick(){ // distant heat-lightning — cheap ambience
+    setTimeout(function(){
+      if(!document.hidden&&Math.random()<0.8)flashPulse(pickCol(),0.06+Math.random()*0.1);
+      nextFlick();
+    },2500+Math.random()*6000);
+  }
+  function pollHeat(){
+    fetch('/status.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      var day=0;(j.pnl24||[]).forEach(function(r2){day+=+r2[1]||0});
+      var upl=0;(j.pos||[]).forEach(function(p){upl+=+p.upl||0});
+      heat=Math.max(-1,Math.min(1,day*9+upl*1.5));
+    }).catch(function(){});
+  }
+  size();refreshObs();
+  window.addEventListener('resize',function(){size();refreshObs()});
+  setInterval(refreshObs,700);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){ftLast=0;requestAnimationFrame(frame)}});
+  pollHeat();setInterval(pollHeat,10000);
+  nextBolt();nextFlick();
+  if(RAIN)for(var i=0;i<MAXD;i++)spawn();
+  requestAnimationFrame(frame);
+})();
+</script>
+<script>
+// AGGR TAPE — live orderflow rails (aggr.trade-style, built native because
+// aggr.trade forbids framing). Left: BTC buy/sell battle bars per 300ms
+// bucket aggregated across Binance + Bybit + OKX + Bitget perps, live
+// price, 60s buy-share meter. Right: liquidations (Binance all-market +
+// Bybit majors) and whale prints. No side gutters (phones): compact strip
+// pinned to the bottom. Public WS only, auto-reconnect with backoff,
+// never reloads the page, zero VPS cost.
+(function(){
+  var cvL=document.getElementById('tapeL'),cvR=document.getElementById('tapeR');
+  if(!cvL||!cvR||!window.WebSocket)return;
+  var xL=cvL.getContext('2d'),xR=cvR.getContext('2d');
+  var FONT="'Cascadia Code',Consolas,Menlo,monospace";
+  var BUCKET=300,WHALE=75000,LIQ_MIN=100,ROW=7,COL=3,SH=36,K=1;
+  var MODE='rail',RW=118,H=0,SW=0,DPR=1;
+  var tape=[],events=[],liqs=[],cur=null,refMax=150000;
+  var px={},ema=0,pxDir=1,feeds={};
+  var VENUES=['bn','bb','ok','bg'];
+  var LIQS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','HYPEUSDT','SUIUSDT','BNBUSDT','1000PEPEUSDT','ZECUSDT'];
+  var FX=1.5202; // pinned display rate: 1 unit = A$1.5202 (operator order)
+  function fmtUsd(v){return v>=1e6?(v/1e6).toFixed(v>=1e7?0:1)+'M':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+'k':Math.round(v)+''}
+  function fmtPx(p){return Math.round(p).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+  function price(){return px.bn||px.bb||px.ok||px.bg||0}
+
+  // ---- layout: rails in the side gutters, else a bottom strip ----
+  function box(cv,st,w,h,z){
+    for(var k in st)cv.style[k]=st[k];
+    cv.width=Math.round(w*DPR);cv.height=Math.round(h*DPR);
+    cv.getContext('2d').setTransform(DPR*z,0,0,DPR*z,0,0);
+  }
+  function size(){
+    DPR=Math.min(window.devicePixelRatio||1,2);
+    var wrap=document.querySelector('.wrap');
+    H=window.innerHeight;
+    var rw=Math.floor(Math.min(180,(wrap?wrap.getBoundingClientRect().left:0)-14));
+    if(rw>=96){
+      MODE='rail';RW=rw;K=1;
+      document.body.classList.remove('tape-strip');document.body.style.paddingBottom='';
+      box(cvL,{display:'block',left:'0',right:'auto',top:'0',bottom:'auto',width:RW+'px',height:H+'px'},RW,H,1);
+      box(cvR,{display:'block',left:'auto',right:'0',top:'0',bottom:'auto',width:RW+'px',height:H+'px'},RW,H,1);
+    }else{
+      // phones lay this page out ~980px wide and zoom out: scale the strip with the viewport
+      MODE='strip';SW=document.documentElement.clientWidth||window.innerWidth;
+      SH=Math.max(36,Math.min(110,Math.round(H*0.042)));K=SH/36;
+      document.body.classList.add('tape-strip');document.body.style.paddingBottom=(SH+18)+'px';
+      box(cvL,{display:'block',left:'0',right:'auto',top:'auto',bottom:'0',width:SW+'px',height:SH+'px'},SW,SH,K);
+      cvR.style.display='none';
+    }
+    draw();
+  }
+
+  // ---- ingest ----
+  function ev(t,sym,usd,up,src){
+    events.push({t:t,sym:sym,usd:usd,up:up,src:src,ts:Date.now()});
+    if(events.length>80)events.splice(0,events.length-80);
+  }
+  function liq(sym,usd,up,src){            // up = shorts liquidated (forced buy)
+    if(!(usd>0))return;
+    liqs.push({ts:Date.now(),usd:usd,up:up});
+    if(usd>=LIQ_MIN)ev('L',String(sym||'').replace(/USDT$/,''),usd,up,src);
+  }
+  function roll(){
+    if(!cur)return;
+    tape.unshift(cur);
+    refMax=Math.max(150000,refMax*0.99,Math.min(Math.max(cur.buy,cur.sell),refMax*3));
+    cur=null;
+    if(tape.length>400)tape.length=400;
+  }
+  function trades(src,a){                  // a = [[px,qty,isBuy],...] from ONE message
+    var b=0,s=0,last=0;
+    for(var i=0;i<a.length;i++){var u=a[i][0]*a[i][1];if(!(u>0))continue;if(a[i][2])b+=u;else s+=u;last=a[i][0]}
+    if(!(b+s>0))return;
+    px[src]=last;
+    var k=Math.floor(Date.now()/BUCKET);
+    if(cur&&cur.k!==k)roll();
+    if(!cur)cur={k:k,buy:0,sell:0};
+    cur.buy+=b;cur.sell+=s;
+    if(b>=WHALE)ev('W','BTC',b,1,src);
+    if(s>=WHALE)ev('W','BTC',s,0,src);
+  }
+
+  // ---- feeds: reconnect with backoff, heartbeat, stale-kill ----
+  function feed(name,url,onopen,onmsg,ping){
+    var f=feeds[name]={ws:null,last:0,t0:0,tries:0,n:0};
+    function open(){
+      var ws;
+      try{ws=new WebSocket(url)}catch(_){retry();return}
+      f.ws=ws;f.t0=Date.now();
+      ws.onopen=function(){f.tries=0;f.last=Date.now();try{if(onopen)onopen(ws)}catch(_){}};
+      ws.onmessage=function(e){
+        f.last=Date.now();
+        var d=e.data;
+        if(typeof d!=='string'||d.charAt(0)!=='{')return;
+        try{onmsg(JSON.parse(d));f.n++}catch(_){}
+      };
+      ws.onerror=function(){};
+      ws.onclose=function(){if(f.ws===ws){f.ws=null;retry()}};
+    }
+    function retry(){f.tries++;setTimeout(open,Math.min(30000,1000*Math.pow(1.7,f.tries))+Math.random()*600)}
+    function kill(){
+      var ws=f.ws;f.ws=null;
+      if(ws){ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;try{ws.close()}catch(_){}}
+      retry();
+    }
+    f.beat=function(){
+      var ws=f.ws,now=Date.now();if(!ws)return;
+      if(ws.readyState===1){
+        if(now-f.last>30000)kill();
+        else if(ping){try{ws.send(ping)}catch(_){}}
+      }else if(now-f.t0>20000)kill();
+    };
+    open();
+  }
+  // Binance USDT-M: the /market/ route (the legacy /stream route connects but stays silent)
+  feed('bn','wss://fstream.binance.com/market/stream?streams=btcusdt@aggTrade/!forceOrder@arr',null,function(m){
+    var d=m.data||m;
+    if(d.e==='aggTrade')trades('bn',[[+d.p,+d.q,!d.m]]);
+    else if(d.e==='forceOrder'&&d.o)liq(d.o.s,(+d.o.ap||+d.o.p)*(+d.o.z||+d.o.q),d.o.S==='BUY','bn');
+  },null);
+  feed('bb','wss://stream.bybit.com/v5/public/linear',function(ws){
+    ws.send(JSON.stringify({op:'subscribe',args:['publicTrade.BTCUSDT']}));
+    ws.send(JSON.stringify({op:'subscribe',args:LIQS.map(function(s){return 'allLiquidation.'+s})}));
+  },function(m){
+    var t=m.topic||'',d=m.data,i;if(!d||!d.length)return;
+    if(t.indexOf('publicTrade.')===0){
+      var a=[];for(i=0;i<d.length;i++)a.push([+d[i].p,+d[i].v,d[i].S==='Buy']);
+      trades('bb',a);
+    }else if(t.indexOf('allLiquidation.')===0){
+      for(i=0;i<d.length;i++)liq(d[i].s,(+d[i].p)*(+d[i].v),d[i].S!=='Buy','bb');
+    }
+  },'{"op":"ping"}');
+  feed('ok','wss://ws.okx.com/ws/v5/public',function(ws){
+    ws.send(JSON.stringify({op:'subscribe',args:[{channel:'trades',instId:'BTC-USDT-SWAP'}]}));
+  },function(m){
+    var d=m.data;if(!d||!d.length||!m.arg||m.arg.channel!=='trades')return;
+    var a=[];for(var i=0;i<d.length;i++)a.push([+d[i].px,+d[i].sz*0.01,d[i].side==='buy']);
+    trades('ok',a);
+  },'ping');
+  feed('bg','wss://ws.bitget.com/v2/ws/public',function(ws){
+    ws.send(JSON.stringify({op:'subscribe',args:[{instType:'USDT-FUTURES',channel:'trade',instId:'BTCUSDT'}]}));
+  },function(m){
+    var d=m.data;if(m.action!=='update'||!d||!d.length)return;
+    var a=[];for(var i=0;i<d.length;i++)a.push([+(d[i].price||d[i].px),+(d[i].size||d[i].sz),d[i].side==='buy']);
+    trades('bg',a);
+  },'ping');
+
+  // ---- render ----
+  function head(c,w,title){
+    c.textAlign='left';c.textBaseline='alphabetic';
+    c.font='700 9px '+FONT;c.fillStyle='rgba(255,62,207,.85)';c.fillText(title,8,16);
+  }
+  function drawTape(){
+    var c=xL,w=RW,h=H,now=Date.now(),i;
+    c.clearRect(0,0,w,h);
+    head(c,w,'BTC TAPE');
+    c.font='700 7px '+FONT;c.textAlign='right';
+    for(i=0;i<VENUES.length;i++){
+      var f=feeds[VENUES[i]],live=f&&now-f.last<8000&&f.n>0;
+      c.fillStyle=live?'rgba(0,240,168,.9)':'rgba(255,255,255,.16)';
+      if(w>=120)c.fillText(VENUES[i].toUpperCase(),w-8-(VENUES.length-1-i)*13,16);
+      else c.fillRect(w-13-(VENUES.length-1-i)*7,10,5,5);
+    }
+    c.textAlign='left';
+    var p=price();
+    c.font='800 15px '+FONT;c.fillStyle=p?'rgba('+(pxDir>=0?'0,240,168':'255,61,94')+',.95)':'rgba(232,223,245,.45)';
+    c.fillText(p?fmtPx(p):'connecting',8,36);
+    var b=0,s=0;
+    for(i=0;i<tape.length;i++){if(now-tape[i].k*BUCKET>60000)break;b+=tape[i].buy;s+=tape[i].sell}
+    var tot=b+s,mw=w-16,my=44;
+    c.fillStyle='rgba(255,255,255,.07)';c.fillRect(8,my,mw,5);
+    if(tot>0){
+      var g=mw*b/tot;
+      c.fillStyle='rgba(0,240,168,.85)';c.fillRect(8,my,g,5);
+      c.fillStyle='rgba(255,61,94,.85)';c.fillRect(8+g,my,mw-g,5);
+    }
+    c.font='600 8px '+FONT;c.fillStyle='rgba(232,223,245,.6)';
+    c.fillText(tot>0?Math.round(b/tot*100)+'% buy'+(w>=120?'  A$'+fmtUsd(tot*FX)+'/min':''):'waiting',8,62);
+    var cx=w/2,half=w/2-6,y=72,sc=half/Math.sqrt(refMax);
+    c.fillStyle='rgba(255,255,255,.10)';c.fillRect(cx-.5,y,1,h-y-4);
+    for(i=0;i<tape.length;i++){
+      var r=tape[i],a=Math.max(.2,1-(now-r.k*BUCKET)/70000);
+      var gw=Math.min(half,Math.sqrt(r.buy)*sc),rw=Math.min(half,Math.sqrt(r.sell)*sc);
+      if(gw>.5){c.fillStyle='rgba(0,240,168,'+(.85*a).toFixed(2)+')';c.fillRect(cx-gw,y,gw,ROW-1)}
+      if(rw>.5){c.fillStyle='rgba(255,61,94,'+(.85*a).toFixed(2)+')';c.fillRect(cx,y,rw,ROW-1)}
+      y+=ROW;if(y>h-6)break;
+    }
+  }
+  function drawEvents(){
+    var c=xR,w=RW,h=H,now=Date.now(),i,L=0,S=0;
+    c.clearRect(0,0,w,h);
+    head(c,w,'REKT + WHALES');
+    for(i=0;i<liqs.length;i++){if(liqs[i].up)S+=liqs[i].usd;else L+=liqs[i].usd}
+    c.font='600 8px '+FONT;
+    c.fillStyle='rgba(255,61,94,.9)';c.fillText((w>=120?'longs  rekt A$':'L rekt A$')+fmtUsd(L*FX),8,32);
+    c.fillStyle='rgba(0,240,168,.9)';c.fillText((w>=120?'shorts rekt A$':'S rekt A$')+fmtUsd(S*FX),8,43);
+    c.fillStyle='rgba(232,223,245,.4)';c.fillText(w>=120?'all markets, last 5m':'last 5m',8,54);
+    var y=66,RH=21,n=0;
+    for(i=events.length-1;i>=0;i--){
+      var e=events[i],age=now-e.ts;if(age>600000)break;
+      if(y+RH>h-6)break;
+      var a=Math.max(.3,1-age/240000),col=e.up?'0,240,168':'255,61,94',isL=e.t==='L';
+      c.font='700 9px '+FONT;c.textAlign='left';c.fillStyle='rgba('+col+','+a.toFixed(2)+')';
+      var ar=e.up?'\u25B2 ':'\u25BC ';
+      c.fillText(w>=120?(isL?ar+'REKT '+e.sym.slice(0,8):ar+(e.up?'BUY ':'SELL ')+e.src.toUpperCase()):ar+(isL?e.sym.slice(0,6):e.src.toUpperCase()),8,y+9);
+      c.textAlign='right';c.fillStyle='rgba(255,255,255,'+(.9*a).toFixed(2)+')';
+      c.fillText('A$'+fmtUsd(e.usd*FX),w-8,y+9);
+      var bw=Math.max(3,Math.min(w-16,(Math.log(e.usd)/Math.LN10-2)/4*(w-16)));
+      c.fillStyle='rgba('+col+','+((isL?.75:.45)*a).toFixed(2)+')';
+      c.fillRect(8,y+13,bw,3);
+      y+=RH;n++;
+    }
+    c.textAlign='left';
+    if(!n){c.font='600 8px '+FONT;c.fillStyle='rgba(232,223,245,.35)';c.fillText('watching the tape',8,y+9)}
+  }
+  function drawStrip(){
+    var c=xL,w=SW/K,h=36,now=Date.now(),p=price(),i;
+    c.clearRect(0,0,w,h);
+    c.textAlign='left';c.textBaseline='alphabetic';
+    c.font='800 12px '+FONT;c.fillStyle=p?'rgba('+(pxDir>=0?'0,240,168':'255,61,94')+',.95)':'rgba(232,223,245,.45)';
+    c.fillText(p?fmtPx(p):'tape',8,16);
+    c.font='700 7px '+FONT;c.fillStyle='rgba(255,62,207,.85)';c.fillText('BTC TAPE',8,28);
+    var x0=70,mid=h/2,half=h/2-3,sc=half/Math.sqrt(refMax),x=w-6;
+    c.fillStyle='rgba(255,255,255,.12)';c.fillRect(x0,mid-.5,w-x0-6,1);
+    for(i=0;i<tape.length&&x>x0+2;i++){
+      var r=tape[i],gh=Math.min(half,Math.sqrt(r.buy)*sc),rh=Math.min(half,Math.sqrt(r.sell)*sc);
+      if(gh>.5){c.fillStyle='rgba(0,240,168,.85)';c.fillRect(x-2,mid-gh,2,gh)}
+      if(rh>.5){c.fillStyle='rgba(255,61,94,.85)';c.fillRect(x-2,mid,2,rh)}
+      x-=COL;
+    }
+    var e=events[events.length-1];
+    if(e&&now-e.ts<20000){
+      var t=(e.t==='L'?(e.up?'\u25B2 REKT ':'\u25BC REKT ')+e.sym.slice(0,8):(e.up?'\u25B2 BUY':'\u25BC SELL'))+' A$'+fmtUsd(e.usd*FX);
+      c.font='700 8px '+FONT;
+      var tw=c.measureText(t).width+8;
+      c.fillStyle='rgba(8,2,15,.8)';c.fillRect(w-tw-4,2,tw,11);
+      c.textAlign='right';c.fillStyle='rgba('+(e.up?'0,240,168':'255,61,94')+',.95)';c.fillText(t,w-8,10);
+      c.textAlign='left';
+    }
+  }
+  function draw(){if(MODE==='rail'){drawTape();drawEvents()}else drawStrip()}
+  function tick(){
+    var now=Date.now();
+    if(cur&&cur.k!==Math.floor(now/BUCKET))roll();
+    while(liqs.length&&now-liqs[0].ts>300000)liqs.shift();
+    var p=price();
+    if(p){ema=ema?ema+(p-ema)*0.08:p;pxDir=p>=ema?1:-1}
+    if(!document.hidden)draw();
+  }
+  window.__tape=function(){
+    var o={mode:MODE,rw:RW,rows:tape.length,events:events.length,liqs:liqs.length,px:price(),feeds:{}};
+    for(var k in feeds)o.feeds[k]={n:feeds[k].n,age:feeds[k].last?Date.now()-feeds[k].last:-1,tries:feeds[k].tries};
+    return o;
+  };
+  size();
+  window.addEventListener('resize',size);
+  setInterval(tick,BUCKET);
+  setInterval(function(){for(var k in feeds)feeds[k].beat()},10000);
+})();
+</script>
+<script>
+(function(){
+  var CTL={mode:'mixed',sensitivity:50,sizeMult:1};
+  var $=function(id){return document.getElementById(id)};
+  var msgEl=$('ctlmsg');
+  function msg(t,ok){ if(!msgEl)return; msgEl.textContent=t;
+    msgEl.style.borderColor=ok?'rgba(0,240,168,.45)':'rgba(255,61,94,.5)';
+    msgEl.style.color=ok?'#00f0a8':'#ff8095'; }
+  function tone(){ return CTL.sensitivity<=33?'safe · few seats':CTL.sensitivity<=66?'balanced':'risk · more seats'; }
+  function paint(){
+    document.querySelectorAll('#modes .cbtn').forEach(function(b){ b.classList.toggle('on',b.dataset.mode===CTL.mode); });
+    document.querySelectorAll('#sizerow .cbtn').forEach(function(b){ b.classList.toggle('on',(+b.dataset.size)===CTL.sizeMult); });
+    var r=$('sensrange'); if(r&&document.activeElement!==r)r.value=CTL.sensitivity;
+    var v=$('sensval'); if(v)v.textContent=CTL.sensitivity+' · '+tone();
+  }
+  function post(body){
+    return fetch('/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json()}).catch(function(){return null});
+  }
+  function apply(j){ if(j&&j.controls){ CTL.mode=j.controls.mode||CTL.mode;
+    CTL.sensitivity=+j.controls.sensitivity||CTL.sensitivity;
+    CTL.sizeMult=+j.controls.sizeMult||CTL.sizeMult; } paint(); }
+  document.querySelectorAll('#modes .cbtn').forEach(function(b){
+    b.onclick=function(){ b.disabled=true; msg('mode → '+b.dataset.mode.toUpperCase()+'…',true);
+      post({action:'mode',value:b.dataset.mode}).then(function(j){ b.disabled=false;
+        if(j&&j.ok){apply(j);msg('MODE → '+b.dataset.mode.toUpperCase(),true)}
+        else msg('mode refused — control intake down',false); }); };
+  });
+  document.querySelectorAll('#sizerow .cbtn').forEach(function(b){
+    b.onclick=function(){ b.disabled=true; msg('trade size → '+b.dataset.size+'×…',true);
+      post({action:'size',value:+b.dataset.size}).then(function(j){ b.disabled=false;
+        if(j&&j.ok){apply(j);msg('TRADE SIZE → '+CTL.sizeMult+'× (new demo entries)',true)}
+        else msg('size refused',false); }); };
+  });
+  document.querySelectorAll('#scalerow .cbtn[data-scale]').forEach(function(b){
+    b.onclick=function(){ var side=b.dataset.scale,pct=+b.dataset.pct;
+      b.disabled=true; msg((side==='sell'?'SELLING ':'BUYING ')+pct+'% of every demo seat…',true);
+      post({action:'scale',side:side,pct:pct}).then(function(j){ b.disabled=false;
+        if(j&&j.ok){ var res=j.results||[], n=res.filter(function(x){return x.ok}).length;
+          var bad=res.filter(function(x){return !x.ok&&x.err}).map(function(x){return String(x.symbol||'').replace(':BG','')+': '+x.err});
+          msg((side==='sell'?'SELL ':'BUY ')+pct+'% — '+n+' seat(s)'+(bad.length?' · '+bad.slice(0,3).join(' · '):''),n>0); }
+        else msg('scale refused — control intake down',false); }); };
+  });
+  var ca=$('closeall');
+  if(ca)ca.onclick=function(){ ca.disabled=true; msg('CLOSE ALL — flattening the demo book…',true);
+    post({action:'close-all'}).then(function(j){ setTimeout(function(){ca.disabled=false},2500);
+      if(j&&j.ok){msg('CLOSE ALL — '+(j.closing||[]).length+' seat(s) flattening',true)}
+      else msg('CLOSE ALL refused',false); }); };
+  var sr=$('sensrange');
+  if(sr){ sr.oninput=function(){CTL.sensitivity=+sr.value;paint()};
+    sr.onchange=function(){ post({action:'sensitivity',value:+sr.value}).then(apply); }; }
+  var mn=$('sensminus'), pl=$('sensplus');
+  if(mn)mn.onclick=function(){ if(!sr)return; sr.value=Math.max(1,(+sr.value)-1); sr.oninput(); sr.onchange(); };
+  if(pl)pl.onclick=function(){ if(!sr)return; sr.value=Math.min(100,(+sr.value)+1); sr.oninput(); sr.onchange(); };
+  var dl=$('sensnotches');
+  if(dl)for(var i=1;i<=100;i++){ var o=document.createElement('option'); o.value=String(i); dl.appendChild(o); }
+  // ---- INSTANT ENTER (demo): one click, market + stop on the seat's lane ----
+  var iemsg=$('iemsg'), iesym=$('iesym'), ienBusy=false;
+  function ien(sym, side){
+    sym=String(sym||'').toUpperCase().trim(); if(!sym||!side||ienBusy)return;
+    var lab=sym.replace(':BG','')+' '+String(side).toUpperCase();
+    var _mb=document.querySelector('button[data-mode].on');
+    var M=_mb?String(_mb.getAttribute('data-mode')||'').toLowerCase():'';
+    var _px=(window.SENTINEL_PROXY||{})[sym]||null;
+    var _exLong=(side==='long')!==!!(_px&&_px.invert);
+    if((M==='longs-only'&&!_exLong)||(M==='shorts-only'&&_exLong)){
+      msg('⚡ '+lab+' ✗ mode '+M+' — '+String(side).toUpperCase()+' instant entry refused',false);
+      if(iemsg)iemsg.textContent='refused: mode '+M;
+      return;
+    }
+    if((window.SENTINEL_PROXY||{})[sym]||ieLaneOf(sym)==='bitget'){
+      if(IE.park){
+        msg('⚡ '+lab+' ✗ Bitget demo lane is parked for the A$100 round — this stock/ETF has no Bybit demo route',false);
+        if(iemsg)iemsg.textContent='refused: bitget lane parked';
+        return;
+      }
+      if(!IE.funded){
+        msg('⚡ '+lab+' ✗ Bitget demo lane is not funded — re-seed it before entry',false);
+        if(iemsg)iemsg.textContent='refused: bitget lane unfunded';
+        return;
+      }
+    }
+    ienBusy=true;   // only a real POST holds the lock; local refusals must not
+    msg('⚡ instant enter '+lab+'…',true);
+    if(iemsg)iemsg.textContent='entering '+lab+'…';
+    var t0=Date.now();
+    post({action:'enter',symbol:sym,side:side}).then(function(j){
+      ienBusy=false;
+      var secs=((Date.now()-t0)/1000).toFixed(1), e=j&&j.enter?j.enter:null;
+      if(e&&e.ok){
+        var warn=e.stopErr?(' · ⚠ STOP: '+e.stopErr):'';
+        var head=(e.requested&&e.symbol&&e.requested!==e.symbol)?(e.requested+' → '+e.symbol+' '+String(side).toUpperCase()):lab;
+        msg('⚡ '+head+' ✓ '+e.qty+' @ '+e.entry+' · stop '+e.stop+(e.floored?' · min-size':'')+warn+' · '+secs+'s',!e.stopErr);
+        if(iemsg)iemsg.textContent='last: '+head+' '+secs+'s'+(e.stopErr?' · stop err':'');
+      } else {
+        var why=(e&&e.err)||(j&&j.err)||'refused';
+        msg('⚡ '+lab+' ✗ '+why,false);
+        if(iemsg)iemsg.textContent='refused: '+why;
+      }
+    });
+  }
+  var il=$('ielong'), ish=$('ieshort');
+  if(il)il.onclick=function(){ ien(iesym&&iesym.value,'long'); };
+  if(ish)ish.onclick=function(){ ien(iesym&&iesym.value,'short'); };
+  // per-row ⚡ buttons re-render on every poll — one delegated listener
+  document.addEventListener('click',function(ev){
+    var b=ev.target&&ev.target.closest?ev.target.closest('[data-isym]'):null;
+    if(!b)return; ev.preventDefault();
+    ien(b.getAttribute('data-isym'),b.getAttribute('data-iside')||'long');
+  });
+  function fillIe(){
+    if(!iesym)return;
+    fetch('/status.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+      ieLanes(d);
+      var syms=[];
+      ((d.cands||[]).slice(0,20)).forEach(function(c){ if(c&&c.sym&&ieOk(c.sym)&&syms.indexOf(c.sym)<0)syms.push(c.sym); });
+      // Keep the stock/ETF lane selectable for one-click demo entry even when
+      // those symbols do not fit the mixed top-14 board.
+      ((d.stocks||[])).forEach(function(c){ if(c&&c.sym&&ieOk(c.sym)&&syms.indexOf(c.sym)<0)syms.push(c.sym); });
+      if(d.edge&&!(d.edge.age_s>900))((d.edge.cands)||[]).forEach(function(c){ if(c&&c.s&&ieOk(c.s)&&syms.indexOf(c.s)<0)syms.push(c.s); });
+      ((d.demo&&d.demo.positions)||[]).forEach(function(p){ var s=p&&p.sym; if(s&&!s.endsWith(':BG')&&ieOk(s)&&syms.indexOf(s)<0)syms.push(s); });
+      var sig=(IE.at||0)+'|'+syms.join(',');
+      if(iesym.getAttribute('data-sig')===sig)return;
+      iesym.setAttribute('data-sig',sig);
+      var cur=iesym.value;
+      iesym.innerHTML=syms.map(function(s){return '<option value="'+s+'">'+s.replace('USDT','')+'</option>'}).join('');
+      if(cur&&syms.indexOf(cur)>=0)iesym.value=cur;
+    }).catch(function(){});
+  }
+  fillIe(); setInterval(fillIe,15000);
+  fetch('/control',{cache:'no-store'}).then(function(r){return r.json()}).then(apply).catch(function(){paint()});
+})();
+</script>
+<div id="closefeed"></div>
+</body>
+</html>
