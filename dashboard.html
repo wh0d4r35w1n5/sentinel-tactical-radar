@@ -330,7 +330,7 @@
 <script>
 
 /* free-text from server feeds: any $amount becomes A$ at the pinned display rate */
-function audText(s){return String(s==null?'':s).replace(/([A-Za-z]?)\$(\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,''));if(!isFinite(n))return m;return (pre?pre+' ':'')+'A$'+(n*1.5202).toFixed(suf?1:2)+suf;});}
+function audText(s){s=String(s==null?'':s).replace(/A\$/g,'\u0001');s=s.replace(/([A-Za-z]?)\$([-+\u2212]?\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,'').replace('\u2212','-'));if(!isFinite(n))return m;var v=n*1.5202;return (pre?pre+' ':'')+'A$'+(v<0?'\u2212':'')+Math.abs(v).toFixed(suf?1:2)+suf;});return s.replace(/\u0001/g,'A$');}
 // ---- instant-lane gate: ⚡ fills on a DEMO book — Bybit, or Bitget's :BG book ----
 // statusd publishes two catalogs and the board must agree with both:
 //   /instant-symbols.json — Bybit's demo perp catalog (what the lane can send)
@@ -992,7 +992,7 @@ async function poll(){
     if(bgB&&bgS){
       const B=d.bg;
       if(B){
-        const rate=d.rate||1.5;
+        const rate=FX;
         const beq=(+B.equityUsd||0)*rate,bfree=(+B.availableUsd||0)*rate;
         const bup=(B.positions||[]).reduce((a,p)=>a+(+p.upl||0),0)*rate;
         const bAge=B.at?Math.max(0,Math.round((Date.now()-B.at)/1000)):(B.age_s!=null?B.age_s:null);
@@ -1115,7 +1115,7 @@ async function poll(){
       const w=Math.abs(v)/mx*50,pct=(w/50*100).toFixed(0);
       pb.innerHTML+=`<div class="pnlrow"><span class="ps">${s.replace('USDT','')}</span>
         <div class="pnlbar"><i class="${v>=0?'up':'dn'}" style="width:${pct}%"></i></div>
-        <span class="pv ${v>=0?'pos':'neg'}">${v>=0?'+':''}${(v*(d.pnlRate||FX)).toFixed(2)}</span></div>`;
+        <span class="pv ${v>=0?'pos':'neg'}">${v>=0?'+':''}${(v*FX).toFixed(2)}</span></div>`;
     });
     // tag board — per-pattern audited stats: full episodes, all-leg fees
     const tb=document.getElementById('tagboard');tb.innerHTML='';
