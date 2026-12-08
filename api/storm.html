@@ -74,12 +74,12 @@
 <div class="grid g2" style="margin-top:12px">
   <div class="card">
     <h3>Machine vs operator — live forward evidence</h3>
-    <table id="evTbl"><tr><th>Cohort</th><th class="r">Eps</th><th class="r">Net A$</th><th class="r">WR%</th></tr></table>
+    <table id="evTbl"><tr><th>Cohort</th><th class="r">Eps</th><th class="r">Net USD</th><th class="r">WR%</th></tr></table>
     <div class="note" id="evNote"></div>
   </div>
   <div class="card">
     <h3>Open book — who is in the storm</h3>
-    <table id="posTbl"><tr><th>Position</th><th class="r">A$</th><th class="r">uPL</th></tr></table>
+    <table id="posTbl"><tr><th>Position</th><th class="r">USD</th><th class="r">uPL</th></tr></table>
   </div>
 </div>
 
@@ -146,14 +146,14 @@ async function refresh(){
   ageEl.textContent = li?.ts ? ' · tape '+Math.max(0,Math.round(ageSec/60))+'m old (mirror ~5m)' : ' · feed unreachable';
 
   if(w){
-    $('vOwn').textContent=A$(w.totalUsd); $('lOwn').textContent=`combined ownable · A$${(w.totalUsd*aud).toFixed(2)}`;
+    $('vOwn').textContent=A$(w.totalUsd); $('lOwn').textContent=`combined ownable · US$${w.totalUsd.toFixed(2)}`;
     $('vB1').textContent=A$(w.futures.equityOwnUsd);
     $('lB1').textContent=`Bot 1 ownable (+${A$(w.futures.grantUsd||0)} coupon margin — not ours)`;
     $('vB2').textContent=A$(w.solana.totalUsd);
     try{ const a=await j(BASE+'wealth-ath.json'); $('vAth').textContent=a?A$(a.athUsd):'—'; }catch{}    const pos=(w.futures.positions||[]).map(p=>({seat:p.k.replace('USDT:',' '),usd:p.marginUsd,upl:p.uplUsd,tag:''}));
     (w.solana.holdingsUsd||[]).filter(h=>h.usd>0.3).forEach(h=>pos.push({seat:h.sym+' on-chain',usd:h.usd,upl:null,tag:''}));
-    $('posTbl').innerHTML='<tr><th>Position</th><th class="r">A$</th><th class="r">uPL</th></tr>'+
-      pos.map(p=>`<tr><td>${p.seat}</td><td class="r">${(p.usd*aud).toFixed(2)}</td><td class="r flow ${p.upl==null?'':p.upl>=0?'pos':'neg'}">${p.upl==null?'—':(p.upl>=0?'+':'')+p.upl.toFixed(2)}</td></tr>`).join('')||'<tr><td colspan=3>flat</td></tr>';
+    $('posTbl').innerHTML='<tr><th>Position</th><th class="r">USD</th><th class="r">uPL</th></tr>'+
+      pos.map(p=>`<tr><td>${p.seat}</td><td class="r">${p.usd.toFixed(2)}</td><td class="r flow ${p.upl==null?'':p.upl>=0?'pos':'neg'}">${p.upl==null?'—':(p.upl>=0?'+':'')+p.upl.toFixed(2)}</td></tr>`).join('')||'<tr><td colspan=3>flat</td></tr>';
   }
 
   if(li){
@@ -185,9 +185,9 @@ async function refresh(){
   if(ev){
     const e=ev.episodes||{};
     const rows=[['machine · dip',e.dip],['machine · pump',e.pump],['operator manual',e.operator]].filter(r=>r[1]);
-    $('evTbl').innerHTML='<tr><th>Cohort</th><th class="r">Eps</th><th class="r">Net A$</th><th class="r">WR%</th></tr>'+
-      rows.map(([n,c])=>`<tr><td>${n}</td><td class="r">${c.n}</td><td class="r flow ${c.netUsd>=0?'pos':'neg'}">${(c.netUsd>=0?'+':'−')+'A$'+Math.abs(c.netUsd*aud).toFixed(2)}</td><td class="r">${c.wrPct}</td></tr>`).join('');
-    $('evNote').innerHTML=`Only <b>${e.independent??'—'} of ${e.total??'—'}</b> episodes independent under non-overlap rules · realized net A$${((ev.realized?.netUsd??0)*aud).toFixed(2)}`;
+    $('evTbl').innerHTML='<tr><th>Cohort</th><th class="r">Eps</th><th class="r">Net USD</th><th class="r">WR%</th></tr>'+
+      rows.map(([n,c])=>`<tr><td>${n}</td><td class="r">${c.n}</td><td class="r flow ${c.netUsd>=0?'pos':'neg'}">${(c.netUsd>=0?'+':'−')+'$'+Math.abs(c.netUsd).toFixed(2)}</td><td class="r">${c.wrPct}</td></tr>`).join('');
+    $('evNote').innerHTML=`Only <b>${e.independent??'—'} of ${e.total??'—'}</b> episodes independent under non-overlap rules · realized net $${(ev.realized?.netUsd??0).toFixed(2)}`;
   }
 
   if(pw){
@@ -196,13 +196,13 @@ async function refresh(){
     const top=(pw.cracks||[])[0];
     const crown=(pw.pimps||[]).find(p=>p.crown);
     $('pimpRow').innerHTML=
-      `<div><div style="font-size:9px;letter-spacing:.15em;color:var(--dim)">STREET NET</div><div class="flow ${street>=0?'pos':'neg'}" style="font-size:20px;font-weight:800">${street>=0?'+':''}A$${(street*aud).toFixed(2)}</div></div>`+
-      `<div><div style="font-size:9px;letter-spacing:.15em;color:var(--dim)">HOUSE POT</div><div style="font-size:20px;font-weight:800;color:#ffd166">A$${(+(pw.vault?.house||0)).toFixed(2)}</div></div>`+
+      `<div><div style="font-size:9px;letter-spacing:.15em;color:var(--dim)">STREET NET</div><div class="flow ${street>=0?'pos':'neg'}" style="font-size:20px;font-weight:800">${street>=0?'+':''}$${street.toFixed(2)}</div></div>`+
+      `<div><div style="font-size:9px;letter-spacing:.15em;color:var(--dim)">HOUSE POT</div><div style="font-size:20px;font-weight:800;color:#ffd166">$${(+(pw.vault?.house||0)).toFixed(2)}</div></div>`+
       `<div><div style="font-size:9px;letter-spacing:.15em;color:var(--dim)">ON SHIFT</div><div style="font-size:20px;font-weight:800">${live}</div></div>`+
       `<div><div style="font-size:9px;letter-spacing:.15em;color:var(--dim)">KINGPIN</div><div style="font-size:14px;font-weight:800">${crown?('👑 '+crown.name):'— unclaimed'}</div></div>`;
     $('pimpTbl').innerHTML='<tr><th>Persona</th><th class="r">Net</th><th class="r">W-L</th><th class="r">Tricks</th><th>Owner</th></tr>'+
       (pw.cracks||[]).filter(c=>c.closes>0||c.net!==0).slice(0,8).map(c=>
-        `<tr><td>${c.name} <span style="color:var(--dim);font-size:9px">${c.mood||''}</span></td><td class="r flow ${c.net>=0?'pos':'neg'}">${c.net>=0?'+':''}A$${(+c.net*aud).toFixed(2)}</td><td class="r">${c.wins}-${c.losses}</td><td class="r">${c.closes}</td><td>${c.pimp||'freelance'}</td></tr>`).join('')||'<tr><td colspan=5>no tricks booked yet</td></tr>';
+        `<tr><td>${c.name} <span style="color:var(--dim);font-size:9px">${c.mood||''}</span></td><td class="r flow ${c.net>=0?'pos':'neg'}">${c.net>=0?'+':''}$${(+c.net).toFixed(2)}</td><td class="r">${c.wins}-${c.losses}</td><td class="r">${c.closes}</td><td>${c.pimp||'freelance'}</td></tr>`).join('')||'<tr><td colspan=5>no tricks booked yet</td></tr>';
     $('pimpNote').innerHTML = (pw.drama||[])[0] ? `latest wire: ${(pw.drama||[])[0].text}` : 'the wire is quiet';
   }
 
