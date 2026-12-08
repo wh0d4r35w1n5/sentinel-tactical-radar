@@ -143,9 +143,24 @@ if (ex === 'bybit' && !ySym) {
   out({ ok: false, err: sym + ' has no Bybit perp \u2014 instant \u26a1 sends demo perp orders' });
   process.exit(3);
 }
-if (ex === 'bitget' && fs.existsSync('/opt/sentinel/state/park-bitget.json')) {
-  out({ ok: false, err: 'Bitget paper lane is parked for the A$100 round - use Bybit or unpark it' });
-  process.exit(0);
+{
+  const parkState = rd('/opt/sentinel/state/park-bitget.json');
+  if (ex === 'bitget' && parkState && parkState.parked !== false) {
+    // A$100 round: one Bybit book. Say WHY this name cannot use Bybit instead
+    // of suggesting a route the venue does not have: Bybit's demo refuses its
+    // stock/ETF/commodity perps behind the one-time TradFi agreement, so the
+    // Bitget demo book is their only demo venue while that lane is parked.
+    const reason = String(parkState.reason || 'A$100 round - single Bybit book');
+    const bybitRoute = !!ySym && !yTradFi;
+    const why = yTradFi
+      ? `Bybit's demo refuses its TradFi ${yType === 'etf' ? 'ETF' : (yType || 'stock/ETF')} perps behind the one-time agreement, so the Bitget demo book is its only demo venue`
+      : (!ySym ? `only the Bitget demo book lists ${sym}` : `Bybit lists ${sym}, so use that lane`);
+    const tail = bybitRoute
+      ? ' — enter again without :BG to use Bybit'
+      : '; unpark /opt/sentinel/state/park-bitget.json to re-enable the Bitget demo book';
+    out({ ok: false, err: `Bitget demo lane is parked (${reason}): ${why}${tail}` });
+    process.exit(0);
+  }
 }
 const X = ex === 'bitget' ? G : Y;
 const cm = ex === 'bitget' ? cmG : cmY;
