@@ -27,7 +27,7 @@
 <script>
 const AUD_PER_USD=1.5202; // 1 unit = A$1.5202 (operator order: A$ only everywhere)
 function audf(v,d){if(v==null||v===''||v==='—')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';var a=n*AUD_PER_USD;return (a<0?'−':'')+'A$'+Math.abs(a).toFixed(d==null?2:d);}
-function audText(s){s=String(s==null?'':s).replace(/A\$/g,'\u0001');s=s.replace(/([A-Za-z]?)\$(\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,''));if(!isFinite(n))return m;return (pre?pre+' ':'')+'A$'+(n*AUD_PER_USD).toFixed(suf?1:2)+suf;});return s.replace(/\u0001/g,'A$');}
+function audText(s){s=String(s==null?'':s).replace(/A\$/g,'\u0001');s=s.replace(/([A-Za-z]?)\$([-+\u2212]?\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,'').replace('\u2212','-'));if(!isFinite(n))return m;var v=n*AUD_PER_USD;return (pre?pre+' ':'')+'A$'+(v<0?'\u2212':'')+Math.abs(v).toFixed(suf?1:2)+suf;});return s.replace(/\u0001/g,'A$');}
 function audSweep(root){if(!root)return;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ns=[],n;while(n=w.nextNode()){var pe=n.parentElement;if(!pe||pe.closest('a.al,.al,input,textarea,select,code,pre'))continue;var v=n.nodeValue;if(v&&/\$\d/.test(v)&&v.indexOf('A$')<0)ns.push(n);}ns.forEach(function(n){n.nodeValue=audText(n.nodeValue);});}
 setInterval(function(){try{audSweep(document.body)}catch(e){}},4000);
 </script>
