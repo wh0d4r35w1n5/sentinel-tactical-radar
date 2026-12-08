@@ -40,6 +40,7 @@ import { shortFactors } from './short-factors.mjs';
 import { titanConfluence } from './titans.mjs';
 import { confluenceVerdict } from './confluence-gate.mjs';
 import './load-env.mjs'; // canonical .env loader (audit F2) — every env-reading script imports this
+import { admitDemoEntry, linkDemoEntry } from './demo-entry-journal.mjs'; // demo-only admission journal; live path never calls it
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const API_DIR = path.join(__dirname, '..', 'api');
@@ -5853,6 +5854,58 @@ let size = sizeFor(cm, o.symbol, notional, o.refEntry);
       const holdSide = o.direction === 'LONG' ? 'long' : 'short';
       const coid = `s${plan.ts}${o.symbol}`.slice(0, 38);
       const t0 = Date.now();
+      // Durable demo admission journal. Create the record at the first order
+      // send (maker limit or taker market), never after the fill. Live mode is
+      // hard-gated out; the module itself also refuses any non-demo-bybit lane.
+      let demoEntry = null;
+      let demoBrokerOrderId = null;
+      const journalAdmission = (orderKind, px, sz) => {
+        if (MODE !== 'demo') return null;
+        if (demoEntry) return demoEntry;
+        const intendedPx = Number.isFinite(+px) ? +px : +o.refEntry;
+        const intendedStop = o.setup && +o.absSl > 0
+          ? +o.absSl
+          : (Number.isFinite(+o.stopPct) ? intendedPx * (1 - sgn * (+o.stopPct / 100)) : null);
+        const intendedTarget = o.setup && Array.isArray(o.absTps) && o.absTps[0]?.px
+          ? +o.absTps[0].px
+          : (Number.isFinite(+o.targetPct) ? intendedPx * (1 + sgn * (+o.targetPct / 100)) : null);
+        demoEntry = admitDemoEntry({
+          lane: 'demo-bybit',
+          symbol: o.symbol,
+          side: o.direction,
+          strategy: o.strategy || null,
+          signalFamily: o.family || o.signalFamily || o.strategy || null,
+          setupType: o.setup ? (o.setupId || o.mode || 'operator-setup') : (o.strategy ? 'signal' : null),
+          setupId: o.setupId || null,
+          orderKind,
+          clientOid: coid,
+          entryPrice: intendedPx,
+          stopPrice: intendedStop,
+          targetPrice: intendedTarget,
+          size: sz,
+          notionalUsd: Number.isFinite(+sz) && Number.isFinite(intendedPx) ? +sz * intendedPx : null,
+          leverage: lev,
+          riskUsd: Number.isFinite(+o.stopPct) && Number.isFinite(+sz) && Number.isFinite(intendedPx)
+            ? +sz * intendedPx * (+o.stopPct / 100 + FEE_RT)
+            : null,
+          planTs: plan.ts,
+          score: Number.isFinite(+o.score) ? +o.score : null,
+          cell: canonicalCell(o.strategy, o.direction),
+          refEntry: Number.isFinite(+o.refEntry) ? +o.refEntry : null,
+        });
+        return demoEntry;
+      };
+      const journalLink = (kind, orderId, clientOid, status, filledPrice, filledSize) => {
+        if (!demoEntry || !orderId) return;
+        try {
+          linkDemoEntry(demoEntry.entryId, {
+            orderKind: kind, brokerOrderId: String(orderId), clientOid,
+            status, filledPrice, filledSize,
+          });
+        } catch (e) {
+          state.errors.push(`${o.symbol}: entry-journal link failed — ${e.message}`);
+        }
+      };
       try {
         await setIsolated(o.symbol);
         try {
@@ -5959,8 +6012,11 @@ let size = sizeFor(cm, o.symbol, notional, o.refEntry);
                 if (o.setup) makerMissed.add(o.symbol);
                 continue;
               }
+              journalAdmission('maker', pull, size);
               const lo = await limitOrder(o.symbol, sgn > 0 ? 'buy' : 'sell', size, round(pull, cm[o.symbol]?.pricePlace ?? 6), { clientOid: coid });
               const oid = String(lo?.orderId || '');
+              if (oid) demoBrokerOrderId = oid;
+              journalLink('maker', oid, coid, 'submitted');
               if (war && (o.pimp || o.crack) && oid) (war.orderMap ||= {})[coid] = oid;
               await new Promise((r) => setTimeout(r, 2500));
               const pending = verifyMaker && oid ? await pendingOrders(o.symbol).catch(() => null) : null;
@@ -6020,6 +6076,8 @@ let size = sizeFor(cm, o.symbol, notional, o.refEntry);
                     }
                     const lo2 = await limitOrder(o.symbol, sgn > 0 ? 'buy' : 'sell', needSize, round(touch2, cm[o.symbol]?.pricePlace ?? 6), { clientOid: (coid + 'r').slice(0, 38) }).catch(() => null);
                     const oid2 = String(lo2?.orderId || '');
+                    if (oid2) demoBrokerOrderId = oid2;
+                    journalLink('maker-requote', oid2, (coid + 'r').slice(0, 38), 'submitted');
                     if (war && (o.pimp || o.crack) && oid2) (war.orderMap ||= {})[(coid + 'r').slice(0, 38)] = oid2;
                     await new Promise((r) => setTimeout(r, 2000));
                     const pending2 = verifyMaker && oid2 ? await pendingOrders(o.symbol).catch(() => null) : null;
@@ -6094,7 +6152,10 @@ let size = sizeFor(cm, o.symbol, notional, o.refEntry);
             // down calls marketOrder(..., 'open') too; it is deliberately
             // exempt — it adds to an existing seat whose stop is already
             // placed, so it opens no new setup and adds no new loss geometry.
+            journalAdmission('taker', o.refEntry, needSize);
             const mo = await marketOrder(o.symbol, sgn > 0 ? 'buy' : 'sell', needSize, 'open', { clientOid: (coid + 'm').slice(0, 38) });
+            if (mo?.orderId) demoBrokerOrderId = String(mo.orderId);
+            journalLink('taker', mo?.orderId, (coid + 'm').slice(0, 38), 'submitted');
             if (war && (o.pimp || o.crack) && mo?.orderId) (war.orderMap ||= {})[(coid + 'm').slice(0, 38)] = String(mo.orderId);
             if (flatChase) {
               flatChaseDone = true;
@@ -6178,6 +6239,7 @@ let size = sizeFor(cm, o.symbol, notional, o.refEntry);
         } else {
           state.actions.push(`${o.symbol}: position not visible after 8s — protecting on intended size`);
         }
+        journalLink('fill', demoBrokerOrderId, coid, 'filled', fill, filledSize);
         // query failed silently (network blip) — proceed on intended size;
         // a confirmed zero-position is handled below when plans land on
         // nothing (exchange rejects with no-position errors, caught by the
