@@ -35,7 +35,7 @@ const parkStateNow = () => {
   if (!fs.existsSync(PARK_FILE)) return { parked: false, reason: null };
   const p = rd(PARK_FILE);
   if (p && typeof p === 'object' && p.parked === false) return { parked: false, reason: p.reason ?? null };
-  return { parked: true, reason: (p && typeof p === 'object' && p.reason) || 'park state unreadable \u2014 failing closed' };
+  return { parked: true, reason: (p && typeof p === 'object' && p.reason) || 'park state incomplete or unreadable \u2014 failing closed' };
 };
 
 const raw = String(process.argv[2] || '').toUpperCase().trim();
