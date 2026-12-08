@@ -27,7 +27,9 @@
 <script>
 const AUD_PER_USD=1.5202; // 1 unit = A$1.5202 (operator order: A$ only everywhere)
 function audf(v,d){if(v==null||v===''||v==='—')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';var a=n*AUD_PER_USD;return (a<0?'−':'')+'A$'+Math.abs(a).toFixed(d==null?2:d);}
-function audText(s){return String(s==null?'':s).replace(/([A-Za-z]?)\$(\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,''));if(!isFinite(n))return m;return (pre?pre+' ':'')+'A$'+(n*AUD_PER_USD).toFixed(suf?1:2)+suf;});}
+function audText(s){s=String(s==null?'':s).replace(/A\$/g,'\u0001');s=s.replace(/([A-Za-z]?)\$(\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,''));if(!isFinite(n))return m;return (pre?pre+' ':'')+'A$'+(n*AUD_PER_USD).toFixed(suf?1:2)+suf;});return s.replace(/\u0001/g,'A$');}
+function audSweep(root){if(!root)return;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ns=[],n;while(n=w.nextNode()){var pe=n.parentElement;if(!pe||pe.closest('a.al,.al,input,textarea,select,code,pre'))continue;var v=n.nodeValue;if(v&&/\$\d/.test(v)&&v.indexOf('A$')<0)ns.push(n);}ns.forEach(function(n){n.nodeValue=audText(n.nodeValue);});}
+setInterval(function(){try{audSweep(document.body)}catch(e){}},4000);
 </script>
 <script src="/sentinel-tactical-radar/live-feed.js" defer></script>
 <script src="/sentinel-tactical-radar/harmonics.js" defer></script>
@@ -1339,7 +1341,7 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
         // veto at range 92% explains itself without reading the scanner
         const rj=(src.rejects||[]).map(r=>`· <span class="sub">rejected</span> ${r.symbol} ${r.direction} <span class="sub">${(r.gates||[]).join(', ')}${r.rangePosition!=null?` · range ${Math.round(r.rangePosition*100)}%`:''}${r.changePct!=null?` · 24h ${r.changePct>=0?'+':''}${r.changePct}%`:''}</span>`);
         if((src.manualHoldStale||[]).length)rj.unshift(`· <span class="sub" style="color:var(--warn,#ffd166)">stale manual-hold on flat ${src.manualHoldStale.join(',')} — future entries on it go unmanaged</span>`);
-        $('liveActs').innerHTML=[...(src.actions||[]).map(a=>'· '+errTxt(a)),...rj,...(src.errors||[]).map(e=>'<span style="color:var(--red)">ERR '+errTxt(e)+'</span>')].join('<br>');
+        $('liveActs').innerHTML=[...(src.actions||[]).map(a=>'· '+audText(errTxt(a))),...rj,...(src.errors||[]).map(e=>'<span style="color:var(--red)">ERR '+audText(errTxt(e))+'</span>')].join('<br>');
 
         // ---- liquidation guard — per-position distance-to-liq ladder +
         // the trim history, straight from the guard's own api artifact
