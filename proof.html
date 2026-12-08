@@ -106,7 +106,7 @@ async function tick(){
     const tg=Object.entries(d.tags||{}).sort((a,b)=>(b[1].net||0)-(a[1].net||0));
     $('nep').textContent=tg.reduce((s,[,v])=>s+v.ep,0);
     const net=tg.reduce((s,[,v])=>s+(v.net||0),0);
-    $('net').textContent=(net>=0?'+':'')+'A$'+fmt(net*1.5202,2);$('net').className='v '+cls(net);
+    $('net').textContent=(net>=0?'+':'−')+'A$'+fmt(Math.abs(net)*1.5202,2);$('net').className='v '+cls(net);
     $('viol').textContent=(d.pos||[]).filter(p=>p.liqok===false).length;
     $('viol').className='v '+((d.pos||[]).some(p=>p.liqok===false)?'dn':'up');
     curve('eqc',(d.hist||[]).map(h=>[h[0],h[1]*r]));

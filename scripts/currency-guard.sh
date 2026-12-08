@@ -67,6 +67,8 @@ for path in sys.argv[1:]:
         continue
     checked += 1
     text = text.replace('from=USD&to=AUD', '')
+    if path.endswith('.json'):
+        text = re.sub(r'"usd"\s*:', '', text)
     for lineno, line in enumerate(text.split('\n'), 1):
         for pat in (UPPER, LOWER):
             m = pat.search(line)

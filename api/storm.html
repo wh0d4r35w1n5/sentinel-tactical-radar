@@ -139,7 +139,6 @@ async function refresh(){
     j(BASE+'liq-intel.json'), j(BASE+'wealth-live.json'), j(BASE+'forward-evidence.json'), j(BASE+'liq-ab.json'), j(BASE+'pimp-war.json'),
   ]);
   // FX — live public rate, graceful fallback
-  try{ const fx=await j('https://api.frankfurter.app/latest?from='+ISO_QUOTE+'&to=AUD'); if(fx?.rates?.AUD)aud=fx.rates.AUD; }catch{}
 
   const dot=$('dot'), ageEl=$('age');
   const ageSec = li?.ts ? (Date.now()-new Date(li.ts).getTime())/1000 : 1e9;
