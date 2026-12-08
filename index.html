@@ -27,6 +27,7 @@
 <script>
 const AUD_PER_USD=1.5202; // 1 unit = A$1.5202 (operator order: A$ only everywhere)
 function audf(v,d){if(v==null||v===''||v==='—')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';var a=n*AUD_PER_USD;return (a<0?'−':'')+'A$'+Math.abs(a).toFixed(d==null?2:d);}
+function audText(s){return String(s==null?'':s).replace(/([A-Za-z]?)\$(\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,''));if(!isFinite(n))return m;return (pre?pre+' ':'')+'A$'+(n*AUD_PER_USD).toFixed(suf?1:2)+suf;});}
 </script>
 <script src="/sentinel-tactical-radar/live-feed.js" defer></script>
 <script src="/sentinel-tactical-radar/harmonics.js" defer></script>
@@ -1705,10 +1706,10 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
       $('thPanel').style.display='block';
       const mc={WINNING:'var(--grn)',CALM:'var(--cyan)',WATCHING:'var(--vio)',BLEEDING:'var(--red)',FIXING:'var(--warn,#ffd166)'}[thR.mood]||'var(--mut)';
       $('thMood').innerHTML='<b style="color:'+mc+';letter-spacing:.15em;font-size:12px">&#9679; '+thR.mood+'</b>';
-      $('thHead').textContent=thR.headline;
+      $('thHead').textContent=audText(thR.headline);
       const tm=t=>{const s=Math.max(0,(Date.now()-t)/1e3);return s<90?Math.round(s)+'s ago':s<5400?Math.round(s/60)+'m ago':Math.round(s/3600)+'h ago'};
-      $('thNow').innerHTML=(thR.now||[]).map(t=>'<div class="thitem thnow"><span class="thic">'+esc(t.icon)+'</span><span class="thtx">'+esc(errTxt(t.text))+'</span></div>').join('');
-      $('thFeed').innerHTML=(thR.feed||[]).slice(0,12).map(t=>'<div class="thitem"><span class="thic">'+esc(t.icon)+'</span><span class="thtx">'+esc(errTxt(t.text))+'</span><span class="thtm">'+(t.ts?tm(t.ts):'')+'</span></div>').join('');
+      $('thNow').innerHTML=(thR.now||[]).map(t=>'<div class="thitem thnow"><span class="thic">'+esc(t.icon)+'</span><span class="thtx">'+esc(audText(errTxt(t.text)))+'</span></div>').join('');
+      $('thFeed').innerHTML=(thR.feed||[]).slice(0,12).map(t=>'<div class="thitem"><span class="thic">'+esc(t.icon)+'</span><span class="thtx">'+esc(audText(errTxt(t.text)))+'</span><span class="thtm">'+(t.ts?tm(t.ts):'')+'</span></div>').join('');
     }
     // ---- hypothesis engine: falsifiable claims, evidence-scored ----
     const stCol2={SUPPORTED:'var(--grn)',REFUTED:'var(--red)','EARLY SIGNAL':'var(--warn,#ffd166)',SUGGESTIVE:'var(--warn,#ffd166)',WEAKENING:'var(--red)',UNTESTED:'var(--mut)',MIXED:'var(--mut)'};
