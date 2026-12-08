@@ -328,6 +328,9 @@
 </div>
 <script src="/venue-alias.js"></script>
 <script>
+
+/* free-text from server feeds: any $amount becomes A$ at the pinned display rate */
+function audText(s){return String(s==null?'':s).replace(/([A-Za-z]?)\$(\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,''));if(!isFinite(n))return m;return (pre?pre+' ':'')+'A$'+(n*1.5202).toFixed(suf?1:2)+suf;});}
 // ---- instant-lane gate: ⚡ fills on a DEMO book — Bybit, or Bitget's :BG book ----
 // statusd publishes two catalogs and the board must agree with both:
 //   /instant-symbols.json — Bybit's demo perp catalog (what the lane can send)
@@ -782,7 +785,7 @@ function renderEdgeCands(d){
     }
     const dj=(String(c.dir||'').toUpperCase()==='LONG')||(!c.dir&&(c.score??0)>=0);
     const cblink=ieHref(c.sym,c.v);
-    cb.innerHTML+=`<div class="cand ie${_gate(c)?' gated':''}"><a class="cs" style="text-decoration:none;color:inherit" href="${cblink}" target="_blank" rel="noopener" title="${ieLinkTitle(c.sym,c.v)}">${c.sym.replace('USDT','')}</a>${momBar(c.mom5)}${c.note?`<span class="cnote" style="grid-column:2/4">↳ ${c.score!=null?'edge '+c.score.toFixed(1)+' · ':''}${c.dir||((c.score??0)>=0?'LONG':'SHORT')}${c.chase?' · no-chase':''} · ${c.note}${ieVenueLabel(c)}${c.sec?' · TradFi':''}</span>`:''}${(_gate(c)||(window.SENTINEL_PROXY||{})[String(c.sym||'').toUpperCase().trim()])?`<span class="cnote gatewhy" style="grid-column:2/4">↳ ${ieGateNote(c)}</span>`:''}${ieBtn(c.sym,dj?'buy':'sell',dj?'long':'short',false)}</div>`;
+    cb.innerHTML+=`<div class="cand ie${_gate(c)?' gated':''}"><a class="cs" style="text-decoration:none;color:inherit" href="${cblink}" target="_blank" rel="noopener" title="${ieLinkTitle(c.sym,c.v)}">${c.sym.replace('USDT','')}</a>${momBar(c.mom5)}${c.note?`<span class="cnote" style="grid-column:2/4">↳ ${c.score!=null?'edge '+c.score.toFixed(1)+' · ':''}${c.dir||((c.score??0)>=0?'LONG':'SHORT')}${c.chase?' · no-chase':''} · ${audText(c.note)}${ieVenueLabel(c)}${c.sec?' · TradFi':''}</span>`:''}${(_gate(c)||(window.SENTINEL_PROXY||{})[String(c.sym||'').toUpperCase().trim()])?`<span class="cnote gatewhy" style="grid-column:2/4">↳ ${ieGateNote(c)}</span>`:''}${ieBtn(c.sym,dj?'buy':'sell',dj?'long':'short',false)}</div>`;
   });
 }
 document.addEventListener('click',function(ev){
@@ -1128,7 +1131,7 @@ async function poll(){
     });
     // events
     const ev=document.getElementById('events');ev.innerHTML='';
-    (d.events||[]).forEach(e=>{ev.innerHTML+=`<div class="ev"><span class="t">${(e.match(/^\S+/)||[''])[0]}</span> <b>${e.slice(20)}</b></div>`});
+    (d.events||[]).forEach(e=>{ev.innerHTML+=`<div class="ev"><span class="t">${(e.match(/^\S+/)||[''])[0]}</span> <b>${audText(e.slice(20))}</b></div>`});
     if(!(d.events||[]).length)ev.innerHTML='<span class="chip">quiet</span>';
     // arms
     const arms=document.getElementById('arms');arms.innerHTML='';
