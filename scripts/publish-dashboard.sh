@@ -51,7 +51,11 @@ install_if_changed() {
 }
 
 install_if_changed "$WORK/dashboard.html" "$ROOT/dashboard.html"
-install_if_changed "$WORK/index.html" "$ROOT/index-radar-archive.html"
+if grep -q "SENTINEL TACTICAL RADAR" "$WORK/index.html" 2>/dev/null; then
+  install_if_changed "$WORK/index.html" "$ROOT/index-radar-archive.html"
+else
+  log "skip index-radar-archive.html: repo index.html is not the old radar design"
+fi
 install_if_changed "$WORK/profit-loop-panel.js" "$ROOT/profit-loop-panel.js"
 install_if_changed "$WORK/proof.html" "$ROOT/proof.html"
 install_if_changed "$WORK/business-plan.html" "$ROOT/business-plan.html"

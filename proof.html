@@ -114,8 +114,8 @@ async function tick(){
       `<tr><td style="color:var(--gold)">${t}${v.ep<20?'<span class="badge warn">n&lt;20</span>':''}</td>
        <td>${v.ep}</td><td>${v.wr}%</td><td>${v.wlb!=null?v.wlb+'%':'—'}</td>
        <td>${v.pf!=null?v.pf:'—'}</td>
-       <td class="${cls(v.exp)}">${v.exp>=0?'+':''}$${fmt(v.exp,3)}</td>
-       <td>${v.aw!=null?'$'+v.aw:'—'} / ${v.al!=null?'$'+v.al:'—'}</td>
+       <td class="${cls(v.exp)}">${v.exp>=0?'+':''}A$${fmt(v.exp*1.5202,3)}</td>
+       <td>${v.aw!=null?'A$'+fmt(v.aw*1.5202,2):'—'} / ${v.al!=null?'A$'+fmt(v.al*1.5202,2):'—'}</td>
        <td class="${cls(v.d)}">${v.d!=null?(v.d>=0?'+':'')+v.d+'pts':'—'}</td>
        <td class="${cls(v.net)}">${v.net>=0?'+':''}A$${fmt(v.net*1.5202,2)}</td></tr>`).join('')
       :'<tr><td colspan="9" style="color:var(--dim)">no closed episodes yet</td></tr>';
@@ -124,12 +124,12 @@ async function tick(){
       return `<tr><td style="color:var(--dim)">${t.toUTCString().slice(5,22)}</td>
         <td><a style="color:inherit;text-decoration:none" href="https://www.bitget.com/futures/usdt/${e.sym}" target="_blank" rel="noopener">${e.sym}</a></td>
         <td style="color:var(--gold)">${e.tag}</td><td>${Math.round(e.dur_s/60)}m</td><td>${e.legs}</td>
-        <td class="${cls(e.net)}">${e.net>=0?'+':''}$${fmt(e.net,3)}</td></tr>`}).join('')
+        <td class="${cls(e.net)}">${e.net>=0?'+':''}A$${fmt(e.net*1.5202,3)}</td></tr>`}).join('')
       :'<tr><td colspan="6" style="color:var(--dim)">none yet</td></tr>';
     $('pos').innerHTML=(d.pos||[]).length?(d.pos||[]).map(p=>
       `<tr><td><a style="color:inherit;text-decoration:none" href="https://www.bitget.com/futures/usdt/${p.sym}" target="_blank" rel="noopener">${p.sym}</a></td>
        <td>${p.side}</td><td>${p.entry||'—'}</td><td>${p.mark||'—'}</td>
-       <td class="${cls(p.upl)}">${p.upl!=null?(p.upl>=0?'+':'')+'$'+fmt(p.upl,3):'—'}</td>
+       <td class="${cls(p.upl)}">${p.upl!=null?(p.upl>=0?'+':'')+'A$'+fmt(p.upl*1.5202,3):'—'}</td>
        <td>${p.liqok==null?'—':p.liqok?'<span class="up">✓ above liq</span>':'<span class="dn">✗ VIOLATION</span>'} <span style="color:var(--dim)">SL ${p.stop_px||'—'}</span></td>
        <td style="color:var(--dim);font-size:11px">${p.reason||'—'} <b style="color:var(--gold)">${p.rtag||''}</b></td></tr>`).join('')
       :'<tr><td colspan="7" style="color:var(--dim)">flat — no open seats</td></tr>';

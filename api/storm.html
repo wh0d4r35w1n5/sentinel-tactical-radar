@@ -60,12 +60,12 @@
 
 <div class="grid g2" style="margin-top:12px">
   <div class="card">
-    <h3>Liquidations by symbol — 60m ($k) · longs vs shorts rekt</h3>
+    <h3>Liquidations by symbol — 60m (A$k) · longs vs shorts rekt</h3>
     <div id="liqbars"></div>
     <div class="note" id="liqNote"></div>
   </div>
   <div class="card">
-    <h3>Aggressor flow — 15m ($M)</h3>
+    <h3>Aggressor flow — 15m (A$M)</h3>
     <table id="flowTbl"><tr><th>Sym</th><th class="r">Taker buys</th><th class="r">Taker sells</th><th class="r">Net Δ</th></tr></table>
     <div class="note" id="cascadeNote"></div>
   </div>
@@ -129,7 +129,7 @@ function tick(){
   });
   if(!lanes.length){ctx.fillStyle='#5a6470';ctx.font=`${11*devicePixelRatio}px monospace`;ctx.fillText('waiting for tape…',10,30);}
   ctx.fillStyle='#5a6470';ctx.font=`${10*devicePixelRatio}px monospace`;ctx.textAlign='left';
-  ctx.fillText('aggressor order-flow, live tape — left drift = sell dominance · density ∝ $|Δ|',4,H-8*devicePixelRatio);
+  ctx.fillText('aggressor order-flow, live tape — left drift = sell dominance · density ∝ A$|Δ|',4,H-8*devicePixelRatio);
   requestAnimationFrame(tick);
 }
 tick();
@@ -166,19 +166,19 @@ async function refresh(){
     flow.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
     buildLanes(flow);
     $('stormNote').innerHTML = flow.length
-      ? `Heaviest tape: <b>${flow[0].sym} ${(flow[0].delta/1e6).toFixed(1)}M ${flow[0].delta<0?'sell':'buy'} Δ/15m</b> · left drift = sell dominance · density ∝ $|Δ|`
+      ? `Heaviest tape: <b>${flow[0].sym} ${(flow[0].delta/1e6).toFixed(1)}M ${flow[0].delta<0?'sell':'buy'} Δ/15m</b> · left drift = sell dominance · density ∝ A$|Δ|`
       : 'Tape quiet — no aggressor prints in window.';
     $('flowTbl').innerHTML='<tr><th>Sym</th><th class="r">Taker buys</th><th class="r">Taker sells</th><th class="r">Net Δ</th></tr>'+
-      flow.map(f=>`<tr><td>${f.sym}</td><td class="r">${fmtM(f.buy)}</td><td class="r">${fmtM(f.sell)}</td><td class="r flow ${f.delta<0?'neg':'pos'}">${(f.delta<0?'−':'+')+fmtM(Math.abs(f.delta))}</td></tr>`).join('');
+      flow.map(f=>`<tr><td>${f.sym}</td><td class="r">${fmtM(f.buy*aud)}</td><td class="r">${fmtM(f.sell*aud)}</td><td class="r flow ${f.delta<0?'neg':'pos'}">${(f.delta<0?'−':'+')+fmtM(Math.abs(f.delta)*aud)}</td></tr>`).join('');
     const g=li.global||{};const casc=g.cascade;
-    $('cascadeNote').innerHTML=`Global cascade: <b>${casc?casc.toUpperCase()+' $'+fmtM(g.cascadeUsd||0)+'/15m — GATES FIRING':'none — gates armed, not firing'}</b>`;
+    $('cascadeNote').innerHTML=`Global cascade: <b>${casc?casc.toUpperCase()+' A$'+fmtM((g.cascadeUsd||0)*aud)+'/15m — GATES FIRING':'none — gates armed, not firing'}</b>`;
     $('stormCard').className = casc ? 'card cascade-on' : 'card';
     $('stormTitle').textContent = casc ? `THE STORM — ${casc}-side cascade firing` : 'The Storm — aggressor order-flow, 15m window';
-    const lb=Object.entries(li.symbols||{}).map(([sym,c])=>({sym:sym.replace('USDT',''),L:(c.liq60m?.long||0)/1e3,S:(c.liq60m?.short||0)/1e3})).filter(r=>r.L+r.S>0.5).sort((a,b)=>(b.L+b.S)-(a.L+a.S)).slice(0,10);
+    const lb=Object.entries(li.symbols||{}).map(([sym,c])=>({sym:sym.replace('USDT',''),L:(c.liq60m?.long||0)*aud/1e3,S:(c.liq60m?.short||0)*aud/1e3})).filter(r=>r.L+r.S>0.5).sort((a,b)=>(b.L+b.S)-(a.L+a.S)).slice(0,10);
     const mx=Math.max(1,...lb.flatMap(r=>[r.L,r.S]));
     $('liqbars').innerHTML = lb.length ? lb.map(r=>
       `<div class="bar-row"><span class="sym">${r.sym}</span><div class="bar l" style="width:${(r.L/mx*55).toFixed(1)}%"></div><span class="num" style="color:var(--red)">${r.L.toFixed(1)}</span><div class="bar s" style="width:${(r.S/mx*55).toFixed(1)}%"></div><span class="num" style="color:var(--blue)">${r.S.toFixed(1)}</span></div>`).join('')
-      +'<div class="note">red=longs rekt · blue=shorts rekt · $k, 60m window</div>'
+      +'<div class="note">red=longs rekt · blue=shorts rekt · A$k, 60m window</div>'
       : '<div class="note">No prints in the last hour — calm tape.</div>';
     $('liqNote').textContent='Source: Bybit allLiquidation + OKX liquidation-orders';
   }

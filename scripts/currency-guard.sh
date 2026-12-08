@@ -22,6 +22,8 @@ FILES=(
   business-plan.html
   api/wealth-live.json
   api/profit-loop.json
+  api/dashboard-hot.json
+  api/live-ledger.json
   state/status.json
 )
 
