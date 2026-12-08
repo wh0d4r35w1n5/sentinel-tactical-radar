@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish SENTINEL dashboards from GitHub main (A$ guard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinel-infra/publish-dashboard.sh
+Nice=15
