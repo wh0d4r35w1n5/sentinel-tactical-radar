@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>LOGIC DRIVER — Neptune System</title>
+<style>
+:root{--bg:#05070c;--panel:#0b111b;--line:#1e2d42;--gold:#e8c46a;--cyan:#63e6ff;--text:#e9f2ff;--mut:#8ea4c1;--green:#7cf0b0;--dim:#33455c}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#0e2235 0,var(--bg) 55%);color:var(--text);font-family:'Segoe UI',Arial,sans-serif;line-height:1.45}
+.wrap{max-width:1280px;margin:0 auto;padding:0 22px}
+a{color:var(--gold)}
+header{border-bottom:1px solid var(--line);background:rgba(5,7,12,.9);position:sticky;top:0;z-index:5}
+.nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}
+.brand{font-weight:900;letter-spacing:.2em;font-size:12px;color:var(--cyan)}
+.brand span{color:var(--text);opacity:.7;font-weight:400}
+.nav .sp{margin-left:auto}
+.nav a.btn{font-size:10px;font-weight:800;letter-spacing:.1em;text-decoration:none;border:1px solid var(--line);border-radius:5px;padding:6px 10px;color:var(--gold)}
+.nav a.btn:hover{border-color:var(--gold)}
+.hero{padding:34px 0 12px}
+.kicker{font-size:10px;letter-spacing:.22em;color:var(--mut);text-transform:uppercase}
+h1{font-family:Georgia,serif;font-size:clamp(34px,6vw,62px);line-height:.96;margin:7px 0 10px;font-weight:400;letter-spacing:-.02em}
+h1 em{color:var(--gold);font-style:italic}
+.deck{max-width:960px;color:var(--mut);font-size:15px}
+.livebar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:14px 0 0;font-size:10px;letter-spacing:.06em;color:var(--mut)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);display:inline-block;margin-right:5px}
+.dot.bad{background:#ff7a7a;box-shadow:0 0 10px #ff7a7a}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:16px;margin:18px 0}
+.panel{border:1px solid var(--line);background:var(--panel);padding:15px 16px}
+.panel h2{font-family:Georgia,serif;font-size:20px;margin:0 0 3px;font-weight:400}
+.panel .sub{font-size:11px;color:var(--mut);margin-bottom:12px}
+.full{grid-column:1/-1}
+.pulse{display:flex;gap:14px;flex-wrap:wrap;align-items:stretch}
+.map{position:relative;flex:1 1 560px;min-height:310px;border:1px solid #172536;background:radial-gradient(circle at 55% 40%,#0c1a26,#071018);overflow:hidden}
+.map::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(99,230,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(99,230,255,.05) 1px,transparent 1px);background-size:34px 34px;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);border:0;background:transparent;color:var(--text);cursor:pointer;text-align:center;width:132px;padding:0}
+.node .orb{width:42px;height:42px;margin:0 auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#06121c;background:var(--cyan);opacity:calc(.28 + var(--w) / 100 * .72);box-shadow:0 0 calc(6px + var(--w) / 100 * 30px) rgba(99,230,255,calc(.10 + var(--w) / 100 * .7));transition:opacity .6s ease,box-shadow .6s ease,outline-color .6s ease}
+.node[data-zero="1"] .orb{background:#33455c;color:#8ea4c1;opacity:.45;box-shadow:none}
+.node.active .orb{outline:2px solid var(--gold);outline-offset:5px}
+.node .nlabel{font-size:10px;font-weight:700;letter-spacing:.03em;line-height:1.2}
+.node .nw{font-family:'Cascadia Code',Consolas,monospace;font-size:11px;color:var(--cyan);margin-top:2px}
+.node[data-zero="1"] .nw{color:#b4864d}
+.node .nz{font-size:8px;color:var(--mut);letter-spacing:.05em;text-transform:uppercase}
+.n1{left:18%;top:28%}.n2{left:48%;top:18%}.n3{left:78%;top:30%}.n4{left:25%;top:66%}.n5{left:55%;top:58%}.n6{left:82%;top:71%}.n7{left:42%;top:88%}
+.ringbox{width:240px;flex:0 0 240px;border:1px solid #172536;background:#071018;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:15px;text-align:center}
+.ring{width:150px;height:150px;border-radius:50%;border:2px solid #1e4052;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 30px rgba(99,230,255,.08)}
+.ring::before{content:'';position:absolute;inset:-7px;border-radius:50%;border:1px dashed rgba(99,230,255,.35)}
+.ring .rv{font-family:'Cascadia Code',Consolas,monospace;font-size:28px;color:var(--cyan)}
+.ring .rk{font-size:8px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+.ringbox .who{font-family:Georgia,serif;font-size:18px;margin-top:12px;line-height:1.15}
+.ringbox .meta{font-size:10px;color:var(--mut);margin-top:4px}
+.bars{display:flex;flex-direction:column;gap:11px}
+.bar .btop{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px}
+.bar .btop b{color:var(--cyan);letter-spacing:.04em}
+.bar .btop span{color:var(--mut);font-family:'Cascadia Code',Consolas,monospace}
+.bar .track{height:9px;background:#0a1420;border:1px solid #18283a;overflow:hidden}
+.bar .fill{height:100%;background:linear-gradient(90deg,#1f7f9b,#63e6ff);width:0%;transition:width .6s ease}
+.bar.zero .fill{background:#33455c}
+.bar .bbooks{font-size:9px;color:var(--mut);margin-top:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.bcard{border:1px solid #1b2b3d;background:#071018;padding:8px;cursor:pointer;text-align:left;color:var(--text);font-family:inherit;display:flex;gap:8px;align-items:center}
+.bcard:hover{border-color:var(--cyan)}
+.bcard img{width:34px;height:48px;object-fit:cover;background:#12202d;flex:0 0 34px}
+.bcard .bt{font-size:10px;font-weight:700;line-height:1.2}
+.bcard .bm{font-size:8px;color:var(--mut);margin-top:2px}
+.bcard .bw{font-family:'Cascadia Code',Consolas,monospace;font-size:10px;color:var(--cyan);margin-top:2px}
+.detail{border:1px solid #1b2b3d;background:#071018;padding:12px;margin-top:10px;min-height:120px}
+.detail .dh{display:flex;gap:12px;align-items:flex-start}
+.detail img{width:70px;height:100px;object-fit:cover;background:#12202d}
+.detail h3{font-family:Georgia,serif;font-size:19px;margin:0 0 2px;font-weight:400}
+.detail .da{font-size:10px;color:var(--gold)}
+.detail p{font-size:11px;color:var(--mut);margin:6px 0}
+.detail .db{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}
+.detail .db a{font-size:10px;font-weight:800;letter-spacing:.08em;border:1px solid var(--gold);padding:5px 8px;text-decoration:none}
+.detail .db span{font-size:9px;color:var(--mut);align-self:center}
+.foot{border-top:1px solid var(--line);margin-top:20px;padding:16px 0 34px;color:var(--mut);font-size:11px}
+.foot b{color:var(--text)}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.ringbox{width:100%;flex:1 1 100%}.map{min-height:420px}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand">◈ SENTINEL <span>/ LOGIC DRIVER</span></div>
+  <span class="sp"></span>
+  <a class="btn" href="bookshelf.html">BOOK SHELF</a>
+  <a class="btn" href="index-radar-archive.html">← OLD RADAR</a>
+  <a class="btn" href="dashboard.html">LIVE BOARD</a>
+  <a class="btn" href="business-plan.html">BUSINESS PLAN</a>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <div class="kicker">Neptune System · live book weights · seven books</div>
+    <h1>The books <em>steer.</em></h1>
+    <p class="deck">Every node is one registry book. Its brightness is the live influence weight from <span class="mono" style="font-family:'Cascadia Code',monospace;color:var(--text)">/api/health.json → scanner.logicDrivers</span>. A zero shows zero and reads “not yet driving”. This page does not compute a second opinion.</p>
+    <div class="livebar"><span><span class="dot" id="feedDot"></span><span id="feedState">waiting for /api/health.json…</span></span><span id="feedAt"></span><span>weights: scanner.logicDrivers</span></div>
+  </section>
+  <section class="grid">
+    <div class="panel pulse">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><div><h2>Book Pulse Map</h2><div class="sub">one node per book; brighter = higher live weight</div></div></div>
+      <div class="map" id="pulseMap"><button class="node n1" data-book="tharp" data-zero="1" style="--w:0" title="Super Trader — waiting"><div class="orb">1</div><div class="nlabel">Tharp</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n2" data-book="murphy" data-zero="1" style="--w:0" title="Technical Analysis of the Financial Markets — waiting"><div class="orb">2</div><div class="nlabel">Murphy TA</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n3" data-book="pape" data-zero="1" style="--w:0" title="The Barefoot Investor — waiting"><div class="orb">3</div><div class="nlabel">Barefoot</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n4" data-book="bulkowski" data-zero="1" style="--w:0" title="Encyclopedia of Chart Patterns, Third Edition — waiting"><div class="orb">4</div><div class="nlabel">Bulkowski</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n5" data-book="kiyosaki" data-zero="1" style="--w:0" title="Rich Dad Poor Dad — waiting"><div class="orb">5</div><div class="nlabel">Rich Dad</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n6" data-book="hill" data-zero="1" style="--w:0" title="Think and Grow Rich — waiting"><div class="orb">6</div><div class="nlabel">Hill</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n7" data-book="clason" data-zero="1" style="--w:0" title="The Richest Man in Babylon — waiting"><div class="orb">7</div><div class="nlabel">Babylon</div><div class="nw">—</div><div class="nz">waiting</div></button></div>
+      <div class="ringbox"><div class="ring"><div><div class="rv" id="activeWeight">—</div><div class="rk">weight</div></div></div><div class="who" id="activeName">Waiting for feed</div><div class="meta" id="activeMeta">active logic driver</div></div>
+    </div>
+    <div class="panel">
+      <h2>Module Affinity Bars</h2><div class="sub">sum of the feed's book weights for each registry module</div>
+      <div class="bars" id="moduleBars"><div class="bar zero"><div class="btop"><b>VaultKit</b><span>—</span></div><div class="track"><div class="fill" style="width:0%"></div></div><div class="bbooks">Financial principles codex · Kiyosaki + Pape</div></div>
+<div class="bar zero"><div class="btop"><b>Signal Engine</b><span>—</span></div><div class="track"><div class="fill" style="width:0%"></div></div><div class="bbooks">Pattern anticipation logic · Bulkowski + Murphy</div></div>
+<div class="bar zero"><div class="btop"><b>SMA Core</b><span>—</span></div><div class="track"><div class="fill" style="width:0%"></div></div><div class="bbooks">Confidence strategy loop · Hill + Tharp</div></div>
+<div class="bar zero"><div class="btop"><b>PhantomUI</b><span>—</span></div><div class="track"><div class="fill" style="width:0%"></div></div><div class="bbooks">Wealth visualisation routines · Clason + Kiyosaki</div></div>
+<div class="bar zero"><div class="btop"><b>TradeScanner</b><span>—</span></div><div class="track"><div class="fill" style="width:0%"></div></div><div class="bbooks">ROI validation signal map · Murphy + Tharp</div></div></div>
+    </div>
+    <div class="panel full">
+      <h2>Book Summary Tap Zones</h2><div class="sub">tap a book for its summary, module and A$ buy link</div>
+      <div class="cards" id="summaryCards"><button class="bcard" data-book="tharp" title="Super Trader"><img src="https://www.booktopia.com.au/covers/big/9780071749084/1235/super-trader-expanded-edition.jpg" alt="Super Trader" onerror="this.style.visibility='hidden'"><div><div class="bt">Tharp</div><div class="bm">SMA Core · TradeScanner</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="murphy" title="Technical Analysis of the Financial Markets"><img src="https://covers.openlibrary.org/b/id/460585-L.jpg" alt="Technical Analysis of the Financial Markets" onerror="this.style.visibility='hidden'"><div><div class="bt">Murphy TA</div><div class="bm">Signal Engine · TradeScanner</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="pape" title="The Barefoot Investor"><img src="https://www.booktopia.com.au/covers/big/9780730397533/7411/the-barefoot-investor.jpg" alt="The Barefoot Investor" onerror="this.style.visibility='hidden'"><div><div class="bt">Barefoot</div><div class="bm">VaultKit</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="bulkowski" title="Encyclopedia of Chart Patterns, Third Edition"><img src="https://www.booktopia.com.au/covers/big/9781119739685/7146/encyclopedia-of-chart-patterns.jpg" alt="Encyclopedia of Chart Patterns, Third Edition" onerror="this.style.visibility='hidden'"><div><div class="bt">Bulkowski</div><div class="bm">Signal Engine</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="kiyosaki" title="Rich Dad Poor Dad"><img src="https://www.booktopia.com.au/covers/big/9781612681139/7616/rich-dad-poor-dad.jpg" alt="Rich Dad Poor Dad" onerror="this.style.visibility='hidden'"><div><div class="bt">Rich Dad</div><div class="bm">VaultKit · PhantomUI</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="hill" title="Think and Grow Rich"><img src="https://www.booktopia.com.au/covers/big/9781906465599/8944/think-and-grow-rich.jpg" alt="Think and Grow Rich" onerror="this.style.visibility='hidden'"><div><div class="bt">Hill</div><div class="bm">SMA Core</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="clason" title="The Richest Man in Babylon"><img src="https://www.booktopia.com.au/covers/big/9780451205360/4147/the-richest-man-in-babylon.jpg" alt="The Richest Man in Babylon" onerror="this.style.visibility='hidden'"><div><div class="bt">Babylon</div><div class="bm">PhantomUI</div><div class="bw">—</div></div></button></div>
+      <div class="detail" id="detail"><div style="font-size:11px;color:var(--mut)">Tap a book above. The detail uses the same registry text as the shelf.</div></div>
+    </div>
+  </section>
+  <div class="foot"><b>Source:</b> <span class="mono" style="font-family:'Cascadia Code',monospace">/api/health.json</span> → <span class="mono" style="font-family:'Cascadia Code',monospace">scanner.logicDrivers.weights / dominant</span>. Module bars are the sum of the module's two book weights. A zero book is not given a fake pulse. The page refreshes every 15 seconds. <b>Private:</b> this page is behind the SENTINEL gate.</div>
+</main>
+<script>
+var BOOKS=[{"id": "tharp", "n": 1, "title": "Super Trader", "author": "Dr. Van K. Tharp", "registry": "Trade psychology loops; risk sizing logic; adaptive signal rules", "modules": ["SMA Core", "TradeScanner"], "cover": "https://www.booktopia.com.au/covers/big/9780071749084/1235/super-trader-expanded-edition.jpg", "buy": "https://www.booktopia.com.au/super-trader-expanded-edition-van-k-tharp/book/9780071749084.html", "store": "Booktopia", "price": "A$40.75", "short": "Tharp", "strategies": ["Momentum Breakdown"]}, {"id": "murphy", "n": 2, "title": "Technical Analysis of the Financial Markets", "author": "John J. Murphy", "registry": "Pattern recognition engine; trigger mapping; historical indicator overlay", "modules": ["Signal Engine", "TradeScanner"], "cover": "https://covers.openlibrary.org/b/id/460585-L.jpg", "buy": "https://www.amazon.com.au/Technical-Analysis-Financial-Markets-Comprehensive/dp/0735200661", "store": "Amazon AU", "price": "A$50.00", "short": "Murphy TA", "strategies": ["Breakout Continuation"]}, {"id": "pape", "n": 3, "title": "The Barefoot Investor", "author": "Scott Pape", "registry": "Budget allocation scheduler; cashflow diagram composer; fiscal safety net", "modules": ["VaultKit"], "cover": "https://www.booktopia.com.au/covers/big/9780730397533/7411/the-barefoot-investor.jpg", "buy": "https://www.booktopia.com.au/the-barefoot-investor-scott-pape/book/9780730397533.html", "store": "Booktopia", "price": "A$19.00", "short": "Barefoot", "strategies": []}, {"id": "bulkowski", "n": 4, "title": "Encyclopedia of Chart Patterns, Third Edition", "author": "Thomas Bulkowski", "registry": "Pattern validation tool; anomaly detection module; heatmap visualisation system", "modules": ["Signal Engine"], "cover": "https://www.booktopia.com.au/covers/big/9781119739685/7146/encyclopedia-of-chart-patterns.jpg", "buy": "https://www.booktopia.com.au/encyclopedia-of-chart-patterns-thomas-n-bulkowski/book/9781119739685.html", "store": "Booktopia", "price": "A$274.75", "short": "Bulkowski", "strategies": ["Volume Surge", "Oversold Reversal", "Key Level SFP"]}, {"id": "kiyosaki", "n": 5, "title": "Rich Dad Poor Dad", "author": "Robert Kiyosaki", "registry": "Asset acquisition mapping; PnL retention logic; long-term loop construction", "modules": ["VaultKit", "PhantomUI"], "cover": "https://www.booktopia.com.au/covers/big/9781612681139/7616/rich-dad-poor-dad.jpg", "buy": "https://www.booktopia.com.au/rich-dad-poor-dad-robert-t-kiyosaki/book/9781612681139.html", "store": "Booktopia", "price": "A$12.00", "short": "Rich Dad", "strategies": []}, {"id": "hill", "n": 6, "title": "Think and Grow Rich", "author": "Napoleon Hill", "registry": "Confidence amplifier; SMA bias infusion; decision stacking sequence", "modules": ["SMA Core"], "cover": "https://www.booktopia.com.au/covers/big/9781906465599/8944/think-and-grow-rich.jpg", "buy": "https://www.booktopia.com.au/think-and-grow-rich-napoleon-hill/book/9781906465599.html", "store": "Booktopia", "price": "A$22.99", "short": "Hill", "strategies": ["Momentum Confluence", "Momentum Ignition"]}, {"id": "clason", "n": 7, "title": "The Richest Man in Babylon", "author": "George S. Clason", "registry": "PhantomUI resource routing; savings compounding schema; legacy engine primer", "modules": ["PhantomUI"], "cover": "https://www.booktopia.com.au/covers/big/9780451205360/4147/the-richest-man-in-babylon.jpg", "buy": "https://www.booktopia.com.au/the-richest-man-in-babylon-george-s-clason/book/9780451205360.html", "store": "Booktopia", "price": "A$15.99", "short": "Babylon", "strategies": []}];
+var MODULES=[{"name": "VaultKit", "role": "Financial principles codex", "books": ["kiyosaki", "pape"]}, {"name": "Signal Engine", "role": "Pattern anticipation logic", "books": ["bulkowski", "murphy"]}, {"name": "SMA Core", "role": "Confidence strategy loop", "books": ["hill", "tharp"]}, {"name": "PhantomUI", "role": "Wealth visualisation routines", "books": ["clason", "kiyosaki"]}, {"name": "TradeScanner", "role": "ROI validation signal map", "books": ["murphy", "tharp"]}];
+var STRATS=[{"name": "Breakout Continuation", "book": "murphy", "module": "Signal Engine", "d": "trade in the direction of the established trend when price confirms at range extremes — the continuation doctrine"}, {"name": "Volume Surge", "book": "bulkowski", "module": "Signal Engine", "d": "statistical pattern validation: volume expansion preceding price resolution is the highest-conviction tell"}, {"name": "Momentum Breakdown", "book": "tharp", "module": "SMA Core", "d": "cut losses fast when the thesis breaks; expectancy is built from asymmetric R-multiples, not win rate"}, {"name": "Oversold Reversal", "book": "bulkowski", "module": "Signal Engine", "d": "mean-reversion at statistical extremes — exhaustion readings precede snap-back moves"}, {"name": "Momentum Confluence", "book": "hill", "module": "SMA Core", "d": "decision stacking: conviction compounds when independent factors agree on one direction"}, {"name": "Key Level SFP", "book": "bulkowski", "module": "Signal Engine", "d": "swing-failure at a major key level — the sweep that fails to hold is the highest-quality reversal tell in the registry"}, {"name": "Elliott W5 Short", "book": null, "module": "Signal Engine", "src": "Elliott Wave Principle — R.N. Elliott / A.J. Frost / Robert R. Prechter Jr. (method source)", "d": "terminal fifth-wave exhaustion — measure the impulse, short the measured completion of wave 5"}, {"name": "Elliott W5 Bottom", "book": null, "module": "Signal Engine", "src": "Elliott Wave Principle — R.N. Elliott / A.J. Frost / Robert R. Prechter Jr. (method source)", "d": "fifth-wave capitulation completion — the mirror of the top-short, applied to terminal downside impulses"}, {"name": "Wyckoff Spring", "book": null, "module": "Signal Engine", "src": "Wyckoff method — Richard D. Wyckoff (method source)", "d": "phase-C false breakdown of the trading range closing back inside — the terminal shakeout before markup"}, {"name": "Wyckoff JTC", "book": null, "module": "Signal Engine", "src": "Wyckoff method — Richard D. Wyckoff (method source)", "d": "jump across the creek — phase-D decisive close over range resistance on spread and volume, the sign-of-strength release"}, {"name": "Wyckoff Upthrust", "book": null, "module": "Signal Engine", "src": "Wyckoff method — Richard D. Wyckoff (method source)", "d": "phase-C false break of range resistance rejected back inside — distribution footprint, longs are trapped fuel"}, {"name": "Wyckoff Ice Break", "book": null, "module": "Signal Engine", "src": "Wyckoff method — Richard D. Wyckoff (method source)", "d": "phase-D fall-through-the-ice — decisive close under range support on volume, the markdown release"}, {"name": "SMC CHoCH", "book": null, "module": "Signal Engine", "src": "Smart Money Concepts — LuxAlgo (method source)", "d": "change of character — a counter-trend close through the last swing, the earliest reversal footprint"}, {"name": "SMC BOS", "book": null, "module": "Signal Engine", "src": "Smart Money Concepts — LuxAlgo (method source)", "d": "break of structure — trend-aligned close beyond the last swing, confirming continuation"}, {"name": "PA Quartile", "book": null, "module": "Signal Engine", "src": "Smart Money Concepts — LuxAlgo (method source)", "d": "EQ-level price action — candle quartiles (25/50/75%) gate who controls the auction and where the mean sits"}, {"name": "Momentum Ignition", "book": "hill", "module": "SMA Core", "d": "consecutive-body expansion after compression — the decisive first thrust, committed to without hesitation"}, {"name": "VWAP Reversion", "book": null, "module": "TradeScanner", "src": "Session VWAP doctrine (method source)", "d": "price is tethered to VWAP — extreme deviations revert; mechanical, repeatable process over prediction"}, {"name": "Liquidity Sweep", "book": null, "module": "Signal Engine", "src": "Trade Travel Chill — Annii Snelleksz (method source)", "d": "stops rest above equal highs and below equal lows — the pool is raided, the sweep fails to hold, and the draw becomes the opposing liquidity. Premium/discount gates which side is allowed to fire"}];
+var state={ok:false,weights:{},dominant:null,at:null,err:null};
+function weight(id){return Number(state.weights[id]||0);}
+function labelZero(w){return w>0?'live weight':'not yet driving';}
+function nodeHtml(b){
+  var w=weight(b.id), z=w>0?0:1;
+  return '<button class="node n'+b.n+'" data-book="'+b.id+'" data-zero="'+z+'" style="--w:'+w+'" title="'+b.title+' — '+w+'"><div class="orb">'+b.n+'</div><div class="nlabel">'+b.short+'</div><div class="nw">'+(state.ok?w:'—')+'</div><div class="nz">'+(state.ok?labelZero(w):'waiting')+'</div></button>';
+}
+function render(){
+  var maxW=1; BOOKS.forEach(function(b){maxW=Math.max(maxW,weight(b.id));});
+  document.getElementById('pulseMap').innerHTML=BOOKS.map(nodeHtml).join('');
+  var active=state.ok?BOOKS.find(function(b){return b.id===state.dominant && weight(b.id)>0;}):null;
+  var aw=active?weight(active.id):0;
+  document.getElementById('activeWeight').textContent=active?aw:'—';
+  document.getElementById('activeName').textContent=active?active.title:(state.ok?'No active driver':'Waiting for feed');
+  document.getElementById('activeMeta').textContent=active?('steering now · '+active.author):(state.ok?'the feed has no positive dominant':'active logic driver');
+  var ring=document.querySelector('.ring'); if(ring) ring.style.boxShadow=active?'0 0 '+(20+aw)+'px rgba(99,230,255,.25)':'0 0 30px rgba(99,230,255,.08)';
+  var maxM=1;
+  MODULES.forEach(function(m){var s=m.books.reduce(function(a,id){return a+weight(id);},0); maxM=Math.max(maxM,s);});
+  document.getElementById('moduleBars').innerHTML=MODULES.map(function(m){
+    var s=m.books.reduce(function(a,id){return a+weight(id);},0);
+    var pct=state.ok?(s/maxM*100):0;
+    return '<div class="bar '+(s<=0?'zero':'')+'"><div class="btop"><b>'+m.name+'</b><span>'+(state.ok?s:'—')+'</span></div><div class="track"><div class="fill" style="width:'+pct.toFixed(1)+'%"></div></div><div class="bbooks">'+m.role+' · '+m.books.map(function(id){return BOOKS.find(function(b){return b.id===id;}).short;}).join(' + ')+'</div></div>';
+  }).join('');
+  document.getElementById('summaryCards').innerHTML=BOOKS.map(function(b){
+    var w=weight(b.id);
+    return '<button class="bcard" data-book="'+b.id+'" title="'+b.title+'"><img src="'+b.cover+'" alt="'+b.title+'" onerror="this.style.visibility=\'hidden\'"><div><div class="bt">'+b.short+'</div><div class="bm">'+b.modules.join(' · ')+'</div><div class="bw">'+(state.ok?w:'—')+'</div></div></button>';
+  }).join('');
+  paint();
+}
+function paint(){
+  var id=document.getElementById('detail').getAttribute('data-book');
+  if(id) showBook(id);
+}
+function showBook(id){
+  var b=BOOKS.find(function(x){return x.id===id;}); if(!b) return;
+  var w=weight(b.id);
+  var st=STRATS.filter(function(s){return s.book===id;});
+  var d=document.getElementById('detail'); d.setAttribute('data-book',id);
+  d.innerHTML='<div class="dh"><img src="'+b.cover+'" alt="'+b.title+'" onerror="this.style.visibility=\'hidden\'"><div><h3>'+b.title+'</h3><div class="da">'+b.author+' · '+b.price+' at '+b.store+'</div><p>'+b.registry+'</p><p><b>Modules:</b> '+b.modules.join(' · ')+'<br><b>Live weight:</b> '+(state.ok?w+' ('+labelZero(w)+')':'feed unavailable')+'<br><b>Strategy tags:</b> '+(st.length?st.map(function(s){return s.name;}).join(', '):'none in the old 18')+'</p><div class="db"><a href="'+b.buy+'" target="_blank" rel="noopener">BUY AT '+b.store.toUpperCase()+' ↗</a><span>real edition · A$</span></div></div></div>';
+}
+document.addEventListener('click',function(e){
+  var n=e.target.closest('[data-book]'); if(n) showBook(n.getAttribute('data-book'));
+});
+function load(){
+  fetch('/api/health.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(d){
+    var s=d.scanner||{}, ld=s.logicDrivers||null;
+    if(!ld||!ld.weights) throw new Error('no scanner.logicDrivers.weights');
+    state.ok=true; state.err=null; state.weights=ld.weights; state.dominant=ld.dominant||null; state.at=s.at||null;
+    document.getElementById('feedDot').className='dot';
+    document.getElementById('feedState').textContent='live · scanner.logicDrivers';
+    document.getElementById('feedAt').textContent=state.at?('scanner at '+state.at):'';
+    render();
+  }).catch(function(err){
+    state.ok=false; state.err=String(err.message||err); state.weights={}; state.dominant=null;
+    document.getElementById('feedDot').className='dot bad';
+    document.getElementById('feedState').textContent='feed unavailable — no weights shown';
+    document.getElementById('feedAt').textContent='';
+    render();
+  });
+}
+load(); setInterval(load,15000);
+</script>
+</body>
+</html>

@@ -1,300 +1,336 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOOK SHELF — 9 cards, 18 strategies</title>
+<meta name="robots" content="noindex,nofollow">
+<title>BOOK SHELF — 7 books, 18 tags</title>
 <style>
 :root{--bg:#0b0a08;--panel:#14110c;--line:#3a3020;--gold:#e8c46a;--cream:#f2e7cc;--mut:#a59478;--red:#ff7a7a;--green:#74d99f;--blue:#7fd7ff}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 20% 0%,#211a10 0,var(--bg) 55%);color:var(--cream);font-family:Georgia,'Times New Roman',serif;line-height:1.55}
-.wrap{max-width:1260px;margin:0 auto;padding:0 22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
 a{color:var(--gold)}
 header{border-bottom:1px solid var(--line);background:rgba(11,10,8,.94);position:sticky;top:0;z-index:5}
-.nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0}
-.brand{font-family:'Segoe UI',Arial,sans-serif;font-weight:900;letter-spacing:.22em;font-size:12px;color:var(--gold)}
+.nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}
+.brand{font-family:'Segoe UI',Arial,sans-serif;font-weight:900;letter-spacing:.2em;font-size:12px;color:var(--gold)}
 .brand span{color:var(--cream);opacity:.75;font-weight:400}
 .nav .sp{margin-left:auto}
-.nav a.btn{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;font-weight:800;letter-spacing:.12em;text-decoration:none;border:1px solid var(--line);border-radius:5px;padding:6px 11px;color:var(--gold)}
+.nav a.btn{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;font-weight:800;letter-spacing:.1em;text-decoration:none;border:1px solid var(--line);border-radius:5px;padding:6px 10px;color:var(--gold)}
 .nav a.btn:hover{border-color:var(--gold)}
-.hero{padding:46px 0 26px;border-bottom:1px solid var(--line)}
-.kicker{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;letter-spacing:.24em;color:var(--mut);text-transform:uppercase}
-h1{font-size:clamp(38px,7vw,74px);line-height:.96;margin:8px 0 12px;color:var(--cream);font-weight:400;letter-spacing:-.02em}
+.hero{padding:42px 0 22px;border-bottom:1px solid var(--line)}
+.kicker{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;letter-spacing:.22em;color:var(--mut);text-transform:uppercase}
+h1{font-size:clamp(34px,6vw,64px);line-height:.96;margin:8px 0 12px;font-weight:400;letter-spacing:-.02em}
 h1 em{color:var(--gold);font-style:italic}
-.deck{max-width:900px;color:var(--mut);font-size:17px}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:24px 0 4px}
-.metric{border:1px solid var(--line);background:var(--panel);padding:12px 14px}
-.metric .v{font-family:'Segoe UI',Arial,sans-serif;font-size:26px;font-weight:800;color:var(--gold)}
-.metric .k{font-family:'Segoe UI',Arial,sans-serif;font-size:9px;letter-spacing:.15em;color:var(--mut);text-transform:uppercase}
+.deck{max-width:900px;color:var(--mut);font-size:16px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0 4px}
+.metric{border:1px solid var(--line);background:var(--panel);padding:11px 13px}
+.metric .v{font-family:'Segoe UI',Arial,sans-serif;font-size:25px;font-weight:800;color:var(--gold)}
+.metric .k{font-family:'Segoe UI',Arial,sans-serif;font-size:9px;letter-spacing:.13em;color:var(--mut);text-transform:uppercase}
 .metric .s{font-size:12px;color:var(--mut)}
-.note{border-left:3px solid var(--gold);padding:10px 0 10px 16px;margin:22px 0;color:var(--cream);background:rgba(232,196,106,.05)}
+.note{border-left:3px solid var(--gold);padding:10px 0 10px 15px;margin:20px 0;color:var(--cream);background:rgba(232,196,106,.05)}
 .note b{color:var(--gold)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px;padding:26px 0}
-.book-card{display:grid;grid-template-columns:120px minmax(0,1fr);background:var(--panel);border:1px solid var(--line);min-height:100%}
-.cover{position:relative;background:#211a10;border-right:1px solid var(--line);min-height:230px;overflow:hidden}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:18px;padding:24px 0}
+.book-card{display:grid;grid-template-columns:118px minmax(0,1fr);background:var(--panel);border:1px solid var(--line)}
+.cover{position:relative;background:#211a10;border-right:1px solid var(--line);min-height:250px;overflow:hidden}
 .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.cover .spine{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:14px 11px;background:linear-gradient(160deg,#2b2216,#16110b);color:var(--cream);font-family:'Segoe UI',Arial,sans-serif}
-.cover .spine b{font-size:14px;line-height:1.2}
-.cover .spine span{font-size:10px;color:var(--mut);line-height:1.35}
-.cover.noimg .spine{display:flex}
-.body{padding:15px 16px 14px;display:flex;flex-direction:column;min-width:0}
+.cover .spine{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:13px 10px;background:linear-gradient(160deg,#2b2216,#16110b);color:var(--cream);font-family:'Segoe UI',Arial,sans-serif}
+.cover .spine b{font-size:13px;line-height:1.2}
+.cover .spine span{font-size:10px;color:var(--mut);line-height:1.3}
+.body{padding:14px 15px 13px;display:flex;flex-direction:column;min-width:0}
 .topline{display:flex;justify-content:space-between;gap:8px;align-items:center;font-family:'Segoe UI',Arial,sans-serif;font-size:9px;letter-spacing:.12em;text-transform:uppercase}
-.tag{color:var(--gold);border:1px solid var(--line);padding:2px 6px}
-.source .tag{color:var(--blue);border-color:#244353}
+.num{color:var(--gold);border:1px solid var(--line);padding:2px 6px}
 .count{color:var(--mut)}
-h2{font-size:22px;line-height:1.12;margin:10px 0 3px;color:var(--cream);font-weight:400}
-.author{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;color:var(--gold);letter-spacing:.03em}
-.teach{font-size:13px;color:var(--mut);margin:9px 0 10px;line-height:1.5}
-.statline{display:flex;gap:10px;flex-wrap:wrap;font-family:'Segoe UI',Arial,sans-serif;font-size:9px;letter-spacing:.05em;color:var(--mut);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0;margin-bottom:8px}
-.statline .pos{color:var(--green)}
-.statline .none{color:var(--mut)}
-.rows{margin:2px 0 10px}
-.rowhead{display:flex;justify-content:space-between;font-family:'Segoe UI',Arial,sans-serif;font-size:8px;letter-spacing:.14em;color:var(--mut);padding:2px 0 4px}
+h2{font-size:21px;line-height:1.12;margin:9px 0 3px;font-weight:400}
+.author{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;color:var(--gold)}
+.reg{font-size:12px;color:var(--mut);margin:8px 0 7px;line-height:1.45}
+.mods{font-family:'Segoe UI',Arial,sans-serif;font-size:9px;letter-spacing:.05em;color:var(--blue);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px 0;margin-bottom:7px}
+.rows{margin:2px 0 7px}
+.rowhead{display:flex;justify-content:space-between;font-family:'Segoe UI',Arial,sans-serif;font-size:8px;letter-spacing:.12em;color:var(--mut);padding:2px 0 4px}
 .srow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-top:1px dotted #2b2419;font-family:'Segoe UI',Arial,sans-serif;font-size:11px}
 .sname{color:var(--cream);overflow-wrap:anywhere}
 .sqn{font-family:'Cascadia Code','Consolas',monospace;font-size:12px;font-weight:700}
 .sqn.down{color:var(--red)}
 .sqn.up{color:var(--green)}
 .meta{display:block;font-size:9px;color:var(--mut);margin-top:1px;text-align:right}
-.no-score{color:#b4864d;font-size:9px;letter-spacing:.06em;text-align:right}
-.buy{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--gold);padding:8px 10px;text-decoration:none;color:var(--gold);font-family:'Segoe UI',Arial,sans-serif;font-size:10px;font-weight:800;letter-spacing:.12em}
+.no-score{color:#b4864d;font-size:9px;letter-spacing:.04em;text-align:right}
+.no-tag{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;color:var(--mut);padding:8px 0;border-top:1px dotted #2b2419}
+.statline{display:flex;gap:9px;flex-wrap:wrap;font-family:'Segoe UI',Arial,sans-serif;font-size:9px;letter-spacing:.04em;color:var(--mut);border-top:1px solid var(--line);padding:5px 0;margin-top:auto}
+.statline .pos{color:var(--green)}
+.statline .none{color:var(--mut)}
+.buy{margin-top:7px;display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--gold);padding:7px 9px;text-decoration:none;color:var(--gold);font-family:'Segoe UI',Arial,sans-serif;font-size:10px;font-weight:800;letter-spacing:.1em}
 .buy:hover{background:rgba(232,196,106,.1)}
-.buy span{font-size:14px}
-.price{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;color:var(--mut);margin-top:5px}
-.source-link{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;letter-spacing:.1em;border:1px solid #244353;padding:8px 10px;text-decoration:none;color:var(--blue)}
-.source-link.muted{color:var(--mut);border-color:var(--line)}
-.no-buy{color:#b4864d}
-.source .buy{border-color:#244353;color:var(--blue)}
-.caveat{border-top:1px solid var(--line);padding:26px 0 42px;color:var(--mut);font-size:13px}
-.caveat h3{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin:0 0 8px}
-.caveat p{margin:0 0 9px;max-width:950px}
+.buy span{font-size:13px}
+.price{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;color:var(--mut);margin-top:4px}
+.section{padding:28px 0 4px;border-top:1px solid var(--line)}
+.section h2{font-size:27px;margin:0 0 5px}
+.section p{color:var(--mut);font-size:13px;max-width:950px;margin:0 0 13px}
+.modgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:14px 0 22px}
+.modcard{border:1px solid var(--line);background:var(--panel);padding:11px 12px}
+.modcard .mname{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--blue)}
+.modcard .mrole{font-size:12px;color:var(--cream);margin:4px 0}
+.modcard .mbooks{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;color:var(--mut)}
+.utable{border:1px solid var(--line)}
+.mrow{display:grid;grid-template-columns:minmax(0,1.5fr) 120px 130px;gap:10px;align-items:center;padding:9px 11px;border-top:1px solid var(--line);background:var(--panel)}
+.mrow:first-child{border-top:0}
+.mname{font-family:'Segoe UI',Arial,sans-serif;font-size:11px;color:var(--cream);font-weight:700}
+.mname span{display:block;font-size:9px;color:#b4864d;font-weight:400;margin-top:2px}
+.mmod{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;color:var(--blue)}
+.caveat{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--mut);font-size:12px}
+.caveat h3{font-family:'Segoe UI',Arial,sans-serif;font-size:10px;letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin:0 0 8px}
+.caveat p{margin:0 0 8px;max-width:980px}
 .caveat b{color:var(--cream)}
 .mono{font-family:'Cascadia Code','Consolas',monospace;font-size:11px;color:var(--cream)}
-@media(max-width:620px){.metrics{grid-template-columns:repeat(2,1fr)}.book-card{grid-template-columns:96px minmax(0,1fr)}.hero{padding-top:28px}}
+@media(max-width:620px){.metrics{grid-template-columns:repeat(2,1fr)}.book-card{grid-template-columns:96px minmax(0,1fr)}.mrow{grid-template-columns:1fr 80px}.mrow .scorecell{grid-column:2;text-align:right}}
 </style>
 </head>
 <body>
 <header><div class="wrap nav">
-  <div class="brand">◈ SENTINEL <span>/ BOOK SHELF</span></div>
+  <div class="brand">◈ SENTINEL <span>/ NEPTUNE BOOK SHELF</span></div>
   <span class="sp"></span>
   <a class="btn" href="index-radar-archive.html">← OLD RADAR</a>
   <a class="btn" href="dashboard.html">LIVE BOARD</a>
+  <a class="btn" href="driver.html">LOGIC DRIVER</a>
   <a class="btn" href="business-plan.html">BUSINESS PLAN</a>
 </div></header>
 <main class="wrap">
   <section class="hero">
-    <div class="kicker">Source library · 18 strategies · 9 cards</div>
+    <div class="kicker">Neptune System · seven-book registry · 18 old strategy tags</div>
     <h1>What the tags <em>stand on.</em></h1>
-    <p class="deck">The old dashboard has 18 strategy tags across 7 source labels. Four are published books. Three are methods, not books. The Wyckoff and Elliott tags were misattributed to Bulkowski and Murphy. This shelf fixes that, adds the two source books, and shows the current SQN where a score exists.</p>
+    <p class="deck">Seven published books are the registry. Four carry the seven old tags that have a real book. The other 11 old tags came from methods, not books. They are shown once, plainly, and are not given a fake title.</p>
     <div class="metrics">
-      <div class="metric"><div class="v">9</div><div class="k">shelf cards</div><div class="s">6 books · 3 sources</div></div>
-      <div class="metric"><div class="v">18</div><div class="k">strategy rows</div><div class="s">every old BOOKS tag</div></div>
-      <div class="metric"><div class="v" id="metricScored">2</div><div class="k">scored in SQN</div><div class="s" id="metricScoredSub">both negative</div></div>
-      <div class="metric"><div class="v" id="metricUnmeasured">16</div><div class="k">no current SQN</div><div class="s">not zero · not invented</div></div>
+      <div class="metric"><div class="v">7</div><div class="k">registry books</div><div class="s">exactly the Neptune list</div></div>
+      <div class="metric"><div class="v">18</div><div class="k">old strategy tags</div><div class="s">all from the live BOOKS map</div></div>
+      <div class="metric"><div class="v">7</div><div class="k">bound to a book</div><div class="s">real title and module</div></div>
+      <div class="metric"><div class="v">11</div><div class="k">method-only</div><div class="s">no registry book</div></div>
     </div>
-    <div class="note" id="earnNote"><b id="earnHead">No book is earning on the current SQN.</b> <span id="earnDetail">Only Key Level SFP (-1.9436, n=83) and Liquidity Sweep (-5.3449, n=87) have rows in <span class="mono">/api/sqn-report.json</span>. The other 16 strategies have no current score. The page does not turn that gap into a zero or a hopeful number.</span> <span class="mono" id="sqnStamp">2026-12-09T10:01:38.726Z</span></div>
+    <div class="note"><b>No book is earning on the current SQN.</b> <span id="earnDetail">Only Key Level SFP (-2.6537, n=85) and Liquidity Sweep (-6.6117, n=85) have rows in <span class="mono">/api/sqn-report.json</span>; both are negative. The other 16 tags have no current score.</span> <span class="mono" id="sqnStamp">2026-12-09T10:21:35.155Z</span></div>
   </section>
   <section class="grid">
-
-<article class="book-card book" id="b-murphy">
-  <div class="cover"><img src="https://covers.openlibrary.org/b/id/460585-L.jpg" alt="Cover of Technical Analysis of the Financial Markets by John J. Murphy" loading="lazy" onerror="this.remove()"><div class="spine"><b>Technical Analysis of the Financial Markets</b><span>John J. Murphy</span></div></div>
+<article class="book-card" id="b-tharp">
+  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9780071749084/1235/super-trader-expanded-edition.jpg" alt="Cover of Super Trader by Dr. Van K. Tharp" loading="lazy" onerror="this.remove()"><div class="spine"><b>Super Trader</b><span>Dr. Van K. Tharp</span></div></div>
   <div class="body">
-    <div class="topline"><span class="tag">PUBLISHED BOOK</span><span class="count">1 strategy</span></div>
-    <h2>Technical Analysis of the Financial Markets</h2>
-    <div class="author">John J. Murphy</div>
-    <p class="teach">Trend and intermarket technical analysis: price, volume, support and resistance, and the discipline to trade with the trend.</p>
-    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>1 unmeasured</span></div>
+    <div class="topline"><span class="num">BOOK 01</span><span class="count">1 tag</span></div>
+    <h2>Super Trader</h2>
+    <div class="author">Dr. Van K. Tharp</div>
+    <p class="reg">Trade psychology loops; risk sizing logic; adaptive signal rules</p>
+    <div class="mods">SMA Core · TradeScanner</div>
     <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="Breakout Continuation"><span class="sname">Breakout Continuation</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-    </div>
-    <a class="buy" href="https://www.amazon.com.au/Technical-Analysis-Financial-Markets-Comprehensive/dp/0735200661" target="_blank" rel="noopener">BUY AT AMAZON AU <span>↗</span></a><div class="price">A$50.00 at Amazon AU</div>
-  </div>
-</article>
-
-<article class="book-card book" id="b-bulkowski">
-  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9781119739685/7146/encyclopedia-of-chart-patterns.jpg" alt="Cover of Encyclopedia of Chart Patterns by Thomas N. Bulkowski" loading="lazy" onerror="this.remove()"><div class="spine"><b>Encyclopedia of Chart Patterns</b><span>Thomas N. Bulkowski</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">PUBLISHED BOOK</span><span class="count">3 strategies</span></div>
-    <h2>Encyclopedia of Chart Patterns</h2>
-    <div class="author">Thomas N. Bulkowski</div>
-    <p class="teach">Statistical chart-pattern evidence: what each pattern looks like, how often it works, and where it fails.</p>
-    <div class="statline"><span>1 scored</span><span class="none">0 positive</span><span>2 unmeasured</span></div>
-    <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="Volume Surge"><span class="sname">Volume Surge</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="Oversold Reversal"><span class="sname">Oversold Reversal</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="Key Level SFP"><span class="sname">Key Level SFP</span><span class="scorecell"><span class="sqn down">-1.9436</span><span class="meta">n=83 · hit 38.6%</span></span></div>
-    </div>
-    <a class="buy" href="https://www.booktopia.com.au/encyclopedia-of-chart-patterns-thomas-n-bulkowski/book/9781119739685.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a><div class="price">A$274.75 at Booktopia</div>
-  </div>
-</article>
-
-<article class="book-card book" id="b-tharp">
-  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9780071749084/1235/super-trader-expanded-edition.jpg" alt="Cover of Super Trader, Expanded Edition by Van K. Tharp" loading="lazy" onerror="this.remove()"><div class="spine"><b>Super Trader, Expanded Edition</b><span>Van K. Tharp</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">PUBLISHED BOOK</span><span class="count">1 strategy</span></div>
-    <h2>Super Trader, Expanded Edition</h2>
-    <div class="author">Van K. Tharp</div>
-    <p class="teach">Position sizing, expectancy and trader psychology; risk control comes before prediction.</p>
-    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>1 unmeasured</span></div>
-    <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
       <div class="srow" data-strategy="Momentum Breakdown"><span class="sname">Momentum Breakdown</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
     </div>
-    <a class="buy" href="https://www.booktopia.com.au/super-trader-expanded-edition-van-k-tharp/book/9780071749084.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a><div class="price">A$40.75 at Booktopia</div>
+    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>1 unmeasured</span></div>
+    <a class="buy" href="https://www.booktopia.com.au/super-trader-expanded-edition-van-k-tharp/book/9780071749084.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a>
+    <div class="price">A$40.75 at Booktopia</div>
   </div>
 </article>
-
-<article class="book-card book" id="b-hill">
+<article class="book-card" id="b-murphy">
+  <div class="cover"><img src="https://covers.openlibrary.org/b/id/460585-L.jpg" alt="Cover of Technical Analysis of the Financial Markets by John J. Murphy" loading="lazy" onerror="this.remove()"><div class="spine"><b>Technical Analysis of the Financial Markets</b><span>John J. Murphy</span></div></div>
+  <div class="body">
+    <div class="topline"><span class="num">BOOK 02</span><span class="count">1 tag</span></div>
+    <h2>Technical Analysis of the Financial Markets</h2>
+    <div class="author">John J. Murphy</div>
+    <p class="reg">Pattern recognition engine; trigger mapping; historical indicator overlay</p>
+    <div class="mods">Signal Engine · TradeScanner</div>
+    <div class="rows">
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
+      <div class="srow" data-strategy="Breakout Continuation"><span class="sname">Breakout Continuation</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
+    </div>
+    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>1 unmeasured</span></div>
+    <a class="buy" href="https://www.amazon.com.au/Technical-Analysis-Financial-Markets-Comprehensive/dp/0735200661" target="_blank" rel="noopener">BUY AT AMAZON AU <span>↗</span></a>
+    <div class="price">A$50.00 at Amazon AU</div>
+  </div>
+</article>
+<article class="book-card" id="b-pape">
+  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9780730397533/7411/the-barefoot-investor.jpg" alt="Cover of The Barefoot Investor by Scott Pape" loading="lazy" onerror="this.remove()"><div class="spine"><b>The Barefoot Investor</b><span>Scott Pape</span></div></div>
+  <div class="body">
+    <div class="topline"><span class="num">BOOK 03</span><span class="count">0 tags</span></div>
+    <h2>The Barefoot Investor</h2>
+    <div class="author">Scott Pape</div>
+    <p class="reg">Budget allocation scheduler; cashflow diagram composer; fiscal safety net</p>
+    <div class="mods">VaultKit</div>
+    <div class="rows">
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
+      <div class="no-tag">No live strategy tag is bound to this book yet. It still drives its registry module.</div>
+    </div>
+    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>0 unmeasured</span></div>
+    <a class="buy" href="https://www.booktopia.com.au/the-barefoot-investor-scott-pape/book/9780730397533.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a>
+    <div class="price">A$19.00 at Booktopia</div>
+  </div>
+</article>
+<article class="book-card" id="b-bulkowski">
+  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9781119739685/7146/encyclopedia-of-chart-patterns.jpg" alt="Cover of Encyclopedia of Chart Patterns, Third Edition by Thomas Bulkowski" loading="lazy" onerror="this.remove()"><div class="spine"><b>Encyclopedia of Chart Patterns, Third Edition</b><span>Thomas Bulkowski</span></div></div>
+  <div class="body">
+    <div class="topline"><span class="num">BOOK 04</span><span class="count">3 tags</span></div>
+    <h2>Encyclopedia of Chart Patterns, Third Edition</h2>
+    <div class="author">Thomas Bulkowski</div>
+    <p class="reg">Pattern validation tool; anomaly detection module; heatmap visualisation system</p>
+    <div class="mods">Signal Engine</div>
+    <div class="rows">
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
+      <div class="srow" data-strategy="Volume Surge"><span class="sname">Volume Surge</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
+<div class="srow" data-strategy="Oversold Reversal"><span class="sname">Oversold Reversal</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
+<div class="srow" data-strategy="Key Level SFP"><span class="sname">Key Level SFP</span><span class="scorecell"><span class="sqn down">-2.6537</span><span class="meta">n=85 · hit 35.3%</span></span></div>
+    </div>
+    <div class="statline"><span>1 scored</span><span class="none">0 positive</span><span>2 unmeasured</span></div>
+    <a class="buy" href="https://www.booktopia.com.au/encyclopedia-of-chart-patterns-thomas-n-bulkowski/book/9781119739685.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a>
+    <div class="price">A$274.75 at Booktopia</div>
+  </div>
+</article>
+<article class="book-card" id="b-kiyosaki">
+  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9781612681139/7616/rich-dad-poor-dad.jpg" alt="Cover of Rich Dad Poor Dad by Robert Kiyosaki" loading="lazy" onerror="this.remove()"><div class="spine"><b>Rich Dad Poor Dad</b><span>Robert Kiyosaki</span></div></div>
+  <div class="body">
+    <div class="topline"><span class="num">BOOK 05</span><span class="count">0 tags</span></div>
+    <h2>Rich Dad Poor Dad</h2>
+    <div class="author">Robert Kiyosaki</div>
+    <p class="reg">Asset acquisition mapping; PnL retention logic; long-term loop construction</p>
+    <div class="mods">VaultKit · PhantomUI</div>
+    <div class="rows">
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
+      <div class="no-tag">No live strategy tag is bound to this book yet. It still drives its registry module.</div>
+    </div>
+    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>0 unmeasured</span></div>
+    <a class="buy" href="https://www.booktopia.com.au/rich-dad-poor-dad-robert-t-kiyosaki/book/9781612681139.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a>
+    <div class="price">A$12.00 at Booktopia</div>
+  </div>
+</article>
+<article class="book-card" id="b-hill">
   <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9781906465599/8944/think-and-grow-rich.jpg" alt="Cover of Think and Grow Rich by Napoleon Hill" loading="lazy" onerror="this.remove()"><div class="spine"><b>Think and Grow Rich</b><span>Napoleon Hill</span></div></div>
   <div class="body">
-    <div class="topline"><span class="tag">PUBLISHED BOOK</span><span class="count">2 strategies</span></div>
+    <div class="topline"><span class="num">BOOK 06</span><span class="count">2 tags</span></div>
     <h2>Think and Grow Rich</h2>
     <div class="author">Napoleon Hill</div>
-    <p class="teach">Purpose, persistence and decision discipline; the mindset behind consistent risk-taking.</p>
-    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>2 unmeasured</span></div>
+    <p class="reg">Confidence amplifier; SMA bias infusion; decision stacking sequence</p>
+    <div class="mods">SMA Core</div>
     <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
       <div class="srow" data-strategy="Momentum Confluence"><span class="sname">Momentum Confluence</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
 <div class="srow" data-strategy="Momentum Ignition"><span class="sname">Momentum Ignition</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
     </div>
-    <a class="buy" href="https://www.booktopia.com.au/think-and-grow-rich-napoleon-hill/book/9781906465599.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a><div class="price">A$22.99 at Booktopia</div>
-  </div>
-</article>
-
-<article class="book-card source" id="b-smc">
-  <div class="cover noimg"><div class="spine"><b>Smart Money Concepts</b><span>LuxAlgo (methodology)</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">SOURCE · NOT A BOOK</span><span class="count">3 strategies</span></div>
-    <h2>Smart Money Concepts</h2>
-    <div class="author">LuxAlgo (methodology)</div>
-    <p class="teach">Smart-money concepts: order blocks, liquidity sweeps, break of structure and change of character. This is an indicator and education source, not a published book.</p>
-    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>3 unmeasured</span></div>
-    <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="SMC CHoCH"><span class="sname">SMC CHoCH</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="SMC BOS"><span class="sname">SMC BOS</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="PA Quartile"><span class="sname">PA Quartile</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-    </div>
-    <a class="source-link" href="https://www.luxalgo.com/library/concept/smart-money-concepts" target="_blank" rel="noopener">OPEN SOURCE ↗</a><div class="price no-buy">NO A$ BUY LINK — NOT A PUBLISHED BOOK</div>
-  </div>
-</article>
-
-<article class="book-card source" id="b-vwap">
-  <div class="cover noimg"><div class="spine"><b>Session VWAP Doctrine</b><span>SENTINEL session VWAP doctrine</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">SOURCE · NOT A BOOK</span><span class="count">1 strategy</span></div>
-    <h2>Session VWAP Doctrine</h2>
-    <div class="author">SENTINEL session VWAP doctrine</div>
-    <p class="teach">Session VWAP as the intraday mean: extreme deviations revert and the mean is the reference for entries and exits. This is an internal doctrine, not a published book.</p>
-    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>1 unmeasured</span></div>
-    <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="VWAP Reversion"><span class="sname">VWAP Reversion</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-    </div>
-    <div class="source-link muted">NO PUBLIC SOURCE LINK</div><div class="price no-buy">NO A$ BUY LINK — NOT A PUBLISHED BOOK</div>
-  </div>
-</article>
-
-<article class="book-card source" id="b-ttc">
-  <div class="cover noimg"><div class="spine"><b>Trade Travel Chill — TBD System</b><span>Annii Snelleksz</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">SOURCE · NOT A BOOK</span><span class="count">1 strategy</span></div>
-    <h2>Trade Travel Chill — TBD System</h2>
-    <div class="author">Annii Snelleksz</div>
-    <p class="teach">The TTC/TBD crypto process: liquidity sweeps, premium and discount, and structured execution. This is an education brand and community, not a published book.</p>
-    <div class="statline"><span>1 scored</span><span class="none">0 positive</span><span>0 unmeasured</span></div>
-    <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="Liquidity Sweep"><span class="sname">Liquidity Sweep</span><span class="scorecell"><span class="sqn down">-5.3449</span><span class="meta">n=87 · hit 25.3%</span></span></div>
-    </div>
-    <a class="source-link" href="https://tradetravelchill.club/" target="_blank" rel="noopener">OPEN SOURCE ↗</a><div class="price no-buy">NO A$ BUY LINK — NOT A PUBLISHED BOOK</div>
-  </div>
-</article>
-
-<article class="book-card book" id="b-wyckoff">
-  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9781648373510/6956/studies-in-tape-reading.jpg" alt="Cover of Studies in Tape Reading by Richard D. Wyckoff" loading="lazy" onerror="this.remove()"><div class="spine"><b>Studies in Tape Reading</b><span>Richard D. Wyckoff</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">PUBLISHED BOOK</span><span class="count">4 strategies</span></div>
-    <h2>Studies in Tape Reading</h2>
-    <div class="author">Richard D. Wyckoff</div>
-    <p class="teach">Tape reading and the Wyckoff phases: accumulation, spring, markup, distribution, upthrust and markdown.</p>
-    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>4 unmeasured</span></div>
-    <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="Wyckoff Spring"><span class="sname">Wyckoff Spring</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="Wyckoff JTC"><span class="sname">Wyckoff JTC</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="Wyckoff Upthrust"><span class="sname">Wyckoff Upthrust</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="Wyckoff Ice Break"><span class="sname">Wyckoff Ice Break</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-    </div>
-    <a class="buy" href="https://www.booktopia.com.au/studies-in-tape-reading-richard-d-wyckoff/book/9781648373510.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a><div class="price">A$24.99 at Booktopia</div>
-  </div>
-</article>
-
-<article class="book-card book" id="b-elliott">
-  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9780932750754/0000/elliott-wave-principle.jpg" alt="Cover of Elliott Wave Principle: Key to Market Behavior by R.N. Elliott · A.J. Frost · Robert R. Prechter Jr." loading="lazy" onerror="this.remove()"><div class="spine"><b>Elliott Wave Principle: Key to Market Behavior</b><span>R.N. Elliott · A.J. Frost · Robert R. Prechter Jr.</span></div></div>
-  <div class="body">
-    <div class="topline"><span class="tag">PUBLISHED BOOK</span><span class="count">2 strategies</span></div>
-    <h2>Elliott Wave Principle: Key to Market Behavior</h2>
-    <div class="author">R.N. Elliott · A.J. Frost · Robert R. Prechter Jr.</div>
-    <p class="teach">Fractal wave structure: impulse and correction counts, Fibonacci targets and fifth-wave exhaustion.</p>
     <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>2 unmeasured</span></div>
+    <a class="buy" href="https://www.booktopia.com.au/think-and-grow-rich-napoleon-hill/book/9781906465599.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a>
+    <div class="price">A$22.99 at Booktopia</div>
+  </div>
+</article>
+<article class="book-card" id="b-clason">
+  <div class="cover"><img src="https://www.booktopia.com.au/covers/big/9780451205360/4147/the-richest-man-in-babylon.jpg" alt="Cover of The Richest Man in Babylon by George S. Clason" loading="lazy" onerror="this.remove()"><div class="spine"><b>The Richest Man in Babylon</b><span>George S. Clason</span></div></div>
+  <div class="body">
+    <div class="topline"><span class="num">BOOK 07</span><span class="count">0 tags</span></div>
+    <h2>The Richest Man in Babylon</h2>
+    <div class="author">George S. Clason</div>
+    <p class="reg">PhantomUI resource routing; savings compounding schema; legacy engine primer</p>
+    <div class="mods">PhantomUI</div>
     <div class="rows">
-      <div class="rowhead"><span>STRATEGY</span><span>SQN100 / SAMPLE</span></div>
-      <div class="srow" data-strategy="Elliott W5 Short"><span class="sname">Elliott W5 Short</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
-<div class="srow" data-strategy="Elliott W5 Bottom"><span class="sname">Elliott W5 Bottom</span><span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span></div>
+      <div class="rowhead"><span>STRATEGY TAG</span><span>SQN100 / SAMPLE</span></div>
+      <div class="no-tag">No live strategy tag is bound to this book yet. It still drives its registry module.</div>
     </div>
-    <a class="buy" href="https://www.booktopia.com.au/elliott-wave-principle-a-j-frost/book/9780932750754.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a><div class="price">A$34.95 at Booktopia</div>
+    <div class="statline"><span>0 scored</span><span class="none">0 positive</span><span>0 unmeasured</span></div>
+    <a class="buy" href="https://www.booktopia.com.au/the-richest-man-in-babylon-george-s-clason/book/9780451205360.html" target="_blank" rel="noopener">BUY AT BOOKTOPIA <span>↗</span></a>
+    <div class="price">A$15.99 at Booktopia</div>
   </div>
 </article>
   </section>
+  <section class="section">
+    <h2>Five modules. Seven books.</h2>
+    <p>The module map is the registry's. Each book appears in the modules it drives. The driver page shows the live weight of each book.</p>
+    <div class="modgrid"><div class="modcard"><div class="mname">VaultKit</div><div class="mrole">Financial principles codex</div><div class="mbooks">Kiyosaki + Pape</div></div>
+<div class="modcard"><div class="mname">Signal Engine</div><div class="mrole">Pattern anticipation logic</div><div class="mbooks">Bulkowski + Murphy</div></div>
+<div class="modcard"><div class="mname">SMA Core</div><div class="mrole">Confidence strategy loop</div><div class="mbooks">Hill + Tharp</div></div>
+<div class="modcard"><div class="mname">PhantomUI</div><div class="mrole">Wealth visualisation routines</div><div class="mbooks">Clason + Kiyosaki</div></div>
+<div class="modcard"><div class="mname">TradeScanner</div><div class="mrole">ROI validation signal map</div><div class="mbooks">Murphy + Tharp</div></div></div>
+  </section>
+  <section class="section">
+    <h2>Method-only tags — no registry book</h2>
+    <p>These 11 tags came from methods, not published books. The seven-book registry does not contain Elliott, Wyckoff, Smart Money Concepts, session VWAP or Trade Travel Chill, so the page says so in one line. It does not turn a method into a book title.</p>
+    <div class="utable"><div class="mrow" data-strategy="Elliott W5 Short">
+  <div class="mname">Elliott W5 Short<span>NO REGISTRY BOOK · Elliott Wave Principle — R.N. Elliott / A.J. Frost / Robert R. Prechter Jr. (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="Elliott W5 Bottom">
+  <div class="mname">Elliott W5 Bottom<span>NO REGISTRY BOOK · Elliott Wave Principle — R.N. Elliott / A.J. Frost / Robert R. Prechter Jr. (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="Wyckoff Spring">
+  <div class="mname">Wyckoff Spring<span>NO REGISTRY BOOK · Wyckoff method — Richard D. Wyckoff (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="Wyckoff JTC">
+  <div class="mname">Wyckoff JTC<span>NO REGISTRY BOOK · Wyckoff method — Richard D. Wyckoff (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="Wyckoff Upthrust">
+  <div class="mname">Wyckoff Upthrust<span>NO REGISTRY BOOK · Wyckoff method — Richard D. Wyckoff (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="Wyckoff Ice Break">
+  <div class="mname">Wyckoff Ice Break<span>NO REGISTRY BOOK · Wyckoff method — Richard D. Wyckoff (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="SMC CHoCH">
+  <div class="mname">SMC CHoCH<span>NO REGISTRY BOOK · Smart Money Concepts — LuxAlgo (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="SMC BOS">
+  <div class="mname">SMC BOS<span>NO REGISTRY BOOK · Smart Money Concepts — LuxAlgo (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="PA Quartile">
+  <div class="mname">PA Quartile<span>NO REGISTRY BOOK · Smart Money Concepts — LuxAlgo (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="VWAP Reversion">
+  <div class="mname">VWAP Reversion<span>NO REGISTRY BOOK · Session VWAP doctrine (method source)</span></div>
+  <div class="mmod">TradeScanner</div>
+  <span class="scorecell"><span class="no-score">NO CURRENT SQN</span></span>
+</div>
+<div class="mrow" data-strategy="Liquidity Sweep">
+  <div class="mname">Liquidity Sweep<span>NO REGISTRY BOOK · Trade Travel Chill — Annii Snelleksz (method source)</span></div>
+  <div class="mmod">Signal Engine</div>
+  <span class="scorecell"><span class="sqn down">-6.6117</span><span class="meta">n=85 · hit 20.0%</span></span>
+</div></div>
+  </section>
   <section class="caveat">
     <h3>How to read this shelf</h3>
-    <p><b>Attribution fix:</b> the four Wyckoff strategies now cite Richard D. Wyckoff and <i>Studies in Tape Reading</i>. The two Elliott strategies now cite R.N. Elliott's theory and Frost and Prechter's <i>Elliott Wave Principle</i>. Bulkowski keeps only the chart-pattern strategies: Volume Surge, Oversold Reversal and Key Level SFP. Murphy keeps Breakout Continuation.</p>
-    <p><b>Current SQN:</b> the page fetches <span class="mono">/api/sqn-report.json</span> live on load and updates every row. The static fallback is the 10:01:38Z report: <span class="mono">Key Level SFP -1.9436</span> and <span class="mono">Liquidity Sweep -5.3449</span>, both negative. A “no current SQN” row means the report has no row for that strategy, not that its score is zero.</p>
-    <p><b>Prices:</b> every shown price is A$. The six book cards show the store price at build time; the buy links go to Amazon AU or Booktopia product pages, where the current A$ price is authoritative. The three source cards have no buy link because they are not published books.</p>
-    <p><b>Covers:</b> the five Booktopia product covers and one Open Library cover are hotlinked for identification; each matches the edition on its buy link. No cover image is copied into this repo. If an image fails to load, the plain spine with the title and author stays visible. The three source cards have no cover and no invented art.</p>
-    <p><b>Source of truth:</b> the old dashboard <span class="mono">BOOKS</span> map (18 entries) and <span class="mono">sqn-report.json</span> (2 rows). The 7 old source labels were confirmed live before this page was built.</p>
+    <p><b>Registry:</b> the seven books and five modules are copied from Beau's Neptune System registry (29 March 2026). No other book is shown as a registry book.</p>
+    <p><b>Binding:</b> Breakout Continuation is Murphy. Volume Surge, Oversold Reversal and Key Level SFP are Bulkowski. Momentum Breakdown is Tharp. Momentum Confluence and Momentum Ignition are Hill. The three financial books (Pape, Kiyosaki, Clason) have no old strategy tag; they drive VaultKit and PhantomUI.</p>
+    <p><b>SQN:</b> the page reads <span class="mono">/api/sqn-report.json</span> live. A “no current SQN” row means the report has no row for that tag, not that its score is zero.</p>
+    <p><b>Prices and covers:</b> every price is A$. The seven buy links go to Booktopia or Amazon AU. The seven covers are the real edition covers, hotlinked for identification; the Murphy cover is Open Library. If an image fails, the title-and-author spine stays visible.</p>
+    <p><b>Privacy:</b> this page is behind the SENTINEL private gate, with the driver and the business plan. The SENTINEL dashboards remain public and link here.</p>
   </section>
 </main>
 <script>
 (function(){
   var stamp=document.getElementById('sqnStamp');
   var detail=document.getElementById('earnDetail');
-  var head=document.getElementById('earnHead');
   function fmt(v){return (v>=0?'+':'')+v.toFixed(4);}
   function load(){
     fetch('/api/sqn-report.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      return r.json();
+      if(!r.ok) throw new Error('HTTP '+r.status); return r.json();
     }).then(function(d){
       var map=new Map((d.perStrategy||[]).map(function(x){return [x.strategy,x];}));
-      var scored=0,pos=0;
-      document.querySelectorAll('.srow').forEach(function(row){
-        var s=map.get(row.dataset.strategy);
+      var scored=0;
+      document.querySelectorAll('[data-strategy]').forEach(function(row){
+        var s=map.get(row.getAttribute('data-strategy'));
         var c=row.querySelector('.scorecell');
         if(!c) return;
-        if(s){
-          scored++; if(s.sqn100>0) pos++;
-          c.innerHTML='<span class="sqn '+(s.sqn100<0?'down':'up')+'">'+fmt(s.sqn100)+'</span><span class="meta">n='+s.n+' · hit '+Number(s.hit).toFixed(1)+'%</span>';
-        } else {
-          c.innerHTML='<span class="no-score">NO CURRENT SQN</span>';
-        }
+        if(s){scored++; c.innerHTML='<span class="sqn '+(s.sqn100<0?'down':'up')+'">'+fmt(s.sqn100)+'</span><span class="meta">n='+s.n+' · hit '+Number(s.hit).toFixed(1)+'%</span>';}
+        else{c.innerHTML='<span class="no-score">NO CURRENT SQN</span>';}
       });
-      var total=document.querySelectorAll('.srow').length;
-      document.getElementById('metricScored').textContent=scored;
-      document.getElementById('metricUnmeasured').textContent=(total-scored);
-      document.getElementById('metricScoredSub').textContent=pos?(pos+' positive'):(scored?'both negative':'no scores');
-      if(head) head.textContent=pos?'At least one scored strategy is positive.':'No book is earning on the current SQN.';
+      if(stamp) stamp.textContent=d.generated||'live';
       if(detail){
         var names=(d.perStrategy||[]).map(function(x){return x.strategy+' ('+fmt(x.sqn100)+', n='+x.n+')';});
-        detail.textContent=scored?('Only '+names.join(' and ')+' have rows in /api/sqn-report.json; the other '+(total-scored)+' have no current score.'):'No strategy has a current score in /api/sqn-report.json.';
+        detail.textContent=scored?('Only '+names.join(' and ')+' have rows in /api/sqn-report.json; both are negative. The other '+(18-scored)+' tags have no current score.'):'No tag has a current score in /api/sqn-report.json.';
       }
-      if(stamp) stamp.textContent=d.generated||'live';
-    }).catch(function(){
-      if(stamp) stamp.textContent='live fetch failed; static fallback';
-    });
+    }).catch(function(){if(stamp) stamp.textContent='live fetch failed; static fallback';});
   }
   load();
 })();
