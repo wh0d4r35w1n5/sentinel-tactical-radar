@@ -9,11 +9,14 @@ input description and standard ICT definitions.
 - `vwb.mjs` — Volume Weighted Bands.
   - `length` 24: VWMA and EMA of close.
   - `smoothLen` 14: EMA of `(VWMA + EMA) / 2`.
-  - `mult` 1: main bands at ±1 × ATR(`atrLen`).
+  - `mult` 14: main bands at ±14 × ATR(`atrLen`) — the operator's requested default.
   - `atrLen` 14.
-  - `cloudLow` 2, `cloudHigh` 5: lower cloud at −2 × ATR, upper at +5 × ATR.
-  - `trendMult` 1: trend flips on a close through the main band (the source's
-    buy/sell rule), holds inside.
+  - `cloudLow` 2, `cloudHigh` 5: lower cloud at −2 × ATR, upper at +5 × ATR,
+    inside the 14× bands.
+  - `trendMult` 5: trend flips on a close through the 5× cloud edge, so the
+    Up/Down labels still exist while the 14× envelope is far away.
+  - The public script's 1× setting is kept only as a labelled research
+    comparison (`mult: 1, trendMult: 1`), not as the shipped default.
   - Output per candle: `upper`, `lower`, `cloudUpper`, `cloudLower`, `baseline`,
     `atr`, `trend` (−1/0/1), `flip`.
 
@@ -56,7 +59,9 @@ history (labelled separately), and reports for each signal:
 
 - n, hit rate after the 0.17% round-trip fee;
 - average gross move after the signal and average net move;
-- net A$ on a fixed A$1,000 notional per signal.
+- net A$ on a fixed A$1,000 notional per signal;
+- the requested 14× VWB and the 1× public-script comparison, side by side;
+- pooled rows are labelled non-independent, never counted as extra evidence.
 
 The verdict prints `NO EDGE AFTER 0.17% ROUND-TRIP FEE` when the sample is
 large enough and net is not positive. Small samples print `INSUFFICIENT SAMPLE`
@@ -68,5 +73,12 @@ instead of a lucky number.
 node scripts/indicators/selftest.mjs
 ```
 
-Covers warmup, band ordering, trend flips, swing confirmation timing, BOS/CHoCH
-classification, and a prefix test that proves no repaint.
+Covers warmup, band ordering, hand-computed baseline/ATR/band values, trend
+flips, swing confirmation timing, BOS/CHoCH classification against the prior
+trend, and a prefix test that proves no repaint.
+
+Check that the served pages still match the module sources after any edit:
+
+```sh
+node scripts/indicators/build-overlays.mjs --check
+```

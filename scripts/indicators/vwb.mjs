@@ -3,12 +3,14 @@
  *
  * Not a copy of the TradingView Pine source. Rebuilt from the public input
  * description: the trend baseline is the EMA of the average of a VWMA and an
- * EMA (both length 24), smoothed again (14); the main bands sit at an ATR
- * multiple (1 × ATR(14)); the wider cloud pair uses 2 and 5 × ATR. The trend
- * flips when a close crosses the upper or lower band, which is the indicator's
- * published buy/sell rule.
+ * EMA (both length 24), smoothed again (14); the main bands sit at the
+ * requested 14 × ATR(14); the cloud pair uses 2 and 5 × ATR inside them; the
+ * trend flips when a close crosses the 5 × ATR cloud edge, so the Up/Down
+ * labels still exist when the 14 × envelope is far away.
  *
- * Defaults match the screenshot title "24 14 1 14 · Cloud 2 5".
+ * The operator's brief asked for length 24 and multiplier 14 by default. The
+ * public script's own title uses 1 × ATR; 1× is available as a preset in the
+ * research harness for comparison, but it is not the shipped default.
  * Pure functions over ascending OHLCV candles: no exchange calls, no state
  * writes, no order endpoints. Volume is quote volume when present (USDT).
  */
@@ -16,11 +18,11 @@
 export const VWB_DEFAULTS = Object.freeze({
   length: 24,
   smoothLen: 14,
-  mult: 1,
+  mult: 14,
   atrLen: 14,
   cloudLow: 2,
   cloudHigh: 5,
-  trendMult: 1,
+  trendMult: 5,
 });
 
 const num = (v) => (Number.isFinite(+v) ? +v : 0);
@@ -135,8 +137,7 @@ export function volumeWeightedBands(candles, opts = {}) {
       row.atr = a;
       row.upper = b + mult * a;
       row.lower = b - mult * a;
-      // The cloud is the 5× upper / 2× lower pair, the two cloud multiples in
-      // the title. It is deliberately asymmetric like the source settings.
+      // Cloud pair: 5× upper edge / 2× lower edge, both inside the 14× bands.
       row.cloudUpper = b + cloudHigh * a;
       row.cloudLower = b - cloudLow * a;
 

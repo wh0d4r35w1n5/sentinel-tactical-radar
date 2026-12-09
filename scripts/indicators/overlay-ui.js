@@ -2,7 +2,7 @@
  * indicator modules above this code, so there is one implementation of each
  * algorithm. It only reads public candles and draws. No orders, no state. */
 var VIL_LIMIT = 240;
-var VIL_STATE = { sym: 'ETHUSDT', gran: '5m', rows: [], vwb: [], ict: null, busy: false, err: '', at: 0 };
+var VIL_STATE = { sym: 'ETHUSDT', gran: '5m', mode: '14', rows: [], vwb: [], ict: null, busy: false, err: '', at: 0, seq: 0 };
 
 function vilNum(v, d) { return Number.isFinite(+v) ? +v : d; }
 function vilEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -80,10 +80,11 @@ function vilBuild() {
     '<div class="vil-card">' +
       '<div class="vil-head">' +
         '<span class="vil-title">VWB × ICT MS</span>' +
-        '<span class="vil-sub">VWMA+EMA 24 · smooth 14 · 1× ATR(14) · cloud 2/5 · ICT swings · overlay only, never an order trigger</span>' +
+        '<span class="vil-sub">VWMA+EMA 24 · smooth 14 · 14× ATR(14) · cloud 2/5 · ICT swings · overlay only, never an order trigger</span>' +
         '<span class="vil-ctl">' +
           '<select id="vil-sym" aria-label="pair"><option>ETHUSDT</option><option>BTCUSDT</option></select>' +
           '<select id="vil-gran" aria-label="timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1H">1H</option></select>' +
+          '<select id="vil-mode" aria-label="band multiplier"><option value="14">14× bands</option><option value="1">1× source</option></select>' +
           '<button id="vil-refresh" type="button">REFRESH</button>' +
         '</span>' +
       '</div>' +
@@ -100,28 +101,33 @@ function vilBuild() {
     '</div>';
   root.querySelector('#vil-sym').addEventListener('change', function (e) { VIL_STATE.sym = e.target.value; vilLoad(); });
   root.querySelector('#vil-gran').addEventListener('change', function (e) { VIL_STATE.gran = e.target.value; vilLoad(); });
+  root.querySelector('#vil-mode').addEventListener('change', function (e) { VIL_STATE.mode = e.target.value; vilLoad(); });
   root.querySelector('#vil-refresh').addEventListener('click', function () { vilLoad(); });
   return root;
 }
 async function vilLoad() {
-  if (VIL_STATE.busy) return;
+  // Changing pair/timeframe during a fetch must win. A sequence token makes the
+  // last request authoritative instead of dropping the new one.
+  var seq = ++VIL_STATE.seq;
   VIL_STATE.busy = true;
   var stats = document.getElementById('vil-stats');
   if (stats) stats.textContent = 'loading ' + VIL_STATE.sym + ' ' + VIL_STATE.gran + '…';
   try {
     var rows = await vilFetch(VIL_STATE.sym, VIL_STATE.gran);
+    if (seq !== VIL_STATE.seq) return;
     if (rows.length < 30) throw new Error('only ' + rows.length + ' candles returned');
     VIL_STATE.rows = rows;
-    VIL_STATE.vwb = volumeWeightedBands(rows, { length: 24, smoothLen: 14, mult: 1, atrLen: 14, cloudLow: 2, cloudHigh: 5, trendMult: 1 });
+    VIL_STATE.vwb = volumeWeightedBands(rows, VIL_STATE.mode === '1' ? { mult: 1, trendMult: 1 } : undefined);
     VIL_STATE.ict = ictMarketStructure(rows, { lookback: 5 });
     VIL_STATE.err = '';
     VIL_STATE.at = Date.now();
     vilDraw();
   } catch (e) {
+    if (seq !== VIL_STATE.seq) return;
     VIL_STATE.err = String(e && e.message ? e.message : e);
     if (stats) stats.textContent = 'overlay unavailable — ' + VIL_STATE.err + ' (feed, not a trade problem)';
   } finally {
-    VIL_STATE.busy = false;
+    if (seq === VIL_STATE.seq) VIL_STATE.busy = false;
   }
 }
 function vilStats() {
@@ -140,7 +146,7 @@ function vilStats() {
   var trendTxt = trend === 1 ? '<span class="vil-up">UP</span>' : trend === -1 ? '<span class="vil-dn">DOWN</span>' : 'flat';
   var ictTxt = ict.trend === 1 ? '<span class="vil-up">UP</span>' : ict.trend === -1 ? '<span class="vil-dn">DOWN</span>' : 'flat';
   el.innerHTML =
-    '<span>VWB <b>' + trendTxt + '</b>' + (flip ? ' · flip ' + vilUtc(flip.t) + 'Z @ ' + (+rows[flipI].c).toFixed(2) : '') + '</span>' +
+    '<span>VWB ' + VIL_STATE.mode + '× <b>' + trendTxt + '</b>' + (flip ? ' · flip ' + vilUtc(flip.t) + 'Z @ ' + (+rows[flipI].c).toFixed(2) : '') + '</span>' +
     '<span>ICT <b>' + ictTxt + '</b>' + (lastEv ? ' · last <span class="vil-pill">' + lastEv.type + '</span> ' + (+lastEv.level).toFixed(2) + ' @ ' + vilUtc(lastEv.t) + 'Z' : '') + '</span>' +
     '<span>last 120 bars: <b>' + bos + '</b> BOS · <b>' + choch + '</b> CHoCH</span>' +
     '<span>' + rows.length + ' candles · ' + VIL_STATE.sym + ' ' + VIL_STATE.gran + ' · ' + vilUtc(VIL_STATE.at) + 'Z</span>';
@@ -234,7 +240,17 @@ function vilDraw() {
     x.fillRect(px(ci) - bw / 2, top, bw, hgt);
   }
 
-  // ICT swing levels, labels, BOS/CHoCH
+  // ICT swing levels, labels, BOS/CHoCH. Tags are placed in free rows so the
+  // right edge cannot turn into a stack of overlapping boxes.
+  var placed = [];
+  function vilFree(x, y, w, h) {
+    for (var pi = 0; pi < placed.length; pi++) {
+      var pr = placed[pi];
+      if (x < pr.x + pr.w && x + w > pr.x && y < pr.y + pr.h && y + h > pr.y) return false;
+    }
+    placed.push({ x: x, y: y, w: w, h: h });
+    return true;
+  }
   var firstI = Math.max(0, n - 90);
   var swings = ict.swings.filter(function (s) { return s.i >= firstI; }).slice(-6);
   for (var si = 0; si < swings.length; si++) {
@@ -248,7 +264,17 @@ function vilDraw() {
     x.fillStyle = sw.type === 'high' ? '#f0b429' : '#3ddcff';
     x.font = '9px ui-monospace,monospace';
     x.textAlign = 'left'; x.textBaseline = 'bottom';
-    x.fillText(sw.label + ' ' + sw.price.toFixed(2), px(Math.max(sw.i, firstI)) + 2, yl - 2);
+    var slabel = sw.label + ' ' + sw.price.toFixed(2);
+    var slw = x.measureText(slabel).width + 4;
+    var slx = px(Math.max(sw.i, firstI)) + 2;
+    for (var so = 0; so < 5; so++) {
+      var sty = yl - 2 + [0, -13, 13, -26, 26][so];
+      if (sty > padT + 8 && sty < H - padB - 4 && slx + slw < W - padR && vilFree(slx, sty - 10, slw, 12)) {
+        x.fillText(slabel, slx, sty);
+        break;
+      }
+    }
+    x.fillStyle = sw.type === 'high' ? '#f0b429' : '#3ddcff';
     x.beginPath(); x.arc(px(sw.i), yl, 2.2, 0, Math.PI * 2); x.fill();
   }
   var evs = ict.events.slice(-7);
@@ -262,10 +288,16 @@ function vilDraw() {
     x.font = '9px ui-monospace,monospace';
     var tw = x.measureText(label).width;
     var bx = Math.max(padL, Math.min(W - padR - tw - 10, px(ev.i) - tw / 2 - 4));
-    x.fillStyle = 'rgba(8,2,15,.88)'; x.fillRect(bx, yEv - 11, tw + 8, 13);
-    x.strokeStyle = tcol; x.lineWidth = 1; x.strokeRect(bx, yEv - 11, tw + 8, 13);
+    var slotY = null;
+    for (var eo = 0; eo < 5; eo++) {
+      var ety = yEv + [0, -14, 14, -28, 28][eo];
+      if (ety > padT + 10 && ety < H - padB - 4 && vilFree(bx, ety - 11, tw + 8, 13)) { slotY = ety; break; }
+    }
+    if (slotY == null) continue;
+    x.fillStyle = 'rgba(8,2,15,.88)'; x.fillRect(bx, slotY - 11, tw + 8, 13);
+    x.strokeStyle = tcol; x.lineWidth = 1; x.strokeRect(bx, slotY - 11, tw + 8, 13);
     x.fillStyle = tcol; x.textAlign = 'left'; x.textBaseline = 'middle';
-    x.fillText(label, bx + 4, yEv - 4);
+    x.fillText(label, bx + 4, slotY - 4);
   }
 
   // VWB flip labels (Up / Down like the chart)
@@ -300,6 +332,7 @@ function vilInit() {
   if (!root) return;
   root.querySelector('#vil-sym').value = VIL_STATE.sym;
   root.querySelector('#vil-gran').value = VIL_STATE.gran;
+  root.querySelector('#vil-mode').value = VIL_STATE.mode;
   vilLoad();
 }
 window.addEventListener('load', function () { setTimeout(vilInit, 250); });
@@ -308,4 +341,4 @@ window.addEventListener('resize', function () {
   clearTimeout(vilResizeTimer);
   vilResizeTimer = setTimeout(function () { if (VIL_STATE.rows.length) vilDraw(); }, 150);
 });
-setInterval(function () { if (!VIL_STATE.busy && !document.hidden) vilLoad(); }, 60000);
+setInterval(function () { if (!document.hidden) vilLoad(); }, 60000);

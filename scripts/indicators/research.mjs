@@ -98,8 +98,8 @@ function stats(trades) {
   };
 }
 
-function vwbTrades(rows, sym, tf) {
-  const v = volumeWeightedBands(rows, { length: 24, smoothLen: 14, mult: 1, atrLen: 14, cloudLow: 2, cloudHigh: 5, trendMult: 1 });
+function vwbTrades(rows, sym, tf, opts, kind) {
+  const v = volumeWeightedBands(rows, opts);
   const flips = [];
   for (let i = 0; i < v.length; i++) if (v[i].flip && v[i].trend) flips.push(i);
   const out = [];
@@ -108,7 +108,7 @@ function vwbTrades(rows, sym, tf) {
     const dir = v[i].trend;
     const entry = rows[i].c, exit = rows[j].c;
     const grossPct = dir * (exit / entry - 1) * 100;
-    out.push({ sym, tf, kind: 'VWB flip', dir: dir > 0 ? 'LONG' : 'SHORT', entryT: rows[i].t, exitT: rows[j].t, grossPct, netPct: grossPct - FEE_PCT });
+    out.push({ sym, tf, kind, dir: dir > 0 ? 'LONG' : 'SHORT', entryT: rows[i].t, exitT: rows[j].t, grossPct, netPct: grossPct - FEE_PCT });
   }
   return out;
 }
@@ -128,10 +128,14 @@ function ictTrades(rows, sym, tf) {
 function verdict(s) {
   if (s.n < MIN_N) return `INSUFFICIENT SAMPLE (n=${s.n} < ${MIN_N})`;
   if (s.netAud <= 0) return 'NO EDGE AFTER 0.17% ROUND-TRIP FEE';
+  const perTrade = s.netAud / s.n;
+  // A positive number is not an edge. A$0.50 per A$1,000 ticket is the floor
+  // before this even deserves an out-of-sample run.
+  if (perTrade < 0.5) return `NO ECONOMIC EDGE (A$${perTrade.toFixed(2)}/trade < A$0.50)`;
   return 'positive after fee — needs out-of-sample confirmation';
 }
-function table(title, group) {
-  const keys = ['VWB flip', 'BOS', 'CHoCH'];
+function table(title, group, note, pooled) {
+  const keys = ['VWB 14×', 'VWB 1×', 'BOS', 'CHoCH'];
   const rows = [];
   for (const k of keys) {
     const s = stats(group.filter((t) => t.kind === k));
@@ -141,10 +145,12 @@ function table(title, group) {
   if (allIct.n) rows.push(['ICT all', allIct]);
   if (!rows.length) return;
   console.log(`\n${title}`);
+  if (note) console.log(note);
   console.log('signal        n    hit%   gross%   net%    net A$/A$1k   A$/trade   verdict');
   for (const [name, s] of rows) {
+    const call = pooled && s.netAud > 0 ? 'POSITIVE NOMINAL — pooled/overlapping, not evidence' : verdict(s);
     console.log(
-      `${name.padEnd(12)} ${String(s.n).padStart(4)}  ${String(s.hitPct).padStart(5)}  ${String(s.avgGrossPct).padStart(6)}  ${String(s.avgNetPct).padStart(6)}  ${String(s.netAud).padStart(12)}  ${String(s.perTradeAud).padStart(8)}   ${verdict(s)}`
+      `${name.padEnd(12)} ${String(s.n).padStart(4)}  ${String(s.hitPct).padStart(5)}  ${String(s.avgGrossPct).padStart(6)}  ${String(s.avgNetPct).padStart(6)}  ${String(s.netAud).padStart(12)}  ${String(s.perTradeAud).padStart(8)}   ${call}`
     );
   }
 }
@@ -164,11 +170,16 @@ console.log(`ROOT ${ROOT} · fee ${FEE_PCT}% round trip · A$${NOTIONAL_AUD} fix
 console.log('\nSERIES USED');
 for (const s of stored) {
   console.log(` ${s.sym} ${label(s.tf, s.rows, 'stored')}`);
-  allTrades.push(...vwbTrades(s.rows, s.sym, s.tf), ...ictTrades(s.rows, s.sym, s.tf));
+  allTrades.push(
+    ...vwbTrades(s.rows, s.sym, s.tf, undefined, 'VWB 14×'),
+    ...vwbTrades(s.rows, s.sym, s.tf, { mult: 1, trendMult: 1 }, 'VWB 1×'),
+    ...ictTrades(s.rows, s.sym, s.tf)
+  );
 }
 if (!stored.length) console.log(' (none — no stored series with enough candles)');
 
-table('STORED HISTORY — ALL TIMEFRAMES', allTrades);
+table('STORED HISTORY — REQUESTED 14× PLUS 1× COMPARISON', allTrades,
+  'pooled timeframes overlap the same price path; counts are not independent. Treat as a sanity check, not evidence.', true);
 
 let fetched = [];
 if (DO_FETCH) {
@@ -186,13 +197,27 @@ if (DO_FETCH) {
       }
     }
     const ft = [];
-    for (const s of fetched.filter((f) => f.tf === gran)) ft.push(...vwbTrades(s.rows, s.sym, s.tf), ...ictTrades(s.rows, s.sym, s.tf));
-    table(`PUBLIC ${gran} SUPPLEMENT — LABELLED, NOT STORED`, ft);
+    for (const s of fetched.filter((f) => f.tf === gran)) {
+      ft.push(
+        ...vwbTrades(s.rows, s.sym, s.tf, undefined, 'VWB 14×'),
+        ...vwbTrades(s.rows, s.sym, s.tf, { mult: 1, trendMult: 1 }, 'VWB 1×'),
+        ...ictTrades(s.rows, s.sym, s.tf)
+      );
+    }
+    table(`PUBLIC ${gran} SUPPLEMENT — LABELLED, NOT STORED`, ft,
+      'two symbols; overlapping windows are not independent, but this is the cleanest sample here.', false);
   }
   if (fetched.length) {
     const ft = [];
-    for (const s of fetched) ft.push(...vwbTrades(s.rows, s.sym, s.tf), ...ictTrades(s.rows, s.sym, s.tf));
-    table('ALL DATA (stored + supplement)', [...allTrades, ...ft]);
+    for (const s of fetched) {
+      ft.push(
+        ...vwbTrades(s.rows, s.sym, s.tf, undefined, 'VWB 14×'),
+        ...vwbTrades(s.rows, s.sym, s.tf, { mult: 1, trendMult: 1 }, 'VWB 1×'),
+        ...ictTrades(s.rows, s.sym, s.tf)
+      );
+    }
+    table('ALL DATA (stored + supplement)', [...allTrades, ...ft],
+      'pooled across timeframes and symbols; overlapping windows are not independent.', true);
   }
 }
 
@@ -201,6 +226,6 @@ if (AS_JSON) {
     root: ROOT, feePct: FEE_PCT, notionalAud: NOTIONAL_AUD, horizon: HORIZON,
     stored: stored.map((s) => ({ sym: s.sym, tf: s.tf, n: s.rows.length })),
     fetched: fetched.map((s) => ({ sym: s.sym, tf: s.tf, n: s.rows.length })),
-    signals: Object.fromEntries(['VWB flip', 'BOS', 'CHoCH'].map((k) => [k, stats(allTrades.filter((t) => t.kind === k))])),
+    signals: Object.fromEntries(['VWB 14×', 'VWB 1×', 'BOS', 'CHoCH'].map((k) => [k, stats([...allTrades, ...fetched.flatMap((s) => [...vwbTrades(s.rows, s.sym, s.tf, undefined, 'VWB 14×'), ...vwbTrades(s.rows, s.sym, s.tf, { mult: 1, trendMult: 1 }, 'VWB 1×'), ...ictTrades(s.rows, s.sym, s.tf)])].filter((t) => t.kind === k))])),
   }, null, 2));
 }

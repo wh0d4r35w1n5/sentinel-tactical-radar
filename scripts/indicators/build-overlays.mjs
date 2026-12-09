@@ -43,7 +43,9 @@ const block = [
   END,
 ].join('\n');
 
-const files = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const CHECK = argv.includes('--check');
+const files = argv.filter((a) => !a.startsWith('--'));
 const targets = files.length ? files : [path.join(REPO, 'dashboard.html'), path.join(REPO, 'index.html')];
 let changed = 0;
 
@@ -60,11 +62,17 @@ for (const file of targets) {
   const after = html.slice(b + END.length);
   const next = before + block + after;
   if (next !== html) {
-    fs.writeFileSync(abs, next, 'utf8');
-    changed++;
-    console.log(`updated ${path.relative(process.cwd(), abs)} (${block.length} bytes overlay)`);
+    if (CHECK) {
+      console.error(`DRIFT ${path.relative(process.cwd(), abs)}: inline overlay does not match the module sources`);
+      process.exitCode = 1;
+    } else {
+      fs.writeFileSync(abs, next, 'utf8');
+      changed++;
+      console.log(`updated ${path.relative(process.cwd(), abs)} (${block.length} bytes overlay)`);
+    }
   } else {
     console.log(`unchanged ${path.relative(process.cwd(), abs)}`);
   }
 }
-if (!changed) console.log('overlay already current');
+if (!changed && !CHECK) console.log('overlay already current');
+if (CHECK && !process.exitCode) console.log('overlay matches the module sources');

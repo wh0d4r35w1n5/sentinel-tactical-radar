@@ -24,7 +24,8 @@ export const ICT_DEFAULTS = Object.freeze({ lookback: 5 });
  * @returns {{
  *   swings: Array<{i:number,t:number,type:'high'|'low',price:number,label:'HH'|'HL'|'LH'|'LL',
  *     confirmedAt:number,brokenAt:number|null}>,
- *   events: Array<{i:number,t:number,type:'BOS'|'CHoCH',dir:'up'|'down',level:number,swingI:number}>,
+ *   events: Array<{i:number,t:number,type:'BOS'|'CHoCH',dir:'up'|'down',level:number,
+ *     swingI:number,trendBefore:-1|0|1}>,
  *   trend: -1|0|1
  * }}
  */
@@ -83,19 +84,18 @@ export function ictMarketStructure(candles, opts = {}) {
     const close = +src[i].c;
     if (activeHigh && close > activeHigh.price) {
       const type = trend === -1 ? 'CHoCH' : 'BOS';
-      events.push({ i, t: +src[i].t, type, dir: 'up', level: activeHigh.price, swingI: activeHigh.i });
+      events.push({ i, t: +src[i].t, type, dir: 'up', level: activeHigh.price, swingI: activeHigh.i, trendBefore: trend });
       activeHigh.brokenAt = i;
       activeHigh = null;
       trend = 1;
     } else if (activeLow && close < activeLow.price) {
       const type = trend === 1 ? 'CHoCH' : 'BOS';
-      events.push({ i, t: +src[i].t, type, dir: 'down', level: activeLow.price, swingI: activeLow.i });
+      events.push({ i, t: +src[i].t, type, dir: 'down', level: activeLow.price, swingI: activeLow.i, trendBefore: trend });
       activeLow.brokenAt = i;
       activeLow = null;
       trend = -1;
     }
   }
 
-  for (const sw of swings) if (sw.brokenAt == null) sw.brokenAt = null;
   return { swings, events, trend };
 }
