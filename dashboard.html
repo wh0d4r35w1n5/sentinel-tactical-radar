@@ -1424,7 +1424,7 @@ function roundPaint(){
   const R=roundFresh();
   if(!R){el.innerHTML='<span class="chip" style="border-color:rgba(255,107,107,.5);color:#ff8095">round feed offline — no balance shown</span>';return}
   const f=n=>(+n||0).toFixed(2),sg=n=>(+n||0)>=0?'+':'';
-  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="cash balance: A$100 seed + realised net, both demo lanes · open P&L excluded · available is uncommitted margin">ROUND · balance A$ ${f(R.balanceAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · available A$ ${f(R.availableAud)} · open ${sg(R.openAud)}A$ ${f(Math.abs(R.openAud))} · net ${sg(R.netAud)}A$ ${f(R.netAud)} · deployed ${(+R.deployedPct||0).toFixed(1)}%</span>`;
+  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="total = cash + realised (before fees) + unrealised - fees · both demo lanes at the round FX">TOTAL A$ ${f(R.totalAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · cash A$ ${f(R.cashAud)} · realised ${(+R.realisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.realisedAud))} · unreal ${(+R.unrealisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.unrealisedAud))} · fees ${(+R.feesAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.feesAud))} · available A$ ${f(R.availableAud)}</span>`;
 }
 async function pollRound(){
   try{
@@ -1455,14 +1455,14 @@ async function poll(){
     const paperSyms=new Set(((dm0&&dm0.positions)||[]).map(p=>p.sym));
     for(const s of closingSyms){if(!liveSyms.has(s)&&!paperSyms.has(s))closingSyms.delete(s)}
     const R=roundFresh();
-    const PT=R?R.balanceAud:(paper?(dm0.equity_aud!=null?dm0.equity_aud:dm0.equityUsd*FX):null);
+    const PT=R?R.totalAud:(paper?(dm0.equity_aud!=null?dm0.equity_aud:dm0.equityUsd*FX):null);
     const LT=d.total_aud;
-    const openAud=R?(+R.openAud||0):(paper?((dm0.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0)):0);
+    const openAud=R?(+R.unrealisedAud||0):(paper?((dm0.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0)):0);
     // the dial is BOOK VALUE, not cash: statusd already re-marks the paper
     // seats from Bybit tickers every cycle, so PT carries open uPnL. A cash
     // headline (equity - uPnL) sat frozen while a seat bled and read as a
     // dead speedo. Cash stays visible in the subline.
-    const cashAud=PT; // round balance is cash: both lanes, open uPnL excluded
+    const cashAud=R?R.cashAud:null; // starting cash, both lanes
     const T=paper?PT:LT; // dial + sparkline: book value, open uPnL included
     const DEP=R?R.deployedPct:(paper?dm0.dep:d.dep), AV=R?R.availableAud:(paper?dm0.marginfree_aud:d.avail_aud), NET=R?R.netAud:(paper?dm0.epochnet_aud:null);
     if(firstT===null&&T!=null)firstT=T;
@@ -1485,7 +1485,7 @@ async function poll(){
       let refL=HL[0];for(const h of HL){if(h[0]<=tgtL)refL=h;else break}
       if(nowL-refL[0]>=864e5*0.5)dl24L=(HL[HL.length-1][1]-refL[1])*rateL;
     }
-    updDial('',paper?T:PT,paper?DEP:null,paper?NET:null,null,paper?dStale:isStale,paper?dAge:staleS,paper?' · available A$ '+(AV!=null?(+AV).toFixed(2):'—')+' · open '+(openAud>=0?'+':'-')+'A$ '+Math.abs(openAud).toFixed(2)+' · seed A$ '+(R?R.seedAud.toFixed(2):'100.00'):'');
+    updDial('',paper?T:PT,paper?DEP:null,null,null,paper?dStale:isStale,paper?dAge:staleS,R?(' · cash A$ '+(+R.cashAud).toFixed(2)+' · realised '+((+R.realisedAud)>=0?'+':'-')+'A$ '+Math.abs(+R.realisedAud).toFixed(2)+' · unreal '+((+R.unrealisedAud)>=0?'+':'-')+'A$ '+Math.abs(+R.unrealisedAud).toFixed(2)+' · fees '+((+R.feesAud)>=0?'+':'-')+'A$ '+Math.abs(+R.feesAud).toFixed(2)):'');
     updDial('L',LT,d.dep,(d.pnl&&d.pnl.net_aud!=null)?d.pnl.net_aud:null,d.avail_aud,lStale,lAge,
       dl24L!=null?' · 24h '+(dl24L>=0?'+':'')+dl24L.toFixed(2):'');
     starsFor(dl24L!=null?dl24L:((d.pnl&&d.pnl.net_aud!=null)?d.pnl.net_aud:0),'L',Math.max(5,(LT||0)*0.025),dl24L!=null?' · 24h':'');
@@ -1494,7 +1494,22 @@ async function poll(){
     // time-windowed P&L ladder (operator order 2026-11-29): real elapsed
     // windows from the equity history, not since-page-open — survives refresh.
     const WINS=[[60e3,'1m'],[300e3,'5m'],[9e5,'15m'],[18e5,'30m'],[36e5,'1h'],[144e5,'4h'],[216e5,'6h'],[432e5,'12h'],[864e5,'24h']];
-    const H=((paper&&dm0.hist&&dm0.hist.length)?dm0.hist:(d.hist||[])).map(x=>[x[0]<1e12?x[0]*1000:x[0],x[1]]);
+    if(paper){
+      if(R&&R.windows){
+        let html='<b style="color:'+((+R.netAud||0)>=0?'#00f0a8':'#ff3d5e')+'">RND '+((+R.netAud||0)>=0?'+':'')+(+R.netAud||0).toFixed(2)+'</b> ';
+        let nw=0;
+        for(const lab of ['1m','5m','15m','30m','1h','4h','6h','12h','24h']){
+          const dl=R.windows[lab];
+          if(dl==null)continue;
+          nw++;
+          html+='<span style="color:'+(dl>=0?'#00f0a8':'#ff3d5e')+';white-space:nowrap">'+lab+' '+(dl>=0?'+':'')+(+dl).toFixed(2)+'</span> ';
+        }
+        if(!nw)html+='<span style="opacity:.6">round series starting…</span>';
+        se.innerHTML=html;se.style.fontSize='10.5px';se.style.lineHeight='1.5';
+        starsFor(+R.netAud||0,'',Math.max(10,(PT||0)*0.025),' · RND');
+      } else { se.innerHTML='—'; }
+    } else {
+    const H=(d.hist||[]).map(x=>[x[0]<1e12?x[0]*1000:x[0],x[1]]);
     if(H.length>=2&&T!=null){
       // same FX as the dial this ladder sits under: the paper book's
       // pinned rate for paper history, live FX for the live book.
@@ -1530,6 +1545,7 @@ async function poll(){
       // stars ride the round's real tally (paper epochNet) else the 24h window
       const starBase=(paper&&dm0.epochnet_aud!=null)?dm0.epochnet_aud:(dl24||0);
       starsFor(starBase,'',Math.max(10,(PT||0)*0.025),(paper&&dm0.epochnet_aud!=null)?' · RND':' · 24h');
+    }
     }
     if(d.pnl){document.getElementById('pnl').textContent=d.pnl.net_aud;document.getElementById('fee').textContent='fees A$ '+d.pnl.fees_aud+' · fills '+d.pnl.fills}
     if(d.breadth)document.getElementById('gate').textContent='up '+d.breadth.up+'% dn '+d.breadth.dn+'%';
