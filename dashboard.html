@@ -585,7 +585,7 @@ function vilBuild() {
     '<div class="vil-card">' +
       '<div class="vil-head">' +
         '<span class="vil-title">VWB × ICT MS</span>' +
-        '<span class="vil-sub">VWMA+EMA 24 · smooth 14 · 14× ATR(14) · cloud 2/5 · ICT swings · overlay only, never an order trigger</span>' +
+        '<span class="vil-sub">VWMA+EMA 24 · smooth 14 · <span id="vil-bmode">14× ATR(14)</span> · cloud 2/5 · ICT swings · overlay only, never an order trigger</span>' +
         '<span class="vil-ctl">' +
           '<select id="vil-sym" aria-label="pair"><option>ETHUSDT</option><option>BTCUSDT</option></select>' +
           '<select id="vil-gran" aria-label="timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1H">1H</option></select>' +
@@ -615,6 +615,8 @@ async function vilLoad() {
   // last request authoritative instead of dropping the new one.
   var seq = ++VIL_STATE.seq;
   VIL_STATE.busy = true;
+  var bm = document.getElementById('vil-bmode');
+  if (bm) bm.textContent = VIL_STATE.mode === '1' ? '1× ATR (source preset)' : '14× ATR(14)';
   var stats = document.getElementById('vil-stats');
   if (stats) stats.textContent = 'loading ' + VIL_STATE.sym + ' ' + VIL_STATE.gran + '…';
   try {
