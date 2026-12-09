@@ -1,241 +1,1206 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Sentinel Tactical Radar — Business Plan</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinel Tactical Radar — Business Plan — 66 Modules</title>
+<meta name="description" content="Measured business plan for Sentinel Tactical Radar: all 66 service modules, A$ only, no invented figures.">
 <style>
-@page { size: A4; margin: 0; }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1a2233; background: #fff; font-size: 10.5pt; line-height: 1.55; }
-.page { width: 210mm; min-height: 297mm; padding: 18mm 18mm 16mm; page-break-after: always; position: relative; }
-.page:last-child { page-break-after: auto; }
-.cover { background: linear-gradient(160deg,#0b1020 0%,#101a33 55%,#0d1f3c 100%); color: #eef2ff; display: flex; flex-direction: column; justify-content: space-between; }
-.cover .brand { font-size: 9pt; letter-spacing: .35em; color: #22e5ff; text-transform: uppercase; }
-.cover h1 { font-size: 42pt; font-weight: 800; letter-spacing: .02em; line-height: 1.05; margin: 12mm 0 4mm; }
-.cover h1 em { font-style: normal; background: linear-gradient(90deg,#22e5ff,#8a5bff,#ff2ec4,#ffd166); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.cover .sub { font-size: 13pt; color: #aab6dd; max-width: 150mm; }
-.cover .meta { border-top: 1px solid #2a3760; padding-top: 6mm; display: flex; justify-content: space-between; font-size: 9pt; color: #7c8ab5; }
-.cover .stats { display: flex; gap: 8mm; margin-top: 10mm; }
-.cover .stat { border: 1px solid #2a3760; border-radius: 4mm; padding: 5mm 7mm; }
-.cover .stat b { display: block; font-size: 17pt; color: #ffd166; }
-.cover .stat span { font-size: 8pt; color: #7c8ab5; letter-spacing: .12em; text-transform: uppercase; }
-h2 { font-size: 16pt; font-weight: 800; color: #0d1f3c; margin-bottom: 4mm; padding-bottom: 2mm; border-bottom: 2.5px solid #22e5ff; display: inline-block; }
-h2 .n { color: #b9c4e2; font-weight: 400; margin-right: 3mm; }
-h3 { font-size: 11pt; color: #0d1f3c; margin: 5mm 0 2mm; }
-p { margin-bottom: 3mm; }
-.lede { font-size: 11.5pt; color: #3a4763; }
-table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9.5pt; }
-th { text-align: left; font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; color: #7c8ab5; border-bottom: 1.5px solid #0d1f3c; padding: 1.5mm 2mm; }
-td { padding: 1.8mm 2mm; border-bottom: 1px solid #e3e8f4; vertical-align: top; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.good { color: #0a8f5b; font-weight: 600; } .bad { color: #c2334d; font-weight: 600; } .warn { color: #b07d10; font-weight: 600; }
-.card { border: 1px solid #dfe6f5; border-radius: 3mm; padding: 4mm 5mm; margin-bottom: 3mm; background: #fafbff; }
-.card b.t { display: block; font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; color: #5a6894; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3.5mm; }
-.kpi { text-align: center; border: 1px solid #dfe6f5; border-radius: 3mm; padding: 4mm 2mm; }
-.kpi b { display: block; font-size: 16pt; color: #0d1f3c; }
-.kpi span { font-size: 7.5pt; letter-spacing: .1em; text-transform: uppercase; color: #7c8ab5; }
-ul { margin: 2mm 0 3mm 5mm; } li { margin-bottom: 1.2mm; }
-.callout { border-left: 3px solid #22e5ff; background: #f0f9ff; padding: 3mm 5mm; margin: 4mm 0; font-size: 10pt; }
-.callout.warn { border-color: #e8a020; background: #fff8ec; }
-.callout.bad { border-color: #c2334d; background: #fff1f3; }
-.footer { position: absolute; bottom: 8mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: #9aa7c9; border-top: 1px solid #e3e8f4; padding-top: 2.5mm; }
-.tag { display: inline-block; background: #eef3ff; color: #3b4d85; font-size: 8pt; padding: .5mm 2.5mm; border-radius: 2mm; margin-right: 1.5mm; }
-.mono { font-family: Consolas, monospace; font-size: 8.5pt; }
-blockquote { font-style: italic; color: #445; border-left: 3px solid #ffd166; padding: 2mm 4mm; margin: 3mm 0; background: #fffdf5; }
-</style></head><body>
+:root{--bg:#05030c;--panel:#0b0717;--panel2:#110a22;--line:rgba(139,61,255,.24);--gold:#ffd166;--cyan:#3ddcff;--green:#39ff88;--red:#ff4d6d;--amber:#ffb454;--muted:#9a90b6;--text:#f4efff;--dim:#c8bfdc;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;--sans:"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 18% -10%,rgba(84,26,160,.30),transparent 36rem),radial-gradient(circle at 88% 2%,rgba(0,174,255,.12),transparent 30rem),var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.58}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px 70px}
+header{position:sticky;top:0;z-index:20;background:rgba(5,3,12,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hbar{max-width:1180px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{font-weight:900;letter-spacing:.16em;font-size:12px;color:var(--gold);white-space:nowrap}
+.logo span{color:var(--cyan)}
+.hspace{flex:1}
+.hbtn{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--dim)}
+.hbtn:hover{border-color:var(--gold);color:var(--gold)}
+.hero{padding:62px 0 30px;border-bottom:1px solid var(--line)}
+.kicker{font-size:10px;font-weight:800;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);margin-bottom:14px}
+h1{font-size:clamp(34px,6vw,64px);line-height:1.02;letter-spacing:-.03em;margin:0 0 18px;font-weight:900}
+h1 em{font-style:normal;color:var(--gold)}
+.lede{max-width:900px;color:var(--dim);font-size:18px;line-height:1.55;margin:0 0 26px}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px;letter-spacing:.04em}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:rgba(255,255,255,.02)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:28px 0 0}
+.stat{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:15px 14px}
+.stat b{display:block;font-size:24px;line-height:1.1;color:var(--gold);font-variant-numeric:tabular-nums}
+.stat span{display:block;color:var(--muted);font-size:10px;letter-spacing:.13em;text-transform:uppercase;margin-top:6px}
+h2{font-size:28px;letter-spacing:-.02em;margin:0 0 18px;line-height:1.15}
+h2 span{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.04em}
+section{padding:42px 0;border-bottom:1px solid rgba(139,61,255,.14)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:linear-gradient(180deg,rgba(17,10,34,.90),rgba(11,7,23,.92));border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{margin:0;color:var(--dim);font-size:14px}
+.card .big{font-size:30px;color:var(--gold);font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.card .sub{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+.red{color:var(--red)!important}.green{color:var(--green)!important}.amber{color:var(--amber)!important}.gold{color:var(--gold)!important}
+.note{border-left:3px solid var(--cyan);background:rgba(61,220,255,.055);padding:15px 18px;margin:16px 0;color:var(--dim);font-size:14px}
+.note.red{border-color:var(--red);background:rgba(255,77,109,.055)}
+.note.gold{border-color:var(--gold);background:rgba(255,209,102,.055)}
+.note b{color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th{text-align:left;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase;border-bottom:1px solid var(--line);padding:8px}
+td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.055);vertical-align:top;color:var(--dim)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:12px}
+.badge{display:inline-block;border-radius:999px;padding:3px 8px;font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;border:1px solid;white-space:nowrap}
+.badge.green{color:var(--green);border-color:rgba(57,255,136,.35);background:rgba(57,255,136,.07)}
+.badge.red{color:var(--red);border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.07)}
+.badge.amber{color:var(--amber);border-color:rgba(255,180,84,.35);background:rgba(255,180,84,.07)}
+.badge.gold{color:var(--gold);border-color:rgba(255,209,102,.35);background:rgba(255,209,102,.07)}
+.modnav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 22px}
+.modnav a{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.modnav a small{color:var(--muted)}
+.modnav a:hover{color:var(--gold);border-color:var(--gold)}
+.groupsec{padding-top:34px}
+.mod{background:linear-gradient(180deg,rgba(17,10,34,.72),rgba(11,7,23,.82));border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:12px;padding:18px 18px 14px;margin:0 0 12px;break-inside:avoid}
+.modhead{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.mod h3{margin:0;font-size:18px;letter-spacing:-.01em}
+.unit{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.group{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin:8px 0 10px}
+.pt{border-top:1px solid rgba(255,255,255,.055);padding:8px 0 0;margin-top:8px}
+.pt b{display:block;font-size:10px;color:var(--cyan);letter-spacing:.11em;text-transform:uppercase;margin-bottom:3px}
+.pt p{margin:0;color:var(--dim);font-size:13.5px}
+.pt .check{font-family:var(--mono);font-size:11.5px;color:#cfc6e6;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.05);border-radius:6px;padding:6px 8px}
+ul.cols{columns:2;column-gap:30px;padding-left:18px;margin:10px 0}
+ul.cols li{break-inside:avoid;margin:0 0 7px;color:var(--dim);font-size:12.5px}
+ul.cols li span{font-family:var(--mono);font-size:10px;color:var(--muted);display:inline-block;margin-left:6px}
+.foot{color:var(--muted);font-size:11px;line-height:1.7;padding-top:24px}
+.foot a{color:var(--dim)}
+.src{font-family:var(--mono);font-size:11px;color:var(--muted);word-break:break-word}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}ul.cols{columns:1}.hero{padding-top:42px}}
+@media print{body{background:#fff;color:#111}header,.hbtn,.modnav{display:none}.wrap{max-width:none;padding:0}.card,.mod{background:#fff;border-color:#ccc;color:#111}.pt p,td,.card p,.lede{color:#222}.badge{color:#111!important;border-color:#999!important;background:#eee!important}.stat b{color:#111}h1 em{color:#111}a{color:#111}}
+</style>
+</head>
+<body>
+<header><div class="hbar">
+  <span class="logo">◈ SENTINEL <span>TACTICAL RADAR</span></span>
+  <span class="badge gold">BUSINESS PLAN</span>
+  <span class="hspace"></span>
+  <a class="hbtn" href="index-radar-archive.html">← OLD RADAR</a>
+  <a class="hbtn" href="dashboard.html">LIVE BOARD</a>
+</div></header>
+<div class="wrap">
 
-<!-- COVER -->
-<div class="page cover">
-  <div>
-    <div class="brand">Sentinel Tactical Radar</div>
-    <h1>Autonomous market<br>intelligence.<br><em>Business plan.</em></h1>
-    <div class="sub">A self-improving, evidence-gated trading engine for crypto futures and on-chain markets — engineered for net profit after every cost, audited by machine and by external review.</div>
-    <div class="stats">
-      <div class="stat"><b>7</b><span>live daemons</span></div>
-      <div class="stat"><b>17</b><span>fusion keys</span></div>
-      <div class="stat"><b>26k+</b><span>sealed evals</span></div>
-      <div class="stat"><b>2</b><span>markets</span></div>
-    </div>
+<div class="hero">
+  <div class="kicker">Private &amp; confidential · bank diligence draft · 2026-12-09 09:28Z</div>
+  <h1>66 modules.<br>62 online. 4 blocked.<br><em>One honest book.</em></h1>
+  <p class="lede">This is the full system, not a highlight reel. The machinery is real: two A$50 demo lanes, a live lane at zero, stops and take-profit rungs, a fee ledger, and checksums. The edge is not yet proven. The live book is negative after A$125.08 of fees; the A$100 demo round is +A$0.08; 63 of 66 modules have no module-level closed-trade sample. A bank should read every number on this page as a measurement or as “no evidence yet”.</p>
+  <div class="hero-meta">
+    <span class="chip">A$ only · live rate 1.5181</span>
+    <span class="chip">66 service modules</span>
+    <span class="chip">28 timers</span>
+    <span class="chip">142 unit files</span>
+    <span class="chip">48 dormant units excluded</span>
   </div>
-  <div class="meta"><span>SENTINEL TACTICAL RADAR · BUSINESS PLAN</span><span>10 October 2026 · Private &amp; Confidential</span></div>
+  <div class="stats">
+    <div class="stat"><b class="red">−A$42.40</b><span>live net, after fees</span></div>
+    <div class="stat"><b class="red">29.4%</b><span>live position win rate</span></div>
+    <div class="stat"><b class="gold">+A$0.08</b><span>A$100 demo round net</span></div>
+    <div class="stat"><b class="red">63 / 66</b><span>no module-level evidence</span></div>
+    <div class="stat"><b>A$0</b><span>live equity</span></div>
+  </div>
 </div>
 
-<!-- 1 EXEC SUMMARY -->
-<div class="page">
-  <h2><span class="n">01</span>Executive summary</h2>
-  <p class="lede">Sentinel Tactical Radar is a production autonomous trading system for cryptocurrency markets. It scans a live multi-venue universe, scores candidates through a statistically-fused signal stack, sizes positions on measured evidence, protects every position with a three-daemon defense mesh, and journals every decision for audit.</p>
-  <p><b>The honest position.</b> The engineering is ahead of the evidence. Sentinel's machinery — evidence-gated scoring, regime-conditional strategy weighting, empirical-Kelly sizing, inventory-aware exposure control, and a self-custody on-chain execution lane — is institutional-grade in design. Live realized performance to date is net negative (−A$83.31 all-time across 232 closes at the time of writing), which this plan reports plainly rather than disguising. The business case rests on a deliberate sequence: <b>prove the edge on a small live book → scale only what survives measurement → productize the infrastructure.</b></p>
-  <div class="callout"><b>Operating principle:</b> profit is the only metric. Never win-rate alone, never gross before net. Every gate, every grade, every roadmap item is subordinate to net dollars after fees, slippage and funding.</div>
-  <h3>What exists today</h3>
-  <ul>
-    <li><b>Futures lane</b> — Bitget USDT-M perpetuals, live since Oct 2026: 20-signal scan board, 17-key statistical fusion, longs-only mandate, bounded inventory skew, Kelly-negative vetoes.</li>
-    <li><b>On-chain lane</b> — self-custody Solana wallet trading DEX candidates via Jupiter (gasless-capable), with Rugcheck screening, purse caps, and software trails. Every fill is a solscan-verifiable signature.</li>
-    <li><b>Protection mesh</b> — three daemons: execution supervisor, 10s protection watcher (band-clamped stop repair, staggered TP ladders), and a ~5s liquidation guard (crash brake, liq-zone trims, naked-stop synthesis).</li>
-    <li><b>Wealth vault</b> — 25% carry on net-new equity highs, high-water-mark gated, physically segregated from the tradable book.</li>
-    <li><b>Attribution layer</b> — "Pimp City": every fill assigned to a persona, per-pimp and per-girl P&amp;L, vault-carry KPIs, form/mood evolution — the ledger that answers "who made the money."</li>
-    <li><b>Ops surface</b> — live dashboard, Telegram command-and-control, VIP signal ingestion as confluence, TradingView webhooks, integrity checksums on all state.</li>
-  </ul>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR</span><span>2</span></div>
-</div>
-
-<!-- 2 SYSTEM -->
-<div class="page">
-  <h2><span class="n">02</span>The system</h2>
+<section id="truth">
+  <h2>The one-paragraph truth <span>read this before the pitch</span></h2>
   <div class="grid2">
-    <div class="card"><b>SCAN</b> — ~200 instruments/cycle (CEX perps + DEX pairs across Solana/Base/BSC). Regime classification, microprice + queue imbalance, BTC-relative strength, funding/carry, social + VIP confluence, strategy-library edge priors (390k external backtests indexed per symbol).</div>
-    <div class="card"><b>SCORE</b> — 17-key fusion: serially-demeaned components, cross-sectional z-scores, Bayesian-ridge residual weighting onto realized alpha (shrunk to priors, n/(n+300) evidence gate).</div>
-    <div class="card"><b>SIZE</b> — empirical Kelly per strategy (f* = p − q/b, half-Kelly deployed), inventory skew exp(−γ·q<sub>eff</sub>) with 1.5× correlated-name weight, hard risk ceilings independent of conviction.</div>
-    <div class="card"><b>PROTECT</b> — exchange-side stops + software mesh: crash brake (≥0.8%/5s gap), liq-zone trims, fee-lock ratchet, TP ladders, stall-cuts, margin-loss cap, manual-hold arbitration.</div>
+    <div class="card"><div class="sub">What is measured</div><p>The live ledger has <b class="red">119 close fills</b> and <b>17 completed positions</b>. Five positions won. Average win was <b>A$16.65</b>; average loss was <b>−A$10.47</b>; net was <b class="red">−A$42.40</b> after <b>A$125.08</b> actual fees. Gross before fees was <b>+A$82.69</b>. The 52.1% close-fill win rate is not the honest one: partial exits flatter it. The position-level number is 29.4%.</p></div>
+    <div class="card"><div class="sub">What is not measured</div><p>The A$100 demo round is <b class="gold">+A$0.08</b> on three open seats, with <b>A$0.23</b> fees. It has no verified close count or win rate. The live executor is the only module with a direct realized sample. <b>63 modules</b> have no module-level closed-trade sample, including every scanner, every protection guard and every operations unit. That is not a claim they are broken. It is a claim that their P&amp;L contribution is not proven.</p></div>
   </div>
-  <h3>Signal-to-execution pipeline</h3>
-  <table>
-    <tr><th>Stage</th><th>Mechanism</th><th>Honest status</th></tr>
-    <tr><td>Discovery</td><td>Multi-venue universe scan, exec-catalog gating</td><td class="good">Live, verified</td></tr>
-    <tr><td>Evidence</td><td>26,344 forward-labeled signal evals; grade + outcome joins</td><td class="warn">Large n, autocorrelated — independence clustering queued</td></tr>
-    <tr><td>Fusion</td><td>17-key ridge, synthetic test R²=0.98</td><td class="warn">Math verified; live predictive alpha unproven (IC24h ≈ 0.005)</td></tr>
-    <tr><td>Gates</td><td>RR floors, drift guard, meta-label p(profit), family/kelly vetoes, deny lists</td><td class="good">Live; rejects journaled with named gates</td></tr>
-    <tr><td>Execution</td><td>Stop/plan-triggered entries, leverage from stop width, markout grading</td><td class="good">Live</td></tr>
-    <tr><td>Exit</td><td>Fee-aware trails, TP ladders, ratchets — tighten-only</td><td class="good">Live, net-RR enforced</td></tr>
-    <tr><td>Accounting</td><td>Per-fill journal, episode joins, per-strategy/per-persona attribution</td><td class="good">Live; fee % disclosed</td></tr>
-  </table>
-  <div class="callout warn"><b>External review built in.</b> An independent critical review (ChatGPT-graded, via the project's external advisor) is treated as a defect tracker: its October review produced a live code change — a measured-negative Kelly cell now vetoes outright rather than taking a 0.3× probe size.</div>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR</span><span>3</span></div>
-</div>
+  <div class="note gold"><b>The fee truth.</b> The 0.17% fee is a floor, not the actual. The live book paid A$125.08. The gross was A$82.69. Fees were 151% of gross. Net was −A$42.40. Applying the lower 0.17% model would make the result look better; this page does not do that. The demo round paid A$0.23 on A$100, which is also above the 0.17% floor.</div>
+  <div class="note red"><b>The live lane is not trading now.</b> Equity is A$0, positions are 0, and the executor's kill-switch is active. The live executor is boot-disabled. No live order was placed by this review. The only open book is the A$100 demo round.</div>
+</section>
 
-<!-- 3 EDGE MACHINERY -->
-<div class="page">
-  <h2><span class="n">03</span>Edge machinery</h2>
-  <p>Sentinel's stack is built around one desk rule: <b>never widen the proof bar to widen the funnel.</b> Components compete on measured marginal contribution, and measured-negative cells lose their bullets.</p>
-  <h3>The 17-key fusion</h3>
-  <ul>
-    <li><b>Serial demeaning</b> — each component minus its ~30-cycle EMA; only the surprise carries signal.</li>
-    <li><b>Cross-sectional z</b> — every key z-scored across the board each cycle (±4 clamp); ranks over raw units.</li>
-    <li><b>Residual weighting</b> — Bayesian ridge of the z-map onto realized 24h alpha, λ=30 shrunk to hand priors. The momentum/volume/surge triple-count dies here — each key earns only its marginal lift.</li>
-    <li><b>Evidence ramp</b> — blend = n/(n+300), capped 0.7. Hand-tuned prior is the floor until sealed evals accumulate.</li>
-  </ul>
-  <h3>Standout mechanisms</h3>
+<section id="lanes">
+  <h2>The two lanes and the risk split <span>A$100 demo round</span></h2>
+  <p class="lede">The A$100 round is split equally at the seed: <b>A$50 Bybit</b> and <b>A$50 Bitget</b>. Each lane has its own executor, its own ledger and its own protection. The live lane is separate and has A$0.</p>
+  <div class="grid2">
+    <div class="card"><div class="sub">Bybit demo lane</div><div class="big">A$50.00 seed</div><p>Two seats: BNB and TRX. Seat margin A$2.68. It has the BNB one-rung exception. Its feed is <span class="mono">/api/live-ledger.demo-bybit.json</span>.</p></div>
+    <div class="card"><div class="sub">Bitget demo lane</div><div class="big">A$50.00 seed</div><p>One seat: ETH. Seat margin A$8.78. It uses four rungs. Its feed is <span class="mono">/api/live-ledger.demo.json</span>.</p></div>
+  </div>
   <table>
-    <tr><th>Mechanism</th><th>Function</th><th>Source basis</th></tr>
-    <tr><td>BTC-pair confluence</td><td>±4 tilt: up vs USDT but down vs BTC = pure beta, penalized</td><td>Relative-strength doctrine</td></tr>
-    <tr><td>Regime strategy weights</td><td>Strategy × tape-type cross-tab; regime-local overrides once cells mature</td><td>Post-regime audit</td></tr>
-    <tr><td>Inventory skew</td><td>exp(−2.2·q<sub>eff</sub>) size decay vs same-direction deployed margin</td><td>Avellaneda–Stoikov (Stanford MS&amp;E 448)</td></tr>
-    <tr><td>Microprice + OBI</td><td>Top-5 book: micro-vs-mid in half-spread units + queue imbalance</td><td>Microstructure lit</td></tr>
-    <tr><td>Library edge priors</td><td>390k-strategy public leaderboard density per symbol → ±3.5 prior</td><td>trader.dev public API</td></tr>
-    <tr><td>Kelly vetoes</td><td>Per-strategy f*≤0 → full stand-down (post-review hardening)</td><td>Empirical Kelly</td></tr>
+    <tr><th>Round control</th><th class="num">Measured</th><th>Source</th></tr>
+    <tr><td>Seed</td><td class="num">A$100.00</td><td class="mono">state/round-assert.json</td></tr>
+    <tr><td>Equity</td><td class="num">A$99.58</td><td class="mono">/api/round.json</td></tr>
+    <tr><td>Net</td><td class="num gold">+A$0.08</td><td class="mono">/api/round.json</td></tr>
+    <tr><td>Fees</td><td class="num">A$0.23</td><td class="mono">/api/round.json</td></tr>
+    <tr><td>Realised / unrealised</td><td class="num">+A$0.31 / −A$0.49</td><td class="mono">/api/round.json</td></tr>
+    <tr><td>Deployed</td><td class="num">A$11.47 (11.5%)</td><td class="mono">/api/round.json</td></tr>
+    <tr><td>Seats</td><td class="num">3</td><td class="mono">state/round-assert.json</td></tr>
+    <tr><td>Round assertion</td><td class="num green">10 / 10 checks pass</td><td class="mono">state/round-assert.json</td></tr>
   </table>
-  <div class="callout"><b>Ablation commitment.</b> The next major build is a shadow reference: every signal scored by the frozen v1.0-master logic alongside the current stack on identical tape, both forward-marked — a controlled A/B so improvements are measured, not asserted.</div>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR</span><span>4</span></div>
-</div>
+  <div class="note"><b>What the split means.</b> Risk is split at the seed, not at the margin. Bybit uses A$2.68 of margin; Bitget uses A$8.78. The equal seed is a control, not an equal risk promise. If one lane loses its whole A$50, the other lane is unaffected. The live lane has no capital, so it cannot lose the demo money.</div>
+</section>
 
-<!-- 4 PERFORMANCE -->
-<div class="page">
-  <h2><span class="n">04</span>Current performance — reported plainly</h2>
-  <p>This section reports the live journal exactly as the ledger stores it. Nothing here is projected.</p>
+<section id="protection">
+  <h2>Stops and four take-profits <span>the enforcement gap is visible</span></h2>
+  <p class="lede">The design is a stop plus four reduce-only take-profit rungs on every seat. The live rung file shows that the rule is not yet universal: two of the three current seats have four rungs; BNB has one. That is a real diligence finding, not a formatting issue.</p>
+  <table>
+    <tr><th>Seat</th><th>Lane</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">TP rungs</th><th>Verdict</th></tr>
+    <tr><td>BNBUSDT</td><td>Bybit demo</td><td class="num">448.51</td><td class="num">445.82</td><td class="num red">1</td><td class="red">exception</td></tr>
+    <tr><td>TRXUSDT</td><td>Bybit demo</td><td class="num">0.2694</td><td class="num">0.2677</td><td class="num green">4</td><td class="green">conforming</td></tr>
+    <tr><td>ETHUSDT</td><td>Bitget demo</td><td class="num">1,445.52</td><td class="num">1,423.49</td><td class="num green">4</td><td class="green">conforming</td></tr>
+  </table>
+  <p>Source: <span class="mono">state/armor-rungs.json</span>, 2026-12-09 09:27:47Z. The stop is the loss boundary. If price gaps through the stop, the loss can be larger. The four rungs reduce only; they cannot add risk. The BNB exception means the “four rungs on every seat” claim is not true today. The demo TP guard and the Bitget protection watcher are the enforcement paths; the gap is in the current state, not in the description.</p>
+  <div class="note red"><b>Worst case:</b> a gap through the stop, a venue outage, or a protection loop that stops updating. Exchange-side stops are the backstop where they exist; the demo book has no exchange guarantee. No bank should treat a software stop as a guarantee.</div>
+</section>
+
+<section id="fees">
+  <h2>Fee handling <span>actual fees, not the model</span></h2>
   <div class="grid3">
-    <div class="kpi"><b class="bad">−A$83.31</b><span>net realized, all-time</span></div>
-    <div class="kpi"><b>232</b><span>closes journaled</span></div>
-    <div class="kpi"><b>0.22</b><span>profit factor</span></div>
-    <div class="kpi"><b>A$36.26</b><span>total fees paid</span></div>
-    <div class="kpi"><b class="bad">23.7%</b><span>win rate</span></div>
-    <div class="kpi"><b class="bad">~100%</b><span>max drawdown of funded equity</span></div>
+    <div class="card"><div class="sub">Live gross before fees</div><div class="big green">+A$82.69</div><p>119 close fills.</p></div>
+    <div class="card"><div class="sub">Live fees paid</div><div class="big red">A$125.08</div><p>151% of gross.</p></div>
+    <div class="card"><div class="sub">Live net after fees</div><div class="big red">−A$42.40</div><p>17 completed positions.</p></div>
   </div>
-  <h3>Attribution</h3>
-  <table>
-    <tr><th>Book</th><th class="num">Closes</th><th class="num">Net A$</th><th class="num">Fees</th><th class="num">PF</th></tr>
-    <tr><td>Bot-attributed</td><td class="num">48</td><td class="num bad">−A$6.35</td><td class="num">A$1.38</td><td class="num">0.16</td></tr>
-    <tr><td>Manual / foreign fills</td><td class="num">184</td><td class="num bad">−A$76.95</td><td class="num">A$34.87</td><td class="num">0.23</td></tr>
-  </table>
-  <p>The journal separates machine decisions from operator interventions. The largest loss clusters were correlated manual campaigns (e.g. concentrated same-direction alt exposure), which is precisely the failure class the new inventory-skew and corr-cluster machinery now gates.</p>
-  <h3>What the eval engine says about its own score</h3>
-  <table>
-    <tr><th>Metric (n=26,344 evals)</th><th class="num">Value</th><th>Reading</th></tr>
-    <tr><td>Directional accuracy, 24h</td><td class="num">52.6%</td><td class="warn">marginally better than chance</td></tr>
-    <tr><td>Information coefficient, 24h</td><td class="num">0.005</td><td class="bad">≈ zero predictive alpha in raw score</td></tr>
-    <tr><td>A-grade cohort hit rate</td><td class="num">25.2%</td><td class="bad">inverted vs B-grades (37.7%)</td></tr>
-    <tr><td>Avg alpha vs BTC, 24h</td><td class="num">−0.04%</td><td class="warn">slightly negative pre-fusion</td></tr>
-  </table>
-  <div class="callout bad"><b>The thesis being tested:</b> the fusion layer exists because the hand score demonstrably lacks predictive alpha. If the ridge + evidence stack cannot produce a measurable lift in IC and net A$/trade over the next evidence window, the correct engineering outcome is to say so — and this plan budgets for that honest answer.</div>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR</span><span>5</span></div>
-</div>
+  <p>The ledger is net of the actual exchange fee. The 0.17% model is a floor. A reader can see the raw fee line in <span class="mono">/api/live-ledger.json</span> under <span class="mono">realizedStats.feesUsd</span>, and the net under <span class="mono">realizedStats.netUsd</span>. The A$ conversion is at the live rate 1.5181 from <span class="mono">state/status.json.rate</span>. The demo round paid A$0.23 on A$100, which is 0.23%; that is also above the floor.</p>
+  <div class="note gold"><b>Fee conclusion:</b> the live book had a positive gross and a negative net. Fees were larger than the gross. Any pitch that quotes gross, or that applies a lower fee than was actually paid, is not honest. This page quotes net after actual fees.</div>
+</section>
 
-<!-- 5 MARKET & MODEL -->
-<div class="page">
-  <h2><span class="n">05</span>Market &amp; business model</h2>
-  <h3>The opportunity</h3>
-  <p>Retail crypto trading remains dominated by discretionary losses and unsystematic bots. The durable gap is not signal generation — it is <b>audited, cost-aware, self-evaluating execution</b>. Sentinel's moat, if it earns one, is the evidence pipeline: every signal sealed and labeled, every strategy scored on its own realized record, every fee accounted.</p>
-  <h3>Phased model</h3>
-  <table>
-    <tr><th>Phase</th><th>Business</th><th>Trigger to enter</th></tr>
-    <tr><td><b>0 · Now</b></td><td>Proprietary micro-book. Small live capital, maximal instrumentation.</td><td>— in progress</td></tr>
-    <tr><td><b>1 · Proof</b></td><td>Scaled prop trading. Vault carry compounds internally.</td><td>3+ months positive net PF&gt;1.15 after costs, IC lift demonstrated</td></tr>
-    <tr><td><b>2 · Signals</b></td><td>Subscription signal board (the scan stack already produces ranked, graded outputs with sealed-eval audit trails).</td><td>Demonstrated eval outperformance vs grade baseline</td></tr>
-    <tr><td><b>3 · Platform</b></td><td>Managed vault / copy-trading surface; on-chain lane productized as audited micro-cap discovery.</td><td>Regulatory review + sustained Phase-1 record</td></tr>
-  </table>
-  <h3>Unit economics (targets, not history)</h3>
+<section id="audit">
+  <h2>Audit trail <span>what a reader can verify</span></h2>
   <div class="grid3">
-    <div class="kpi"><b>&lt;15%</b><span>fees as % of gross P&amp;L target</span></div>
-    <div class="kpi"><b>&gt;A$0.23</b><span>net per close target</span></div>
-    <div class="kpi"><b>&gt;1.15</b><span>profit factor gate to scale</span></div>
+    <div class="card"><div class="sub">Integrity</div><div class="big green">80 / 0</div><p>files checked / corrupt. <span class="mono">/api/integrity.json</span>.</p></div>
+    <div class="card"><div class="sub">Plumbing</div><div class="big amber">22 / 23</div><p>pipes healthy. <span class="mono">state/status.json</span>.</p></div>
+    <div class="card"><div class="sub">Round assertion</div><div class="big green">10 / 10</div><p>checks pass. <span class="mono">state/round-assert.json</span>.</p></div>
   </div>
-  <h3>Cost structure</h3>
-  <ul>
-    <li>VPS hosting ~A$22.80/mo · API keys A$0 · data feeds A$0 (public APIs)</li>
-    <li>Trading fees: ~0.06%/side futures taker; DEX swaps 0.15–0.4% + spread</li>
-    <li>Dominant cost center to date: fee drag on high-churn books — engineered down via net-RR floors and churn breakers</li>
-  </ul>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR</span><span>6</span></div>
-</div>
+  <p>The audit trail is machine-checkable, not externally audited. The CRC verifier checks files; the plumbing audit checks fresh producer-to-consumer links; the evidence service publishes the fan-out; the publisher enforces the A$ guard on 10 files. The last failover audit passed 5 of 7 checks; the named fail is the unloaded live watch and a stale pipeline check. That is not a clean audit. It is a working audit with known gaps.</p>
+  <div class="note"><b>What is missing:</b> no third-party audit, no custodian, no regulatory licence, no audited financial statements, no independent reconciliation to a venue statement, and no verified capacity or liquidity study. The files prove consistency; they do not prove profitability.</div>
+</section>
 
-<!-- 6 RISK -->
-<div class="page">
-  <h2><span class="n">06</span>Risk — the pre-mortem is written</h2>
-  <p>Sentinel keeps a standing pre-mortem register: every way the system can lose money, mapped to its guard. Highlights:</p>
-  <table>
-    <tr><th>Failure mode</th><th>Guard</th></tr>
-    <tr><td>Adverse selection on entries</td><td>Stop/plan triggers into the level, RR re-check at fill, markout grading</td></tr>
-    <tr><td>Redeploy-after-loss churn</td><td>Entry dedup, auto-quarantine (4 losers + A$1.52 bleed → 24h deny), account breakers</td></tr>
-    <tr><td>Correlated stack = one bet</td><td>Corr-cluster veto + continuous inventory skew (1.5× corr weight)</td></tr>
-    <tr><td>Cascade faster than polling</td><td>Crash brake + exchange-side stops (VPS outage never leaves the book naked)</td></tr>
-    <tr><td>Profit round-tripping</td><td>Fee-lock ratchet, dense trail tiers, vanish-close on giveback</td></tr>
-    <tr><td>Fee churn</td><td>Dust-floor clip skips, fee-burn breaker, net-RR floors include costs</td></tr>
-    <tr><td>Edge evaporation</td><td>CUSUM edge-death + Kelly vetoes on measured-negative cells</td></tr>
-    <tr><td>Stale feed as truth</td><td>WS marks anchored to REST, &gt;5% deviation rejected</td></tr>
-    <tr><td>On-chain tail risk</td><td>Purse caps, Rugcheck screen, audit pass, software trails (disclosed limit: no exchange-side stop exists on-chain)</td></tr>
-    <tr><td>Operator override decay</td><td>Bounded self-expiring override channel</td></tr>
-  </table>
-  <h3>Known limitations — disclosed, not hidden</h3>
-  <ul>
-    <li>API key is futures-trade-only: vault transfers to spot require manual action or a perms upgrade (documented).</li>
-    <li>Software on-chain trails can fail when liquidity evaporates; Rugcheck is a screen, not a guarantee.</li>
-    <li>Signal evals are hypothetical forward-marks, not fill-linked; independence clustering for eval evidence is queued.</li>
-    <li>No ablation harness yet — frozen reference exists, live shadow scoring is the next build.</li>
-  </ul>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR</span><span>7</span></div>
-</div>
+<section id="catalogue">
+  <h2>Module catalogue <span>all 66 loaded service modules</span></h2>
+  <p class="lede">Every block is a loaded service module in the real inventory. “No evidence yet” means no module-level closed-trade sample is attributable. It does not mean the process is down. The 48 dormant unit files are outside this catalogue; they are not online and are not counted in the 66.</p>
+  <div class="modnav"><a href="#g-0">Trading &amp; books <small>12</small></a><a href="#g-1">Protection &amp; risk <small>10</small></a><a href="#g-2">Signals &amp; scanners <small>17</small></a><a href="#g-3">Evidence &amp; operations <small>27</small></a></div>
+  <section class="groupsec" id="g-0"><h2>Trading &amp; books <span>12 modules</span></h2>
+<article class="mod" id="m-sentinel-demo-bybit">
+  <div class="modhead">
+    <div>
+      <h3>Bybit demo executor</h3>
+      <div class="unit">sentinel-demo-bybit</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge gold">SHARED BOOK</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the Bybit demo lane: it reads the shared plan and opens demo seats with the same signal gates as the live lane.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>It does not make real money. It exists to test the execution path on a paper book. The current A$100 round is split A$50 to Bybit and A$50 to Bitget.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>Shared A$100 round evidence, not a module-level sample: equity A$99.58, net A$0.08, fees A$0.23, three open seats. The Bybit lane has two of those seats. A separate status line reports eight closes and a A$2.76 loss, but it does not reconcile to the round feed; it is not used. No verified win rate or average win/loss is published for this lane.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Paper only. The current Bybit lane has two seats (BNB and TRX); the round feed does not publish a verified close count or win rate for this lane. It can be flattered by partial exits.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-demo-bybit`; `journalctl -u sentinel-demo-bybit -n 20`; `/api/live-ledger.demo-bybit.json`; `/api/round.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-demo-exec-bitget">
+  <div class="modhead">
+    <div>
+      <h3>Bitget demo executor</h3>
+      <div class="unit">sentinel-demo-exec-bitget</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge gold">SHARED BOOK</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the Bitget demo lane with the full stack: it reads the shared plan and opens paper seats.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>It does not make real money. It tests the Bitget execution path and feeds the A$100 demo round from the other A$50 lane.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>Shared A$100 round evidence, not a module-level sample: equity A$99.58, net A$0.08, fees A$0.23, three open seats. The Bitget lane has one of those seats. No verified close count, win rate or average win/loss is published for this lane.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Paper only. The lane currently holds one ETH seat and has no verified closed-trade sample. The venue paper cash balance is not the A$100 round and is not treated as a result.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-demo-exec-bitget`; `journalctl -u sentinel-demo-exec-bitget -n 20`; `/api/live-ledger.demo.json`; `/api/round.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-demo-harvest">
+  <div class="modhead">
+    <div>
+      <h3>Demo harvest</h3>
+      <div class="unit">sentinel-demo-harvest</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Closes demo seats that reach the harvest target and banks the paper profit.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No real money. It converts an open demo winner into realised demo cash.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No attributable close sample is published for this module. The A$100 round feed is the shared book result.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Demo only. It can close a seat early; it has no module-level closed-trade sample. Its close call now explicitly uses the demo lane, so it cannot choose the live lane.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-demo-harvest`; `journalctl -u sentinel-demo-harvest -n 20`; `/api/round.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-demo-replant">
+  <div class="modhead">
+    <div>
+      <h3>Demo replant</h3>
+      <div class="unit">sentinel-demo-replant</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Refills the demo book after a close, subject to the free-margin and trending-tape gates.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No real money. It keeps the demo book cycling so the test does not stop after a harvest.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No attributable close sample is published for this module. It is a book-refill mechanism, not a P&amp;L centre.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Demo only. It can sit idle when free margin is below its floor or the tape is flat; that is by design, not a failure.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-demo-replant`; `journalctl -u sentinel-demo-replant -n 20`; `state/replant-state.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-live-exec">
+  <div class="modhead">
+    <div>
+      <h3>Live Bitget executor</h3>
+      <div class="unit">sentinel-live-exec</div>
+    </div>
+    <div class="badges"><span class="badge amber">ONLINE · BOOT GATED</span> <span class="badge green">MEASURED</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the live Bitget executor: it reads the shared plan and can place live orders when its rails allow.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>This is the only real-money trading path. It has no live equity now, so it cannot place a new order: the ledger is at A$0 and the kill-switch is active.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>Measured live ledger: 119 close fills and 17 completed positions. Only 5 positions won (29.4% position win rate); average win A$16.65, average loss A$10.47, expectancy -A$2.50 per position. Net -A$42.40 after A$125.08 actual fees; gross before fees was +A$82.69. The 52.1% close-fill win rate is not the honest one: partial exits flatter it. Bot-attributed: 13 closes, 23.1% win rate, net -A$1.95. Manual: 106 closes, 55.7%, net -A$40.45. The 0.17% fee floor is lower than the actual fee; the actual fee is used. Equity A$0; no open positions; kill-switch active.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Live results are negative. It is boot-disabled and currently kill-switched; it will not return after a reboot unless Beau enables it. The live sample is small and mostly manual, not bot.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-live-exec`; `/api/live-ledger.json`; `/api/alltime-stats.json`; `journalctl -u sentinel-live-exec -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-commod-24h">
+  <div class="modhead">
+    <div>
+      <h3>Commodity 24h lane</h3>
+      <div class="unit">sentinel-commod-24h</div>
+    </div>
+    <div class="badges"><span class="badge amber">ONLINE · BOOT GATED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the 24-hour commodity lane on Bitget: long CL, XAG, XAU or NATGAS with a disaster stop.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>It is a live directional lane. It has no separate lane P&amp;L feed, so its contribution is inside the live ledger.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. Commodity campaigns appear in the live book (CL and NATGAS rows), but no lane-level close sample or win rate is published.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Live, boot-disabled, no new entries while the live kill-switch is active. It has no attributable closed sample. It cannot see a sustained commodity bear trend beyond its disaster stop.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-commod-24h`; `journalctl -u sentinel-commod-24h -n 20`; `/api/live-ledger.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-bagrunner">
+  <div class="modhead">
+    <div>
+      <h3>Bagrunner lightning scanner</h3>
+      <div class="unit">sentinel-bagrunner</div>
+    </div>
+    <div class="badges"><span class="badge amber">ONLINE · BOOT GATED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Scans for fast ignition moves and feeds the live engine.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>It is an entry scanner for the live lane, not a separate book. It earns only through the live positions it helps open.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No lane-level closed sample is published; the live ledger does not split bagrunner entries.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Live, boot-disabled. It has no attributable P&amp;L sample. The live fee history shows manual fee burn; a fast scanner is exposed to that churn if its entries are not held.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-bagrunner`; `journalctl -u sentinel-bagrunner -n 20`; `/api/live-ledger.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-genius">
+  <div class="modhead">
+    <div>
+      <h3>Fee accountant and arbitrage scanner</h3>
+      <div class="unit">sentinel-genius</div>
+    </div>
+    <div class="badges"><span class="badge amber">ONLINE · BOOT GATED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Accounts for trading fees and scans cross-exchange arbitrage opportunities.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>It tries to find risk-free or fee-saving opportunities. It has no proven arbitrage sample; savings and live P&amp;L are not separated.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No attributable closed-trade sample or arbitrage capture is published.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Live, boot-disabled. Cross-exchange arbitrage needs inventory, transfer time and venue access; none of that is proven here. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-genius`; `journalctl -u sentinel-genius -n 20`; `/api/live-ledger.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-demo-deploy">
+  <div class="modhead">
+    <div>
+      <h3>Demo release deploy</h3>
+      <div class="unit">sentinel-demo-deploy</div>
+    </div>
+    <div class="badges"><span class="badge red">BLOCKED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Deploys a demo release from GitHub to the demo units.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No money. It is a deployment tool.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. Blocked; no trades.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Blocked. Last run was killed by signal at 03:34:20Z; its timer is disabled. The deploy action would restart demo units and prune releases. It needs Beau&#x27;s yes before it runs.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl show sentinel-demo-deploy -p Result -p ExecMainExitTimestamp`; `journalctl -u sentinel-demo-deploy -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-mstu-pyramid">
+  <div class="modhead">
+    <div>
+      <h3>MSTU 20x pyramid</h3>
+      <div class="unit">sentinel-mstu-pyramid</div>
+    </div>
+    <div class="badges"><span class="badge red">BLOCKED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the operator&#x27;s MSTU 20x recycle path on the live Bitget account.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>This is a live order path. It is enabled at boot but currently inactive; no new order was placed by this plan.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. Blocked; no current sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Live blocked — needs Beau&#x27;s yes. It is a leveraged single-name path; no evidence is published in the current book.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl show sentinel-mstu-pyramid -p ActiveState -p ExecMainExitTimestamp`; `journalctl -u sentinel-mstu-pyramid -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-sqn-factory">
+  <div class="modhead">
+    <div>
+      <h3>SQN strategy factory</h3>
+      <div class="unit">sentinel-sqn-factory</div>
+    </div>
+    <div class="badges"><span class="badge red">BLOCKED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Searches strategy combinations and prepares probe deployments.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>It is a research and probe-deployment path, not a live book. It has no current P&amp;L sample.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. Blocked; no trades.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Blocked. It failed by signal on 2026-12-05 18:25Z; its timer is disabled. Probe deployment is a live decision and needs Beau&#x27;s yes.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl show sentinel-sqn-factory -p Result -p ExecMainExitTimestamp`; `journalctl -u sentinel-sqn-factory -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-sqn-factory-x">
+  <div class="modhead">
+    <div>
+      <h3>SQN factory X</h3>
+      <div class="unit">sentinel-sqn-factory-x</div>
+    </div>
+    <div class="badges"><span class="badge red">BLOCKED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Trading &amp; books · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Expands strategy families and prepares probe deployments.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>Research and probe deployment. No current P&amp;L sample.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. Blocked; no trades.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Blocked. It failed by signal on 2026-12-05 18:25Z; its timer is disabled. It needs Beau&#x27;s yes.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl show sentinel-sqn-factory-x -p Result -p ExecMainExitTimestamp`; `journalctl -u sentinel-sqn-factory-x -n 20`.</p></div>
+</article></section><section class="groupsec" id="g-1"><h2>Protection &amp; risk <span>10 modules</span></h2>
+<article class="mod" id="m-sentinel-demo-armor">
+  <div class="modhead">
+    <div>
+      <h3>Demo book armour</h3>
+      <div class="unit">sentinel-demo-armor</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Protects the demo book: red cull, giveback bank, ratchet skim, heat and cluster limits.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It exists to stop a demo winner turning into a demo loser.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No module-level trade sample. Operational proof is the rung file and the armour journal.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Demo only. It is a software guard; a gap through the VPS can delay it. No closed-trade sample of its own.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-demo-armor`; `journalctl -u sentinel-demo-armor -n 20`; `state/armor-rungs.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-demo-tp-guard">
+  <div class="modhead">
+    <div>
+      <h3>Demo TP guard</h3>
+      <div class="unit">sentinel-demo-tp-guard</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Attaches four reduce-only take-profit rungs and a stop to demo seats.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It locks in demo profit and caps demo loss.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample. The rung file is the operational proof; it shows the BNB one-rung exception.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>The rule is not yet universal. The current rung snapshot shows two of the three round seats with four rungs; BNB has one. That is a real gap a bank would flag.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-demo-tp-guard`; `journalctl -u sentinel-demo-tp-guard -n 20`; `state/armor-rungs.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-bid-armor">
+  <div class="modhead">
+    <div>
+      <h3>Bid armour</h3>
+      <div class="unit">sentinel-bid-armor</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Attaches take-profit rungs and a stop to resting bids and filled seats.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents a filled bid from becoming a naked position.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Operational proof is the unit and rung file.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>No current live positions to armour. It cannot protect a venue outage beyond the exchange-side stop already placed.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-bid-armor`; `journalctl -u sentinel-bid-armor -n 20`; `state/armor-rungs.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-bitget-watch">
+  <div class="modhead">
+    <div>
+      <h3>Bitget protection watcher</h3>
+      <div class="unit">sentinel-bitget-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Watches Bitget seats and repairs stop and take-profit ladders. It never enters a trade.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It limits loss and protects profit on live seats.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Last live read: 0 positions, 0 errors, 267 ms cycle.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>No current positions. A venue or API outage can blind it; exchange-side stops are the backstop. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-bitget-watch`; `/api/bitget-watch.json`; `journalctl -u sentinel-bitget-watch -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-live-armor">
+  <div class="modhead">
+    <div>
+      <h3>Live book armour</h3>
+      <div class="unit">sentinel-live-armor</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Culls green-board laggards and enforces heat and skim rules on the live book.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It limits live drawdown and banks some live upside.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Operational proof is the live rung file and journal.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>No live positions now. It is a software guard. It cannot remove exchange, custody or key risk. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-live-armor`; `journalctl -u sentinel-live-armor -n 20`; `state/armor-rungs-live.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-liq-guard">
+  <div class="modhead">
+    <div>
+      <h3>Liquidation guard</h3>
+      <div class="unit">sentinel-liq-guard</div>
+    </div>
+    <div class="badges"><span class="badge amber">ONLINE · BOOT GATED</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: no</div>
+  <div class="pt"><b>1 · What it does</b><p>Cuts positions before liquidation and trims them as price enters the liquidation zone.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents a total loss on a leveraged seat.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Last read: 0 positions; old trims are retained as evidence.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Live, boot-disabled. No current positions. It cannot save a position in a gap faster than its poll. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-liq-guard`; `/api/liq-guard.json`; `journalctl -u sentinel-liq-guard -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-epoch-guard">
+  <div class="modhead">
+    <div>
+      <h3>Epoch and order guard</h3>
+      <div class="unit">sentinel-epoch-guard</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Checks epoch and order integrity before and after trades.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents a stale or mixed-epoch order from counting against a fresh round.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Operational proof is the unit journal and ledger epoch fields.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It cannot detect a venue-side error it is not coded to read. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-epoch-guard`; `journalctl -u sentinel-epoch-guard -n 20`; `/api/live-ledger.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-ruin">
+  <div class="modhead">
+    <div>
+      <h3>Risk-of-ruin simulator</h3>
+      <div class="unit">sentinel-ruin</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs a Monte Carlo risk-of-ruin test and sets a leverage cap for each lane.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It tells the operator how much leverage the current win/loss distribution can survive.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Current model: p(ruin in 60) 0.98% at 10x half-book; 5x cap for a 5% ruin target.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>The model is only as good as its inputs. The current sample is 300 rows and 50,000 simulations; live positions are zero. It cannot predict a gap or a venue failure.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-ruin`; `state/ruin-budget.json`; `journalctl -u sentinel-ruin -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-wife">
+  <div class="modhead">
+    <div>
+      <h3>Drawdown watchdog</h3>
+      <div class="unit">sentinel-wife</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Watches the book drawdown and alerts the operator when it falls.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is an alert, not a stop.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Current state: high-water mark 50; drawdown 99.84%.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It cannot force a close. The current high-water mark is far above the book; the reported drawdown is 99.84%, which is a serious warning, not a success.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-wife`; `state/wife.json`; `journalctl -u sentinel-wife -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-round-assert">
+  <div class="modhead">
+    <div>
+      <h3>A$100 round assertion</h3>
+      <div class="unit">sentinel-round-assert</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Protection &amp; risk · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Asserts the A$100 demo round: seed, A$50 lane split, margins, seat count and deployment.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a control that proves the round is still what it says it is.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Current result: 10 of 10 checks pass; seed A$100; lanes A$50/A$50; 3 seats; deployed A$11.47 (11.5%).</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It checks the demo round, not the live book. It checks balances and margins, not future returns.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-round-assert`; `state/round-assert.json`; `journalctl -u sentinel-round-assert -n 20`.</p></div>
+</article></section><section class="groupsec" id="g-2"><h2>Signals &amp; scanners <span>17 modules</span></h2>
+<article class="mod" id="m-sentinel-alpha-lab">
+  <div class="modhead">
+    <div>
+      <h3>Van Tharp lab sweep</h3>
+      <div class="unit">sentinel-alpha-lab</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the advisory Van Tharp lab sweep.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It produces research evidence that may change sizing or gates.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample. It is a research sweep.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Advisory only. It does not place orders. No module-level trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-alpha-lab`; `journalctl -u sentinel-alpha-lab -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-bounce-scan">
+  <div class="modhead">
+    <div>
+      <h3>BTC bounce scanner</h3>
+      <div class="unit">sentinel-bounce-scan</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Detects BTC-anchored V/Lambda bounce candidates.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It feeds candidate selection.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample. The module produces candidates, not trades.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A signal is not a fill. It cannot see an event that gaps through the level. No attributable sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-bounce-scan`; `journalctl -u sentinel-bounce-scan -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-build-scanner">
+  <div class="modhead">
+    <div>
+      <h3>Plan scanner</h3>
+      <div class="unit">sentinel-build-scanner</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Scans 339 pairs, scores signals and writes the shared plan used by both demo lanes and the live lane.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is the entry brain; its value appears only through the books.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample. Last run: 20 signals, 6 movers, 6 laggards, 339 pairs; plan written 09:11:30Z.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A scan is not an edge. It can be stale, and the live executor may refuse its plan. It has no module-level trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-build-scanner`; `/api/live-plan.json`; `journalctl -u sentinel-build-scanner -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-coinbase-intel">
+  <div class="modhead">
+    <div>
+      <h3>Coinbase intelligence</h3>
+      <div class="unit">sentinel-coinbase-intel</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Tracks Coinbase listings, movers and spikes from public data.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a context feed.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Public-data lag and coverage. No attribution to any closed trade.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-coinbase-intel`; `journalctl -u sentinel-coinbase-intel -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-fund-watch">
+  <div class="modhead">
+    <div>
+      <h3>Funding-rate watcher</h3>
+      <div class="unit">sentinel-fund-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Finds funding-rate harvest setups.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It feeds candidates; the book would carry the risk.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Funding can flip. It cannot see a venue rule change. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-fund-watch`; `journalctl -u sentinel-fund-watch -n 20`; `/api/funding.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-green-watch">
+  <div class="modhead">
+    <div>
+      <h3>Green recovery watcher</h3>
+      <div class="unit">sentinel-green-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Nominates a green recovery seat when the board has no green position.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It feeds setups; the exec gates still decide.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It can nominate a bad bounce. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-green-watch`; `journalctl -u sentinel-green-watch -n 20`; `state/cmd-setups.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-liq-ab">
+  <div class="modhead">
+    <div>
+      <h3>Liquidation A/B grader</h3>
+      <div class="unit">sentinel-liq-ab</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Grades liquidation-intelligence counterfactuals A/B.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It tests whether the liquidation feed would have helped.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Shadow grading, not fills. No sample large enough to promote.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-liq-ab`; `journalctl -u sentinel-liq-ab -n 20`; `/api/liq-intel.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-liq-intel">
+  <div class="modhead">
+    <div>
+      <h3>Liquidation intelligence</h3>
+      <div class="unit">sentinel-liq-intel</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Tracks liquidation zones and order flow.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a context feed for entries and exits.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Exchange data can be partial. It cannot predict a cascade. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-liq-intel`; `/api/liq-intel.json`; `journalctl -u sentinel-liq-intel -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-news-radar">
+  <div class="modhead">
+    <div>
+      <h3>News radar</h3>
+      <div class="unit">sentinel-news-radar</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Clusters multi-wire news stories and surfaces convergence.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a context feed.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Headlines can be wrong or late. It does not trade. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-news-radar`; `/api/news.json`; `journalctl -u sentinel-news-radar -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-pump-watch">
+  <div class="modhead">
+    <div>
+      <h3>Pump-short watcher</h3>
+      <div class="unit">sentinel-pump-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Finds pump-short candidates in the pattern census.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It feeds candidates.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Shorts are probe-sized for a reason; squeezes can gap. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-pump-watch`; `journalctl -u sentinel-pump-watch -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-sector-scan">
+  <div class="modhead">
+    <div>
+      <h3>Sector breadth scanner</h3>
+      <div class="unit">sentinel-sector-scan</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Measures sector breadth, volume and rotation across the tradable universe.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a selection filter.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Breadth can turn before the scan updates. It cannot see an unscheduled event. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-sector-scan`; `/api/sector-scan.json`; `journalctl -u sentinel-sector-scan -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-timeflow">
+  <div class="modhead">
+    <div>
+      <h3>Time and money-flow engine</h3>
+      <div class="unit">sentinel-timeflow</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Tracks kill zones, fib-time nodes, catalysts, taker flow, open interest and funding.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a confluence feed.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Many inputs, one output; correlation is not proven. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-timeflow`; `state/timeflow.json`; `journalctl -u sentinel-timeflow -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-tv-hook">
+  <div class="modhead">
+    <div>
+      <h3>TradingView hook</h3>
+      <div class="unit">sentinel-tv-hook</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Receives operator TradingView webhook setups.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It converts an operator idea into a setup for the gates.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>The webhook is only as good as the operator setup. It cannot verify the chart. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-tv-hook`; `journalctl -u sentinel-tv-hook -n 20`; `state/cmd-setups.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-vip-signals">
+  <div class="modhead">
+    <div>
+      <h3>VIP signals</h3>
+      <div class="unit">sentinel-vip-signals</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Turns VIP signals into a Telegram feed and confluence input.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is an information feed.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Third-party signals can be wrong, late or conflicted. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-vip-signals`; `journalctl -u sentinel-vip-signals -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-tg-watch">
+  <div class="modhead">
+    <div>
+      <h3>Telegram command watcher</h3>
+      <div class="unit">sentinel-tg-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Watches Telegram for operator commands and writes command files.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a control channel; it can close or pause, not create edge.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Telegram is a third party. A mistaken command is a risk. No sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-tg-watch`; `journalctl -u sentinel-tg-watch -n 20`; `state/cmd-*.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-learn-loop">
+  <div class="modhead">
+    <div>
+      <h3>Deploy-learn loop</h3>
+      <div class="unit">sentinel-learn-loop</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Joins deployment decisions to closed outcomes and writes the learned deny/boost policy.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It tries to stop repeat losers.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-decision sample: 0 episodes; one BTC short deny; no boosts.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>The current learned policy has zero episodes, one deny and no boosts. It cannot learn without closed decisions. No sample yet.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-learn-loop`; `state/learned-policy.json`; `journalctl -u sentinel-learn-loop -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-shadow-grade">
+  <div class="modhead">
+    <div>
+      <h3>Shadow grader</h3>
+      <div class="unit">sentinel-shadow-grade</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Signals &amp; scanners · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Forward-marks shadow pattern cells and promotes measured winners.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is the research grading engine.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample; the grading ledger is 85.8 MB at the last read.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Shadow marks are not fills. The census is large but independence is not proven. No module-level P&amp;L.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-shadow-grade`; `state/shadow-grades.jsonl`; `journalctl -u sentinel-shadow-grade -n 20`.</p></div>
+</article></section><section class="groupsec" id="g-3"><h2>Evidence &amp; operations <span>27 modules</span></h2>
+<article class="mod" id="m-sentinel-forward-evidence">
+  <div class="modhead">
+    <div>
+      <h3>Forward evidence scoreboard</h3>
+      <div class="unit">sentinel-forward-evidence</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Scores live episodes against the backtest claims.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It decides whether a claim deserves belief.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No closed-trade sample for the module itself; its scoreboard is the 9-episode result above.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>The current window has 9 episodes, 6 independent. The dip claim: 7 episodes, 28.6% win rate, -A$1.79. The pump claim: 2 episodes, 0%, -A$0.16. The 95% backtest claims are unverified.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-forward-evidence`; `/api/forward-evidence.json`; `journalctl -u sentinel-forward-evidence -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-profit-loop">
+  <div class="modhead">
+    <div>
+      <h3>Profitability loop</h3>
+      <div class="unit">sentinel-profit-loop</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the demo-only profitability and edge board, with receipts and promotion checks.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It tests whether a challenger deserves promotion.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No module-level closed sample; the loop&#x27;s own honest limits say the current epoch has zero closed trades.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>The current demo epoch has zero closed trades. It uses 3 recent demo episodes; 54 live rows are excluded by its scope assertion. Six gallery episodes are below the 30-episode promotion floor. No challenger passes.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-profit-loop`; `/api/profit-loop.json`; `journalctl -u sentinel-profit-loop -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-evidence">
+  <div class="modhead">
+    <div>
+      <h3>Evidence fan-out</h3>
+      <div class="unit">sentinel-evidence</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Builds the evidence and dashboard fan-out and checks the pipelines.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It keeps the published evidence current.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Operational proof is the evidence log; last audit 5/7.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A fan-out is not an audit. The last failover audit passed 5 of 7; the two fails are the unloaded live watch and a stale pipeline check.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-evidence`; `/var/log/sentinel-evidence.log`; `/api/dashboard-hot.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-balance-will">
+  <div class="modhead">
+    <div>
+      <h3>Balance pinger</h3>
+      <div class="unit">sentinel-balance-will</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Sends A$ balance updates to the operator.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is an alert.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It can be silent if Telegram is down. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-balance-will`; `journalctl -u sentinel-balance-will -n 20`; `state/tg-outbox.jsonl`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-bitget-seats">
+  <div class="modhead">
+    <div>
+      <h3>Bitget seat feed</h3>
+      <div class="unit">sentinel-bitget-seats</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Refreshes the Bitget demo seat and venue equity feed; read-only.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It supplies position data.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Read-only and venue-dependent. It cannot repair a position. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-bitget-seats`; `state/bitget-seats.json`; `journalctl -u sentinel-bitget-seats -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-bridge">
+  <div class="modhead">
+    <div>
+      <h3>Equity bridge</h3>
+      <div class="unit">sentinel-bridge</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Reconciles exchange-verified P&amp;L to the books.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents a book from lying about its equity.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It depends on venue reads. A missing fill can leave a gap. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-bridge`; `/api/equity-bridge.json`; `journalctl -u sentinel-bridge -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-cicd-deploy">
+  <div class="modhead">
+    <div>
+      <h3>Release poll</h3>
+      <div class="unit">sentinel-cicd-deploy</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Polls GitHub releases for the demo deploy.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is delivery plumbing.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A release poll is not a safety check. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-cicd-deploy`; `journalctl -u sentinel-cicd-deploy -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-cicd-watchdog">
+  <div class="modhead">
+    <div>
+      <h3>Demo release watchdog</h3>
+      <div class="unit">sentinel-cicd-watchdog</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Checks demo lanes for failed or stale releases.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It limits release risk.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It watches the demo lane, not the live venue. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-cicd-watchdog`; `journalctl -u sentinel-cicd-watchdog -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-code-drift">
+  <div class="modhead">
+    <div>
+      <h3>Code drift report</h3>
+      <div class="unit">sentinel-code-drift</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Reports code drift against GitHub main.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It detects an unauthorised code change.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It reads code, not runtime behaviour. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-code-drift`; `journalctl -u sentinel-code-drift -n 20`; `/api/code-drift.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-crc-verify">
+  <div class="modhead">
+    <div>
+      <h3>CRC integrity verifier</h3>
+      <div class="unit">sentinel-crc-verify</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Checks CRC32 integrity of state and API files, including JSONL line integrity.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It detects corrupted state before a reader trusts it.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Last run: 80 files checked, 0 corrupt.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A checksum proves consistency, not correctness. It cannot prove a fill is real. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-crc-verify`; `/api/integrity.json`; `journalctl -u sentinel-crc-verify -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-dashboard-publish">
+  <div class="modhead">
+    <div>
+      <h3>Dashboard publisher</h3>
+      <div class="unit">sentinel-dashboard-publish</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Publishes the dashboards from GitHub main with the A$ currency guard.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It makes the evidence readable.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Last publish: guard clean on 10 files.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It publishes what GitHub main contains; a bad commit can still be pushed. It is a display guard, not a trading control.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-dashboard-publish`; `/var/log/sentinel-dashboard-publish.log`; `/business-plan.html`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-deposit-sweep">
+  <div class="modhead">
+    <div>
+      <h3>Deposit sweep</h3>
+      <div class="unit">sentinel-deposit-sweep</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Sweeps spot funds to futures when the lane needs margin.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It moves collateral; it is not a trade.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A venue transfer can be delayed. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-deposit-sweep`; `journalctl -u sentinel-deposit-sweep -n 20`; `state/balance-flows.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-disk-guard">
+  <div class="modhead">
+    <div>
+      <h3>Disk guard</h3>
+      <div class="unit">sentinel-disk-guard</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Compresses dead archives, cleans temporary backup artifacts and vacuums journals.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents a full disk from stopping the system.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It can remove temporary artifacts by design; it does not touch Sentinel state, databases or evidence files. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-disk-guard`; `journalctl -u sentinel-disk-guard -n 20`; `df -h /`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-diskguard">
+  <div class="modhead">
+    <div>
+      <h3>Hourly disk guard</h3>
+      <div class="unit">sentinel-diskguard</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Runs the hourly disk guard.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is disk protection.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It does not add capacity. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-diskguard`; `journalctl -u sentinel-diskguard -n 20`; `df -h /`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-fill-notify">
+  <div class="modhead">
+    <div>
+      <h3>Fill notifier</h3>
+      <div class="unit">sentinel-fill-notify</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Messages the operator on new open fills.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is an alert.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Telegram can be down. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-fill-notify`; `journalctl -u sentinel-fill-notify -n 20`; `state/tg-outbox.jsonl`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-git-cap">
+  <div class="modhead">
+    <div>
+      <h3>Git and log cap</h3>
+      <div class="unit">sentinel-git-cap</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Caps .git and log growth.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents storage growth from wedging the box.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It cannot fix a corrupt repository. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-git-cap`; `journalctl -u sentinel-git-cap -n 20`; `du -sh /opt/sentinel/.git`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-journal-watch">
+  <div class="modhead">
+    <div>
+      <h3>Journal event watcher</h3>
+      <div class="unit">sentinel-journal-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Rebuilds and publishes the instant a fill lands.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It keeps the feed current.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It reads the fill journal; a missing fill is invisible. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-journal-watch`; `journalctl -u sentinel-journal-watch -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-plumbing-audit">
+  <div class="modhead">
+    <div>
+      <h3>Plumbing audit</h3>
+      <div class="unit">sentinel-plumbing-audit</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Checks producer-to-consumer pipe health.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It catches a producer that nobody reads.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample. Last read: 22 of 23 pipes healthy.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It checks freshness, not correctness. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-plumbing-audit`; `state/status.json` field `plumbing`; `journalctl -u sentinel-plumbing-audit -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-pocket-sweep">
+  <div class="modhead">
+    <div>
+      <h3>Pocket sweep</h3>
+      <div class="unit">sentinel-pocket-sweep</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Syncs pocket-sweep admissions.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It maintains the admission list.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It is a sync, not a gate. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-pocket-sweep`; `journalctl -u sentinel-pocket-sweep -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-push">
+  <div class="modhead">
+    <div>
+      <h3>Artifact push</h3>
+      <div class="unit">sentinel-push</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Pushes API artifacts to the GitHub Pages repo.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It makes the public feed available.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A push is not a backup verification. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-push`; `journalctl -u sentinel-push -n 20`; GitHub Pages repo.</p></div>
+</article>
+<article class="mod" id="m-sentinel-scan-watch">
+  <div class="modhead">
+    <div>
+      <h3>Scan watchdog</h3>
+      <div class="unit">sentinel-scan-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Restarts the bounce and sector scans when their output goes stale.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It keeps the scanners alive.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A restart can hide a root cause. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-scan-watch`; `journalctl -u sentinel-scan-watch -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-seat-close">
+  <div class="modhead">
+    <div>
+      <h3>Seat-close intake</h3>
+      <div class="unit">sentinel-seat-close</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Handles dashboard seat-close requests.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a control surface.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>A dashboard request must be authorised. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-seat-close`; `journalctl -u sentinel-seat-close -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-statusd">
+  <div class="modhead">
+    <div>
+      <h3>Status daemon</h3>
+      <div class="unit">sentinel-statusd</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Builds the public status feed from the books and scanners.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is the dashboard&#x27;s data source.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It reports; it does not trade. A stale feed is a display risk. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-statusd`; `/status.json`; `/api/health.json`; `journalctl -u sentinel-statusd -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-statusd-watch">
+  <div class="modhead">
+    <div>
+      <h3>Status feed watchdog</h3>
+      <div class="unit">sentinel-statusd-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Watches the status feed for freshness.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It prevents a frozen dashboard from looking live.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Freshness is not correctness. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-statusd-watch`; `journalctl -u sentinel-statusd-watch -n 20`; `/status.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-trades-taken">
+  <div class="modhead">
+    <div>
+      <h3>Episode reconstruction</h3>
+      <div class="unit">sentinel-trades-taken</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Reconstructs closed episodes for the evidence gallery.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It supplies the audit trail.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It can only reconstruct what the fills journal contains. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-trades-taken`; `journalctl -u sentinel-trades-taken -n 20`; `/api/trades-taken.json`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-wealth-watch">
+  <div class="modhead">
+    <div>
+      <h3>Wealth watcher</h3>
+      <div class="unit">sentinel-wealth-watch</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Watches combined wealth across the books.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It is a monitor, not a trade.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>It can only report what the ledgers say. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-wealth-watch`; `/api/wealth-live.json`; `journalctl -u sentinel-wealth-watch -n 20`.</p></div>
+</article>
+<article class="mod" id="m-sentinel-zram">
+  <div class="modhead">
+    <div>
+      <h3>Compressed swap</h3>
+      <div class="unit">sentinel-zram</div>
+    </div>
+    <div class="badges"><span class="badge green">ONLINE</span> <span class="badge red">NO EVIDENCE YET</span></div>
+  </div>
+  <div class="group">Evidence &amp; operations · boot: yes</div>
+  <div class="pt"><b>1 · What it does</b><p>Sets up compressed swap on the VPS.</p></div>
+  <div class="pt"><b>2 · Money, or why it exists</b><p>No direct P&amp;L. It keeps memory pressure from killing processes.</p></div>
+  <div class="pt"><b>3 · Evidence</b><p>No evidence yet. No trade sample.</p></div>
+  <div class="pt"><b>4 · Limits and worst case</b><p>Swap is slower than RAM. It can hide a memory leak. No trade sample.</p></div>
+  <div class="pt"><b>5 · How to check it</b><p class="check">`systemctl is-active sentinel-zram`; `swapon --show`; `zramctl`.</p></div>
+</article></section>
+</section>
 
-<!-- 7 ROADMAP -->
-<div class="page">
-  <h2><span class="n">07</span>Roadmap &amp; governance</h2>
-  <h3>Now → next evidence window</h3>
-  <table>
-    <tr><th>Item</th><th>Type</th><th>Status</th></tr>
-    <tr><td>Shadow A/B scorer (v1.0 vs current, identical tape)</td><td>Evidence</td><td class="warn">next build</td></tr>
-    <tr><td>Eval independence clustering (symbol+day buckets)</td><td>Evidence</td><td class="warn">queued</td></tr>
-    <tr><td>Fee/slippage decomposition in eval labels</td><td>Accounting</td><td class="warn">queued</td></tr>
-    <tr><td>On-chain lane first fills under audit</td><td>Live</td><td class="good">armed, purse funded</td></tr>
-    <tr><td>Kelly-negative veto + inventory skew</td><td>Risk</td><td class="good">deployed</td></tr>
-    <tr><td>Vault physical transfer</td><td>Ops</td><td class="warn">awaiting API perms / manual</td></tr>
-  </table>
-  <h3>Governance</h3>
-  <ul>
-    <li><b>Integrity manifest</b> — CRC checksums on all mutable state; tamper-evident journals.</li>
-    <li><b>Every fill verifiable</b> — exchange fills journaled; on-chain fills carry solscan signatures.</li>
-    <li><b>External review loop</b> — independent critiques (W. Evans) triaged to code changes, evidenced by commit hash.</li>
-    <li><b>Standing mandates</b> — longs-only, min-leverage band, profit-first grading, "cut losers quickly" enforcement, take-profit discipline.</li>
-  </ul>
-  <h3>The operating thesis</h3>
-  <blockquote>"You've reached a point where demonstrating that Sentinel works is more important than adding further capabilities."<br>— external review, 10 Oct 2026 (adopted as the standing order)</blockquote>
-  <p>The next report is a measured-live-evidence report — or an honest account of why the edge isn't there. Either way, the journal decides.</p>
-  <div class="footer"><span>SENTINEL TACTICAL RADAR · contact via project Telegram</span><span>8</span></div>
-</div>
+<section id="noevidence">
+  <h2>No evidence yet <span>63 modules</span></h2>
+  <p class="lede">These 63 modules have no module-level closed-trade sample. The exceptions are the live executor (measured), and the two demo executors (shared A$100 round, not module-level). A bank should treat the list as the honest scope of the evidence.</p>
+  <ul class="cols"><li><a href="#m-sentinel-demo-harvest">Demo harvest</a> <span>sentinel-demo-harvest</span></li><li><a href="#m-sentinel-demo-replant">Demo replant</a> <span>sentinel-demo-replant</span></li><li><a href="#m-sentinel-commod-24h">Commodity 24h lane</a> <span>sentinel-commod-24h</span></li><li><a href="#m-sentinel-bagrunner">Bagrunner lightning scanner</a> <span>sentinel-bagrunner</span></li><li><a href="#m-sentinel-genius">Fee accountant and arbitrage scanner</a> <span>sentinel-genius</span></li><li><a href="#m-sentinel-demo-deploy">Demo release deploy</a> <span>sentinel-demo-deploy</span></li><li><a href="#m-sentinel-mstu-pyramid">MSTU 20x pyramid</a> <span>sentinel-mstu-pyramid</span></li><li><a href="#m-sentinel-sqn-factory">SQN strategy factory</a> <span>sentinel-sqn-factory</span></li><li><a href="#m-sentinel-sqn-factory-x">SQN factory X</a> <span>sentinel-sqn-factory-x</span></li><li><a href="#m-sentinel-demo-armor">Demo book armour</a> <span>sentinel-demo-armor</span></li><li><a href="#m-sentinel-demo-tp-guard">Demo TP guard</a> <span>sentinel-demo-tp-guard</span></li><li><a href="#m-sentinel-bid-armor">Bid armour</a> <span>sentinel-bid-armor</span></li><li><a href="#m-sentinel-bitget-watch">Bitget protection watcher</a> <span>sentinel-bitget-watch</span></li><li><a href="#m-sentinel-live-armor">Live book armour</a> <span>sentinel-live-armor</span></li><li><a href="#m-sentinel-liq-guard">Liquidation guard</a> <span>sentinel-liq-guard</span></li><li><a href="#m-sentinel-epoch-guard">Epoch and order guard</a> <span>sentinel-epoch-guard</span></li><li><a href="#m-sentinel-ruin">Risk-of-ruin simulator</a> <span>sentinel-ruin</span></li><li><a href="#m-sentinel-wife">Drawdown watchdog</a> <span>sentinel-wife</span></li><li><a href="#m-sentinel-round-assert">A$100 round assertion</a> <span>sentinel-round-assert</span></li><li><a href="#m-sentinel-alpha-lab">Van Tharp lab sweep</a> <span>sentinel-alpha-lab</span></li><li><a href="#m-sentinel-bounce-scan">BTC bounce scanner</a> <span>sentinel-bounce-scan</span></li><li><a href="#m-sentinel-build-scanner">Plan scanner</a> <span>sentinel-build-scanner</span></li><li><a href="#m-sentinel-coinbase-intel">Coinbase intelligence</a> <span>sentinel-coinbase-intel</span></li><li><a href="#m-sentinel-fund-watch">Funding-rate watcher</a> <span>sentinel-fund-watch</span></li><li><a href="#m-sentinel-green-watch">Green recovery watcher</a> <span>sentinel-green-watch</span></li><li><a href="#m-sentinel-liq-ab">Liquidation A/B grader</a> <span>sentinel-liq-ab</span></li><li><a href="#m-sentinel-liq-intel">Liquidation intelligence</a> <span>sentinel-liq-intel</span></li><li><a href="#m-sentinel-news-radar">News radar</a> <span>sentinel-news-radar</span></li><li><a href="#m-sentinel-pump-watch">Pump-short watcher</a> <span>sentinel-pump-watch</span></li><li><a href="#m-sentinel-sector-scan">Sector breadth scanner</a> <span>sentinel-sector-scan</span></li><li><a href="#m-sentinel-timeflow">Time and money-flow engine</a> <span>sentinel-timeflow</span></li><li><a href="#m-sentinel-tv-hook">TradingView hook</a> <span>sentinel-tv-hook</span></li><li><a href="#m-sentinel-vip-signals">VIP signals</a> <span>sentinel-vip-signals</span></li><li><a href="#m-sentinel-tg-watch">Telegram command watcher</a> <span>sentinel-tg-watch</span></li><li><a href="#m-sentinel-learn-loop">Deploy-learn loop</a> <span>sentinel-learn-loop</span></li><li><a href="#m-sentinel-shadow-grade">Shadow grader</a> <span>sentinel-shadow-grade</span></li><li><a href="#m-sentinel-forward-evidence">Forward evidence scoreboard</a> <span>sentinel-forward-evidence</span></li><li><a href="#m-sentinel-profit-loop">Profitability loop</a> <span>sentinel-profit-loop</span></li><li><a href="#m-sentinel-evidence">Evidence fan-out</a> <span>sentinel-evidence</span></li><li><a href="#m-sentinel-balance-will">Balance pinger</a> <span>sentinel-balance-will</span></li><li><a href="#m-sentinel-bitget-seats">Bitget seat feed</a> <span>sentinel-bitget-seats</span></li><li><a href="#m-sentinel-bridge">Equity bridge</a> <span>sentinel-bridge</span></li><li><a href="#m-sentinel-cicd-deploy">Release poll</a> <span>sentinel-cicd-deploy</span></li><li><a href="#m-sentinel-cicd-watchdog">Demo release watchdog</a> <span>sentinel-cicd-watchdog</span></li><li><a href="#m-sentinel-code-drift">Code drift report</a> <span>sentinel-code-drift</span></li><li><a href="#m-sentinel-crc-verify">CRC integrity verifier</a> <span>sentinel-crc-verify</span></li><li><a href="#m-sentinel-dashboard-publish">Dashboard publisher</a> <span>sentinel-dashboard-publish</span></li><li><a href="#m-sentinel-deposit-sweep">Deposit sweep</a> <span>sentinel-deposit-sweep</span></li><li><a href="#m-sentinel-disk-guard">Disk guard</a> <span>sentinel-disk-guard</span></li><li><a href="#m-sentinel-diskguard">Hourly disk guard</a> <span>sentinel-diskguard</span></li><li><a href="#m-sentinel-fill-notify">Fill notifier</a> <span>sentinel-fill-notify</span></li><li><a href="#m-sentinel-git-cap">Git and log cap</a> <span>sentinel-git-cap</span></li><li><a href="#m-sentinel-journal-watch">Journal event watcher</a> <span>sentinel-journal-watch</span></li><li><a href="#m-sentinel-plumbing-audit">Plumbing audit</a> <span>sentinel-plumbing-audit</span></li><li><a href="#m-sentinel-pocket-sweep">Pocket sweep</a> <span>sentinel-pocket-sweep</span></li><li><a href="#m-sentinel-push">Artifact push</a> <span>sentinel-push</span></li><li><a href="#m-sentinel-scan-watch">Scan watchdog</a> <span>sentinel-scan-watch</span></li><li><a href="#m-sentinel-seat-close">Seat-close intake</a> <span>sentinel-seat-close</span></li><li><a href="#m-sentinel-statusd">Status daemon</a> <span>sentinel-statusd</span></li><li><a href="#m-sentinel-statusd-watch">Status feed watchdog</a> <span>sentinel-statusd-watch</span></li><li><a href="#m-sentinel-trades-taken">Episode reconstruction</a> <span>sentinel-trades-taken</span></li><li><a href="#m-sentinel-wealth-watch">Wealth watcher</a> <span>sentinel-wealth-watch</span></li><li><a href="#m-sentinel-zram">Compressed swap</a> <span>sentinel-zram</span></li></ul>
+</section>
 
-</body></html>
+<section id="bank">
+  <h2>What a bank would ask that we cannot yet answer <span>the diligence list</span></h2>
+  <div class="grid2">
+    <div class="card"><h3>1. Where is the live track record?</h3><p>There is none with capital. The live lane has A$0 equity, 0 positions and an active kill-switch. The 17 completed live positions are a small historical sample and they lost A$42.40.</p></div>
+    <div class="card"><h3>2. Is the bot or the human responsible?</h3><p>The bot-attributed slice is 13 closes, 23.1% win rate and −A$1.95. Manual fills are 106 closes, 55.7% and −A$40.45. The live loss is mostly manual. That is not a defence; it means the bot sample is too small to prove an edge.</p></div>
+    <div class="card"><h3>3. What is the edge per strategy?</h3><p>Not proven. The profit loop has 3 demo episodes; the forward scoreboard has 9 episodes, 6 independent; the demo epoch has zero closed trades. The 95% backtest claims are unverified.</p></div>
+    <div class="card"><h3>4. Are the four take-profits enforced?</h3><p>Not on every seat. Two of three current seats have four rungs; BNB has one. The rule is a target, not a universal invariant yet.</p></div>
+    <div class="card"><h3>5. Is the fee model honest?</h3><p>The live fee was A$125.08 against A$82.69 gross. The 0.17% floor is lower than the actual fee. A model that uses 0.17% would flatter the result.</p></div>
+    <div class="card"><h3>6. Can you scale it?</h3><p>No capacity or liquidity study. The A$100 demo round is too small to say. The live venue has no capital. Market impact, funding and borrow are not measured.</p></div>
+    <div class="card"><h3>7. What happens if the VPS dies?</h3><p>Exchange-side stops are the backstop where they exist; the demo book has no exchange guarantee. The protection loops are software. A full outage can leave a demo seat unmanaged.</p></div>
+    <div class="card"><h3>8. Who holds the money?</h3><p>No live money is held. There is no custodian, no fund vehicle and no licence. This page is a technical disclosure, not an offer of securities or financial advice.</p></div>
+    <div class="card"><h3>9. Can a third party reproduce the P&amp;L?</h3><p>Not yet. The journals and checksums are available, but there is no independent audit, no venue statement reconciliation and no external reviewer sign-off.</p></div>
+    <div class="card"><h3>10. What is the one honest pitch?</h3><p>The machinery and audit trail are built; the edge is not proven. The next evidence window must produce a positive net after actual fees on a sample large enough to matter. Until then, no capital should be scaled.</p></div>
+  </div>
+</section>
+
+<section id="sources">
+  <h2>Sources, scope and method <span>check every number</span></h2>
+  <p>The snapshot is 2026-12-09 09:28Z. The A$ rate is 1.5181 from <span class="mono">state/status.json.rate</span>; the round assertion uses 1.51902 for its A$100 seed, which is the frozen round rate. The live/demo books, the all-time stats, the forward evidence, the profit loop, the round feed, the rung file, the integrity file and the status feed are the sources. The conversion is A$ = source value × 1.5181 for the live figures; the round figures are already A$. The module status comes from the 66-service inventory at 09:15Z.</p>
+  <p class="src">Live: /api/live-ledger.json · /api/alltime-stats.json · /api/forward-evidence.json · /api/profit-loop.json · /api/live-ledger.demo-bybit.json · /api/live-ledger.demo.json · /api/round.json · /api/integrity.json · /api/bitget-watch.json · /api/liq-guard.json · state/round-assert.json · state/armor-rungs.json · state/ruin-budget.json · state/learned-policy.json · state/status.json · state/wife.json</p>
+  <div class="note red"><b>No evidence yet is not a placeholder.</b> It means the sample is absent or not attributable. The 63-module list is the full list. If a future run adds a module-level sample, the block must be updated with the sample size, win rate, average win and loss, net after actual fees, and the file path. No hopeful number belongs in this page.</div>
+  <p class="foot">Sentinel Tactical Radar · business plan draft · 2026-12-09 · A$ only · no live capital is solicited. <a href="index-radar-archive.html">Old radar</a> · <a href="dashboard.html">Current board</a> · <a href="business-plan.html">This page</a>.</p>
+</section>
+
+</div>
+</body>
+</html>
