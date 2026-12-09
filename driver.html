@@ -98,13 +98,13 @@ h1 em{color:var(--gold);font-style:italic}
   <section class="grid">
     <div class="panel pulse">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><div><h2>Book Pulse Map</h2><div class="sub">one node per book; brighter = higher live weight</div></div></div>
-      <div class="map" id="pulseMap"><button class="node n1" data-book="tharp" data-zero="1" style="--w:0" title="Super Trader — waiting"><div class="orb">1</div><div class="nlabel">Tharp</div><div class="nw">—</div><div class="nz">waiting</div></button>
-<button class="node n2" data-book="murphy" data-zero="1" style="--w:0" title="Technical Analysis of the Financial Markets — waiting"><div class="orb">2</div><div class="nlabel">Murphy TA</div><div class="nw">—</div><div class="nz">waiting</div></button>
-<button class="node n3" data-book="pape" data-zero="1" style="--w:0" title="The Barefoot Investor — waiting"><div class="orb">3</div><div class="nlabel">Barefoot</div><div class="nw">—</div><div class="nz">waiting</div></button>
-<button class="node n4" data-book="bulkowski" data-zero="1" style="--w:0" title="Encyclopedia of Chart Patterns, Third Edition — waiting"><div class="orb">4</div><div class="nlabel">Bulkowski</div><div class="nw">—</div><div class="nz">waiting</div></button>
-<button class="node n5" data-book="kiyosaki" data-zero="1" style="--w:0" title="Rich Dad Poor Dad — waiting"><div class="orb">5</div><div class="nlabel">Rich Dad</div><div class="nw">—</div><div class="nz">waiting</div></button>
-<button class="node n6" data-book="hill" data-zero="1" style="--w:0" title="Think and Grow Rich — waiting"><div class="orb">6</div><div class="nlabel">Hill</div><div class="nw">—</div><div class="nz">waiting</div></button>
-<button class="node n7" data-book="clason" data-zero="1" style="--w:0" title="The Richest Man in Babylon — waiting"><div class="orb">7</div><div class="nlabel">Babylon</div><div class="nw">—</div><div class="nz">waiting</div></button></div>
+      <div class="map" id="pulseMap"><button class="node n1" data-book="tharp" data-zero="1" style="--w:0" onclick="showBook('tharp')" title="Super Trader — waiting"><div class="orb">1</div><div class="nlabel">Tharp</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n2" data-book="murphy" data-zero="1" style="--w:0" onclick="showBook('murphy')" title="Technical Analysis of the Financial Markets — waiting"><div class="orb">2</div><div class="nlabel">Murphy TA</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n3" data-book="pape" data-zero="1" style="--w:0" onclick="showBook('pape')" title="The Barefoot Investor — waiting"><div class="orb">3</div><div class="nlabel">Barefoot</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n4" data-book="bulkowski" data-zero="1" style="--w:0" onclick="showBook('bulkowski')" title="Encyclopedia of Chart Patterns, Third Edition — waiting"><div class="orb">4</div><div class="nlabel">Bulkowski</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n5" data-book="kiyosaki" data-zero="1" style="--w:0" onclick="showBook('kiyosaki')" title="Rich Dad Poor Dad — waiting"><div class="orb">5</div><div class="nlabel">Rich Dad</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n6" data-book="hill" data-zero="1" style="--w:0" onclick="showBook('hill')" title="Think and Grow Rich — waiting"><div class="orb">6</div><div class="nlabel">Hill</div><div class="nw">—</div><div class="nz">waiting</div></button>
+<button class="node n7" data-book="clason" data-zero="1" style="--w:0" onclick="showBook('clason')" title="The Richest Man in Babylon — waiting"><div class="orb">7</div><div class="nlabel">Babylon</div><div class="nw">—</div><div class="nz">waiting</div></button></div>
       <div class="ringbox"><div class="ring"><div><div class="rv" id="activeWeight">—</div><div class="rk">weight</div></div></div><div class="who" id="activeName">Waiting for feed</div><div class="meta" id="activeMeta">active logic driver</div></div>
     </div>
     <div class="panel">
@@ -117,13 +117,13 @@ h1 em{color:var(--gold);font-style:italic}
     </div>
     <div class="panel full">
       <h2>Book Summary Tap Zones</h2><div class="sub">tap a book for its summary, module and A$ buy link</div>
-      <div class="cards" id="summaryCards"><button class="bcard" data-book="tharp" title="Super Trader"><img src="https://www.booktopia.com.au/covers/big/9780071749084/1235/super-trader-expanded-edition.jpg" alt="Super Trader" onerror="this.style.visibility='hidden'"><div><div class="bt">Tharp</div><div class="bm">SMA Core · TradeScanner</div><div class="bw">—</div></div></button>
-<button class="bcard" data-book="murphy" title="Technical Analysis of the Financial Markets"><img src="https://covers.openlibrary.org/b/id/460585-L.jpg" alt="Technical Analysis of the Financial Markets" onerror="this.style.visibility='hidden'"><div><div class="bt">Murphy TA</div><div class="bm">Signal Engine · TradeScanner</div><div class="bw">—</div></div></button>
-<button class="bcard" data-book="pape" title="The Barefoot Investor"><img src="https://www.booktopia.com.au/covers/big/9780730397533/7411/the-barefoot-investor.jpg" alt="The Barefoot Investor" onerror="this.style.visibility='hidden'"><div><div class="bt">Barefoot</div><div class="bm">VaultKit</div><div class="bw">—</div></div></button>
-<button class="bcard" data-book="bulkowski" title="Encyclopedia of Chart Patterns, Third Edition"><img src="https://www.booktopia.com.au/covers/big/9781119739685/7146/encyclopedia-of-chart-patterns.jpg" alt="Encyclopedia of Chart Patterns, Third Edition" onerror="this.style.visibility='hidden'"><div><div class="bt">Bulkowski</div><div class="bm">Signal Engine</div><div class="bw">—</div></div></button>
-<button class="bcard" data-book="kiyosaki" title="Rich Dad Poor Dad"><img src="https://www.booktopia.com.au/covers/big/9781612681139/7616/rich-dad-poor-dad.jpg" alt="Rich Dad Poor Dad" onerror="this.style.visibility='hidden'"><div><div class="bt">Rich Dad</div><div class="bm">VaultKit · PhantomUI</div><div class="bw">—</div></div></button>
-<button class="bcard" data-book="hill" title="Think and Grow Rich"><img src="https://www.booktopia.com.au/covers/big/9781906465599/8944/think-and-grow-rich.jpg" alt="Think and Grow Rich" onerror="this.style.visibility='hidden'"><div><div class="bt">Hill</div><div class="bm">SMA Core</div><div class="bw">—</div></div></button>
-<button class="bcard" data-book="clason" title="The Richest Man in Babylon"><img src="https://www.booktopia.com.au/covers/big/9780451205360/4147/the-richest-man-in-babylon.jpg" alt="The Richest Man in Babylon" onerror="this.style.visibility='hidden'"><div><div class="bt">Babylon</div><div class="bm">PhantomUI</div><div class="bw">—</div></div></button></div>
+      <div class="cards" id="summaryCards"><button class="bcard" data-book="tharp" onclick="showBook('tharp')" title="Super Trader"><img src="https://www.booktopia.com.au/covers/big/9780071749084/1235/super-trader-expanded-edition.jpg" alt="Super Trader" onerror="this.style.visibility='hidden'"><div><div class="bt">Tharp</div><div class="bm">SMA Core · TradeScanner</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="murphy" onclick="showBook('murphy')" title="Technical Analysis of the Financial Markets"><img src="https://covers.openlibrary.org/b/id/460585-L.jpg" alt="Technical Analysis of the Financial Markets" onerror="this.style.visibility='hidden'"><div><div class="bt">Murphy TA</div><div class="bm">Signal Engine · TradeScanner</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="pape" onclick="showBook('pape')" title="The Barefoot Investor"><img src="https://www.booktopia.com.au/covers/big/9780730397533/7411/the-barefoot-investor.jpg" alt="The Barefoot Investor" onerror="this.style.visibility='hidden'"><div><div class="bt">Barefoot</div><div class="bm">VaultKit</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="bulkowski" onclick="showBook('bulkowski')" title="Encyclopedia of Chart Patterns, Third Edition"><img src="https://www.booktopia.com.au/covers/big/9781119739685/7146/encyclopedia-of-chart-patterns.jpg" alt="Encyclopedia of Chart Patterns, Third Edition" onerror="this.style.visibility='hidden'"><div><div class="bt">Bulkowski</div><div class="bm">Signal Engine</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="kiyosaki" onclick="showBook('kiyosaki')" title="Rich Dad Poor Dad"><img src="https://www.booktopia.com.au/covers/big/9781612681139/7616/rich-dad-poor-dad.jpg" alt="Rich Dad Poor Dad" onerror="this.style.visibility='hidden'"><div><div class="bt">Rich Dad</div><div class="bm">VaultKit · PhantomUI</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="hill" onclick="showBook('hill')" title="Think and Grow Rich"><img src="https://www.booktopia.com.au/covers/big/9781906465599/8944/think-and-grow-rich.jpg" alt="Think and Grow Rich" onerror="this.style.visibility='hidden'"><div><div class="bt">Hill</div><div class="bm">SMA Core</div><div class="bw">—</div></div></button>
+<button class="bcard" data-book="clason" onclick="showBook('clason')" title="The Richest Man in Babylon"><img src="https://www.booktopia.com.au/covers/big/9780451205360/4147/the-richest-man-in-babylon.jpg" alt="The Richest Man in Babylon" onerror="this.style.visibility='hidden'"><div><div class="bt">Babylon</div><div class="bm">PhantomUI</div><div class="bw">—</div></div></button></div>
       <div class="detail" id="detail"><div style="font-size:11px;color:var(--mut)">Tap a book above. The detail uses the same registry text as the shelf.</div></div>
     </div>
   </section>
@@ -138,12 +138,13 @@ function weight(id){return Number(state.weights[id]||0);}
 function labelZero(w){return w>0?'live weight':'not yet driving';}
 function nodeHtml(b){
   var w=weight(b.id), z=w>0?0:1;
-  return '<button class="node n'+b.n+'" data-book="'+b.id+'" data-zero="'+z+'" style="--w:'+w+'" title="'+b.title+' — '+w+'"><div class="orb">'+b.n+'</div><div class="nlabel">'+b.short+'</div><div class="nw">'+(state.ok?w:'—')+'</div><div class="nz">'+(state.ok?labelZero(w):'waiting')+'</div></button>';
+  return '<button class="node n'+b.n+'" data-book="'+b.id+'" data-zero="'+z+'" style="--w:'+w+'" onclick="showBook(&#39;'+b.id+'&#39;)" title="'+b.title+' — '+w+'"><div class="orb">'+b.n+'</div><div class="nlabel">'+b.short+'</div><div class="nw">'+(state.ok?w:'—')+'</div><div class="nz">'+(state.ok?labelZero(w):'waiting')+'</div></button>';
 }
 function render(){
   var maxW=1; BOOKS.forEach(function(b){maxW=Math.max(maxW,weight(b.id));});
   document.getElementById('pulseMap').innerHTML=BOOKS.map(nodeHtml).join('');
   var active=state.ok?BOOKS.find(function(b){return b.id===state.dominant && weight(b.id)>0;}):null;
+  if(active){var an=document.querySelector('.node[data-book="'+active.id+'"]'); if(an) an.classList.add('active');}
   var aw=active?weight(active.id):0;
   document.getElementById('activeWeight').textContent=active?aw:'—';
   document.getElementById('activeName').textContent=active?active.title:(state.ok?'No active driver':'Waiting for feed');
@@ -158,7 +159,7 @@ function render(){
   }).join('');
   document.getElementById('summaryCards').innerHTML=BOOKS.map(function(b){
     var w=weight(b.id);
-    return '<button class="bcard" data-book="'+b.id+'" title="'+b.title+'"><img src="'+b.cover+'" alt="'+b.title+'" onerror="this.style.visibility=\'hidden\'"><div><div class="bt">'+b.short+'</div><div class="bm">'+b.modules.join(' · ')+'</div><div class="bw">'+(state.ok?w:'—')+'</div></div></button>';
+    return '<button class="bcard" data-book="'+b.id+'" onclick="showBook(&#39;'+b.id+'&#39;)" title="'+b.title+'"><img src="'+b.cover+'" alt="'+b.title+'" onerror="this.style.visibility=\'hidden\'"><div><div class="bt">'+b.short+'</div><div class="bm">'+b.modules.join(' · ')+'</div><div class="bw">'+(state.ok?w:'—')+'</div></div></button>';
   }).join('');
   paint();
 }
@@ -173,8 +174,10 @@ function showBook(id){
   var d=document.getElementById('detail'); d.setAttribute('data-book',id);
   d.innerHTML='<div class="dh"><img src="'+b.cover+'" alt="'+b.title+'" onerror="this.style.visibility=\'hidden\'"><div><h3>'+b.title+'</h3><div class="da">'+b.author+' · '+b.price+' at '+b.store+'</div><p>'+b.registry+'</p><p><b>Modules:</b> '+b.modules.join(' · ')+'<br><b>Live weight:</b> '+(state.ok?w+' ('+labelZero(w)+')':'feed unavailable')+'<br><b>Strategy tags:</b> '+(st.length?st.map(function(s){return s.name;}).join(', '):'none in the old 18')+'</p><div class="db"><a href="'+b.buy+'" target="_blank" rel="noopener">BUY AT '+b.store.toUpperCase()+' ↗</a><span>real edition · A$</span></div></div></div>';
 }
-document.addEventListener('click',function(e){
-  var n=e.target.closest('[data-book]'); if(n) showBook(n.getAttribute('data-book'));
+['click','pointerdown'].forEach(function(ev){
+  document.addEventListener(ev,function(e){
+    var n=e.target.closest('[data-book]'); if(n) showBook(n.getAttribute('data-book'));
+  });
 });
 function load(){
   fetch('/api/health.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(d){
