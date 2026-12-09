@@ -54,12 +54,12 @@ function label(tf, rows, source) {
   return `${tf} ${source} (${rows.length} bars, ${a}→${b})`;
 }
 
-// Public Bitget 15m history, newest first, paginated. Market data only.
-async function fetchBitget15m(sym, pages = 3) {
+// Public Bitget history, newest first, paginated. Market data only.
+async function fetchPublic(sym, gran, pages = 3) {
   const out = new Map();
   let end = null;
   for (let p = 0; p < pages; p++) {
-    let u = `https://api.bitget.com/api/v2/mix/market/candles?symbol=${sym}&productType=USDT-FUTURES&granularity=15m&limit=1000`;
+    let u = `https://api.bitget.com/api/v2/mix/market/candles?symbol=${sym}&productType=USDT-FUTURES&granularity=${gran}&limit=1000`;
     if (end != null) u += `&endTime=${end}`;
     const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
     const j = await r.json();
@@ -172,24 +172,27 @@ table('STORED HISTORY — ALL TIMEFRAMES', allTrades);
 
 let fetched = [];
 if (DO_FETCH) {
-  console.log('\nFetching public 15m supplement (market data only)…');
-  for (const sym of ['ETHUSDT', 'BTCUSDT']) {
-    try {
-      const rows = await fetchBitget15m(sym, 3);
-      if (rows.length >= 40) {
-        fetched.push({ sym, tf: '15m', rows });
-        console.log(` ${sym} ${label('15m', rows, 'public fetch')}`);
+  for (const gran of ['5m', '15m']) {
+    console.log(`\nFetching public ${gran} supplement (market data only)…`);
+    for (const sym of ['ETHUSDT', 'BTCUSDT']) {
+      try {
+        const rows = await fetchPublic(sym, gran, 3);
+        if (rows.length >= 40) {
+          fetched.push({ sym, tf: gran, rows });
+          console.log(` ${sym} ${label(gran, rows, 'public fetch')}`);
+        }
+      } catch (e) {
+        console.log(` ${sym} fetch failed: ${e.message}`);
       }
-    } catch (e) {
-      console.log(` ${sym} fetch failed: ${e.message}`);
     }
+    const ft = [];
+    for (const s of fetched.filter((f) => f.tf === gran)) ft.push(...vwbTrades(s.rows, s.sym, s.tf), ...ictTrades(s.rows, s.sym, s.tf));
+    table(`PUBLIC ${gran} SUPPLEMENT — LABELLED, NOT STORED`, ft);
   }
-  const ft = [];
-  for (const s of fetched) ft.push(...vwbTrades(s.rows, s.sym, s.tf), ...ictTrades(s.rows, s.sym, s.tf));
-  table('PUBLIC 15m SUPPLEMENT — LABELLED, NOT STORED', ft);
-  if (ft.length) {
-    const merged = [...allTrades, ...ft];
-    table('ALL DATA (stored + supplement)', merged);
+  if (fetched.length) {
+    const ft = [];
+    for (const s of fetched) ft.push(...vwbTrades(s.rows, s.sym, s.tf), ...ictTrades(s.rows, s.sym, s.tf));
+    table('ALL DATA (stored + supplement)', [...allTrades, ...ft]);
   }
 }
 

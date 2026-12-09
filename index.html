@@ -775,6 +775,7 @@ function vilCss() {
     '#vwb-ict-root button:hover{border-color:#8b3dff;color:#fff}',
     '#vwb-ict-root .vil-stats{display:flex;gap:12px;flex-wrap:wrap;font-size:10px;color:#9a86b8;margin:2px 0 7px;min-height:14px}',
     '#vwb-ict-root .vil-stats b{color:#e8dff5;font-weight:600}',
+    '#vwb-ict-root .vil-stats>span{margin-right:14px}',
     '#vwb-ict-root .vil-up{color:#2ee6a8}#vwb-ict-root .vil-dn{color:#ff4d9d}',
     '#vwb-ict-root .vil-pill{display:inline-block;border:1px solid currentColor;border-radius:3px;padding:0 4px;font-size:9px;letter-spacing:.06em}',
     '#vwb-ict-root .vil-canvas{width:100%;height:380px;display:block;cursor:crosshair}',
@@ -917,8 +918,8 @@ function vilDraw() {
     for (var c2 = n - 1; c2 >= 0; c2--) { var qd = v[c2]; if (qd.cloudLower == null) continue; x.lineTo(px(c2), py(qd.cloudLower)); }
     x.closePath();
     var grad = x.createLinearGradient(0, padT, 0, H - padB);
-    grad.addColorStop(0, 'rgba(46,230,168,.20)');
-    grad.addColorStop(1, 'rgba(255,77,157,.20)');
+    grad.addColorStop(0, 'rgba(46,230,168,.13)');
+    grad.addColorStop(1, 'rgba(255,77,157,.13)');
     x.fillStyle = grad; x.fill();
 
     var lines = [
@@ -950,8 +951,8 @@ function vilDraw() {
   }
 
   // ICT swing levels, labels, BOS/CHoCH
-  var firstI = 0;
-  var swings = ict.swings.filter(function (s) { return s.i >= firstI; }).slice(-10);
+  var firstI = Math.max(0, n - 90);
+  var swings = ict.swings.filter(function (s) { return s.i >= firstI; }).slice(-6);
   for (var si = 0; si < swings.length; si++) {
     var sw = swings[si];
     var endI = sw.brokenAt == null ? n - 1 : sw.brokenAt;
@@ -966,11 +967,12 @@ function vilDraw() {
     x.fillText(sw.label + ' ' + sw.price.toFixed(2), px(Math.max(sw.i, firstI)) + 2, yl - 2);
     x.beginPath(); x.arc(px(sw.i), yl, 2.2, 0, Math.PI * 2); x.fill();
   }
-  var evs = ict.events.slice(-14);
+  var evs = ict.events.slice(-7);
   for (var ei = 0; ei < evs.length; ei++) {
     var ev = evs[ei];
     var rr = rows[ev.i]; if (!rr) continue;
-    var yEv = ev.dir === 'up' ? Math.min(py(rr.h) - 10, H - padB - 10) : Math.max(py(rr.l) + 14, padT + 10);
+    var stagger = (ei % 3) * 11;
+    var yEv = ev.dir === 'up' ? Math.min(py(rr.h) - 10 - stagger, H - padB - 10) : Math.max(py(rr.l) + 14 + stagger, padT + 10);
     var tcol = ev.type === 'CHoCH' ? '#ffd75e' : (ev.dir === 'up' ? '#2ee6a8' : '#ff4d9d');
     var label = ev.type + ' ' + ev.level.toFixed(2);
     x.font = '9px ui-monospace,monospace';
