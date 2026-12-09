@@ -1352,9 +1352,9 @@ function renderEdgeCands(d){
       var _liq=d.stocks_liquid||(d.stocks||[]).length||cands.length;
       var _tot=d.stocks_total||d.stocks_scanned||_liq;
       var _qa=(d.quotes_age_s!=null)?Math.max(0,Math.round(d.quotes_age_s+_feedAge)):null;
-      efc.textContent=_liq+' liquid / '+_tot+' stock/ETF'+(_sa!=null?' · scan '+_sa+'s'+(_sa>120?' STALE':''):'')+(_qa!=null?' · px '+_qa+'s'+(_qa>180?' STALE':''):'');
+      efc.textContent=_liq+' liquid / '+_tot+' stock/ETF'+(d.stocks_filtered?' · '+d.stocks_filtered+' no-contract hidden':'')+(_sa!=null?' · scan '+_sa+'s'+(_sa>120?' STALE':''):'')+(_qa!=null?' · px '+_qa+'s'+(_qa>180?' STALE':''):'');
     } else {
-      efc.textContent=cands.length+(EDGE_FILTER==='crypto'?' crypto':' shown')+_ageTxt;
+      efc.textContent=cands.length+(EDGE_FILTER==='crypto'?' crypto':' shown')+((d.cands_filtered||0)?' · '+d.cands_filtered+' no-contract hidden':'')+_ageTxt;
     }
   }
   if(!cands.length)cb.innerHTML='<span class="chip">'+(EDGE_FILTER==='stocks'?'no stock/ETF candidates right now':EDGE_FILTER==='crypto'?'no crypto candidates right now':'no scan data')+'</span>';
@@ -1413,6 +1413,26 @@ document.addEventListener('click',function(ev){
   if(lastStatusData)renderEdgeCands(lastStatusData);
 });
 edgeFilterPaint();
+// ---- SHARED ROUND FEED (demo only) --------------------------------------
+// /api/round.json is written by statusd from BOTH demo lane ledgers: cash
+// balance (open uPnL excluded), available margin, open, net, deployment.
+// Every page reads this one value; no page derives its own balance.
+let ROUND=null;
+function roundFresh(){const r=ROUND;return (r&&!r.stale&&(!r.at||Math.abs(Date.now()/1000-r.at)<30))?r:null}
+function roundPaint(){
+  const el=document.getElementById('demobook');if(!el)return;
+  const R=roundFresh();
+  if(!R){el.innerHTML='<span class="chip" style="border-color:rgba(255,107,107,.5);color:#ff8095">round feed offline — no balance shown</span>';return}
+  const f=n=>(+n||0).toFixed(2),sg=n=>(+n||0)>=0?'+':'';
+  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="cash balance: A$100 seed + realised net, both demo lanes · open P&L excluded · available is uncommitted margin">ROUND · balance A$ ${f(R.balanceAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · available A$ ${f(R.availableAud)} · open ${sg(R.openAud)}A$ ${f(Math.abs(R.openAud))} · net ${sg(R.netAud)}A$ ${f(R.netAud)} · deployed ${(+R.deployedPct||0).toFixed(1)}%</span>`;
+}
+async function pollRound(){
+  try{
+    const r=await (await fetch('/api/round.json?'+Date.now(),{cache:'no-store'})).json();
+    if(r&&r.balanceAud!=null){ROUND=r;roundPaint()}
+  }catch(e){}
+}
+pollRound();setInterval(pollRound,2000);
 async function poll(){
   try{
     const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),5000);
@@ -1434,16 +1454,17 @@ async function poll(){
     const liveSyms=new Set((d.pos||[]).map(p=>p.sym));
     const paperSyms=new Set(((dm0&&dm0.positions)||[]).map(p=>p.sym));
     for(const s of closingSyms){if(!liveSyms.has(s)&&!paperSyms.has(s))closingSyms.delete(s)}
-    const PT=paper?(dm0.equity_aud!=null?dm0.equity_aud:dm0.equityUsd*FX):null;
+    const R=roundFresh();
+    const PT=R?R.balanceAud:(paper?(dm0.equity_aud!=null?dm0.equity_aud:dm0.equityUsd*FX):null);
     const LT=d.total_aud;
-    const openAud=paper?((dm0.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0)):0;
+    const openAud=R?(+R.openAud||0):(paper?((dm0.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0)):0);
     // the dial is BOOK VALUE, not cash: statusd already re-marks the paper
     // seats from Bybit tickers every cycle, so PT carries open uPnL. A cash
     // headline (equity - uPnL) sat frozen while a seat bled and read as a
     // dead speedo. Cash stays visible in the subline.
-    const cashAud=paper&&PT!=null?(PT-openAud):null;
+    const cashAud=PT; // round balance is cash: both lanes, open uPnL excluded
     const T=paper?PT:LT; // dial + sparkline: book value, open uPnL included
-    const DEP=paper?dm0.dep:d.dep, AV=paper?dm0.marginfree_aud:d.avail_aud, NET=paper?dm0.epochnet_aud:null;
+    const DEP=R?R.deployedPct:(paper?dm0.dep:d.dep), AV=R?R.availableAud:(paper?dm0.marginfree_aud:d.avail_aud), NET=R?R.netAud:(paper?dm0.epochnet_aud:null);
     if(firstT===null&&T!=null)firstT=T;
     const staleS=d.ts?Math.max(0,Math.floor(Date.now()/1000)-d.ts):null;
     const isStale=staleS!=null&&staleS>120;
@@ -1464,7 +1485,7 @@ async function poll(){
       let refL=HL[0];for(const h of HL){if(h[0]<=tgtL)refL=h;else break}
       if(nowL-refL[0]>=864e5*0.5)dl24L=(HL[HL.length-1][1]-refL[1])*rateL;
     }
-    updDial('',paper?T:PT,paper?dm0.dep:null,paper?dm0.epochnet_aud:null,paper?dm0.marginfree_aud:null,paper?dStale:isStale,paper?dAge:staleS,paper?' · cash A$ '+(cashAud!=null?cashAud.toFixed(2):'—')+' · open '+(openAud>=0?'+':'-')+'A$ '+Math.abs(openAud).toFixed(2):'');
+    updDial('',paper?T:PT,paper?DEP:null,paper?NET:null,null,paper?dStale:isStale,paper?dAge:staleS,paper?' · available A$ '+(AV!=null?(+AV).toFixed(2):'—')+' · open '+(openAud>=0?'+':'-')+'A$ '+Math.abs(openAud).toFixed(2)+' · seed A$ '+(R?R.seedAud.toFixed(2):'100.00'):'');
     updDial('L',LT,d.dep,(d.pnl&&d.pnl.net_aud!=null)?d.pnl.net_aud:null,d.avail_aud,lStale,lAge,
       dl24L!=null?' · 24h '+(dl24L>=0?'+':'')+dl24L.toFixed(2):'');
     starsFor(dl24L!=null?dl24L:((d.pnl&&d.pnl.net_aud!=null)?d.pnl.net_aud:0),'L',Math.max(5,(LT||0)*0.025),dl24L!=null?' · 24h':'');
@@ -1569,13 +1590,8 @@ async function poll(){
     // paper book — bybit demo lane (live-ledger.demo-bybit.json via status.py)
     const dbEl=document.getElementById('demobook'),dsEl=document.getElementById('dseats'),dm=d.demo;
     if(dm&&(dm.equityUsd!=null||((dm.positions||[]).length))){
-      // one derivation for the paper book: reuse the dial's PT/openAud so the
-      // chip cannot drift from the dial through a second FX fallback.
-      const eq=(PT!=null?PT:(dm.equity_aud!=null?dm.equity_aud:(dm.equityUsd||0)*(dm.rate||FX)));
-      const net=(dm.epochnet_aud!=null?dm.epochnet_aud:(dm.epochNetUsd||0)*(dm.rate||FX));
-      const openP=paper?openAud:(dm.positions||[]).reduce((a,p)=>a+(+p.upl_aud||0),0);
-      const cash=eq-openP; // realized balance = book value - open uPnL
-      dbEl.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8">PAPER · cash A$ ${cash.toFixed(2)} · open ${openP>=0?'+':''}A$ ${openP.toFixed(2)} · net ${net>=0?'+':''}A$ ${net.toFixed(2)}</span>`;
+      // one shared round chip (both lanes, cash balance); no second derivation
+      roundPaint();
       if(dm.bookBust)dbEl.innerHTML+=`<span class="chip" style="border-color:rgba(255,107,107,.65);color:#ff6b6b" title="The A$ paper round is bust; the Bybit demo wallet is fake money and is still funded.">⚠ PAPER ROUND BUST · base A$ ${(dm.round_seed_aud||0).toFixed(2)} · demo wallet $${Math.round(dm.equityReal||0).toLocaleString()} fake, still funded</span>`;
       dsEl.innerHTML='';
       (dm.positions||[]).filter(p=>!closingSyms.has(p.sym)).slice().sort((a,b)=>(b.upl_aud||0)-(a.upl_aud||0)).forEach(p=>{
@@ -1755,9 +1771,15 @@ async function poll(){
         <span class="dst">${a.dist!=null?a.dist+'%':'—'}</span></div>`;
     });
     if(!(d.arms||[]).length)arms.innerHTML='<span class="chip">no arms live</span>';
-    let logs='';(d.ledger||[]).slice(-150).forEach(a=>logs+=`<div>▸ ${audText(a)}</div>`);(d.dm_log||[]).slice(-150).forEach(l=>logs+=`<div>log› ${audText(l)}</div>`);
-    document.getElementById('logs').innerHTML=logs;
-    if(d.last_trip)document.getElementById('logs').innerHTML=`<div style="color:#b06fc9">last trip ▸ ${audText(d.last_trip)}</div>`+logs;
+    // compact: one summary line; the full text is on demand, never a red wall
+    const _L=(d.ledger||[]).slice(-80).map(audText),_M=(d.dm_log||[]).slice(-80).map(audText);
+    const _n=_L.length+_M.length;
+    const _last=(_M.length?_M[_M.length-1]:_L[_L.length-1])||'';
+    let _trip='';
+    if(d.last_trip)_trip=`<div style="color:#b06fc9">last trip ▸ ${audText(String(d.last_trip)).slice(0,120)}</div>`;
+    document.getElementById('logs').innerHTML=_trip+(_n
+      ?`<details><summary style="cursor:pointer;list-style:none"><b>${_n}</b> log lines · <span style="opacity:.7">${_last.slice(0,90)}${_last.length>90?'…':''}</span></summary><div style="max-height:110px;overflow:auto;margin-top:5px">${_L.map(x=>`<div>▸ ${x}</div>`).join('')}${_M.map(x=>`<div>log› ${x}</div>`).join('')}</div></details>`
+      :'<span class="chip">quiet</span>');
     // every ticker anywhere -> its Bitget futures page (post-pass over the DOM)
     (function linkSyms(root){
       const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let n;
@@ -1782,7 +1804,7 @@ async function poll(){
   // self-heal: if the stream's been dead >12s, reload the page (max once/30s)
   // so a wedged renderer or stale tab can never sit frozen forever.
   if(Date.now()-lastOk>12000&&Date.now()-lastReload>30000){lastReload=Date.now();location.reload()}
-  setTimeout(poll,1000);
+  setTimeout(poll,2000);
 }
 poll();
 </script>
@@ -1798,6 +1820,7 @@ poll();
   var x=cv.getContext('2d');
   var drops=[],splashes=[],obs=[],bolts=[],W=0,H=0,T=0,heat=0.15,stormT=-99;
   var RAIN=false; // operator: drops off (headache) — bolts/storms stay
+  var FX_OFF=false; // set by the frame guard below when this effect costs frames
   var DPR=1,needSpriteRebuild=false;
   var MAXD=42, tier=0;              // tier 0 full / 1 lean / 2 minimal
   var ftEMA=16, ftLast=0, ftCount=0;
@@ -1912,11 +1935,15 @@ poll();
   }
   function frame(now){
     if(document.hidden){ftLast=0;return}
+    if(FX_OFF)return;
     requestAnimationFrame(frame);
     if(!ftLast)ftLast=now;
     var dt=now-ftLast;ftLast=now;
     ftEMA=ftEMA*0.92+dt*0.08;
     ftCount++;
+    // hard stop: if the full-screen effect cannot hold ~38fps for 120
+    // frames, remove it (display:none) instead of burning the client's CPU
+    if(ftCount===120&&ftEMA>26){FX_OFF=true;x.clearRect(0,0,W,H);cv.style.display='none';var _wf=document.getElementById('wxflash');if(_wf)_wf.style.display='none';return}
     // governor: shed quality if we can't hold ~55fps for a while
     if(ftCount===120){
       if(ftEMA>19&&tier<2){tier++;ftCount=0;applyTier()}
