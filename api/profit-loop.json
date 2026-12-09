@@ -2,10 +2,10 @@
  "v": 1,
  "lane": "demo-bybit",
  "mode": "demo-only",
- "generatedAt": "2026-12-09T03:39:23.966Z",
- "generatedAtMs": 1796787563966,
- "cycleSeq": 1098,
- "durationMs": 1122,
+ "generatedAt": "2026-12-09T03:41:24.805Z",
+ "generatedAtMs": 1796787684805,
+ "cycleSeq": 1100,
+ "durationMs": 993,
  "scope": {
   "lane": "demo-bybit",
   "liveLaneTouched": false,
@@ -28,16 +28,16 @@
   "costModelPct": 0.17
  },
  "book": {
-  "equityUsd": 61.55,
+  "equityUsd": 61.78,
   "equityBaseUsd": 65.83,
   "epochNetUsd": -3.68,
-  "marginFreeUsd": 61.34,
+  "marginFreeUsd": 61.52,
   "positions": 9,
   "fills": 74,
   "round": "r19",
   "seedUsd": 65.83,
   "anchorPeakUsd": 66.6,
-  "lastFillSyncAt": "2026-12-09T03:39:21.904Z",
+  "lastFillSyncAt": null,
   "brakeActive": false,
   "halted": false,
   "hardLatch": null,
@@ -48,7 +48,7 @@
  "live": {
   "lane": "live (read-only)",
   "positions": 0,
-  "refreshedAt": "2026-12-09T03:39:13.638Z",
+  "refreshedAt": "2026-12-09T03:41:22.620Z",
   "wealthEquityUsd": 0,
   "wealthAvailableUsd": 0,
   "wealthPositions": 0,
@@ -74,8 +74,8 @@
    "book_fills": 54,
    "problems": []
   },
-  "execAgeSec": 8,
-  "statusAgeSec": 0.9660000801086426,
+  "execAgeSec": 0,
+  "statusAgeSec": 1.8050000667572021,
   "brakeActive": false,
   "halted": false,
   "freezeActive": false,
@@ -112,7 +112,7 @@
   "guarantee": "admit event is fsynced before the broker order; every record chains prevHash/hash; verifyJournal() runs every loop cycle"
  },
  "evidenceBasis": {
-  "asOf": "2026-12-09T03:39:23.966Z",
+  "asOf": "2026-12-09T03:41:24.805Z",
   "primary": {
    "source": "api/trades-taken.json (demo/bybit only) + state/demo-entry-journal.jsonl",
    "windowDays": 30,
@@ -140,7 +140,7 @@
      "netUsd": -0.8606
     }
    },
-   "computedAt": "2026-12-09T03:39:23.966Z",
+   "computedAt": "2026-12-09T03:41:24.805Z",
    "stale": false
   },
   "signalEval": {
@@ -148,7 +148,7 @@
    "refreshedAt": "2026-12-08T16:51:28.667Z",
    "records": 200,
    "latestRecordAt": "2026-11-01T01:25:15.678Z",
-   "ageHours": 914.2,
+   "ageHours": 914.3,
    "fresh": false,
    "usedForPromotion": false,
    "why": "records are stale (runTs 2026-11-01); refreshedAt does not make the labels current — not used in any gate",
@@ -159,7 +159,7 @@
    "independent": 6,
    "totalEpisodes": 9,
    "netUsd": -1.2859,
-   "ageHours": 0,
+   "ageHours": 0.1,
    "minimumIndependent": 30,
    "sufficient": false,
    "usedForPromotion": false,
@@ -2431,74 +2431,31 @@
   "usedAs": "advisory only; 6 independent < 30 cannot drive promotion"
  },
  "edgeBoard": {
-  "ageSec": 0,
+  "ageSec": 31,
   "stale": false,
   "universe": 209,
   "winning": 20,
-  "candidates": [
-   {
-    "symbol": "FIGHTUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   },
-   {
-    "symbol": "NMRUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   },
-   {
-    "symbol": "BLENDUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   },
-   {
-    "symbol": "SOXSUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   },
-   {
-    "symbol": "POWERUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   },
-   {
-    "symbol": "FETUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   },
-   {
-    "symbol": "CKBUSDT",
-    "strategy": null,
-    "direction": null,
-    "score": null
-   }
-  ],
+  "candidates": [],
   "topSectors": {
    "CRYPTO-MAJOR": {
     "breadth": 0.17,
     "n": 36,
-    "meanCh": -1.31
+    "meanCh": -1.32
    },
    "CRYPTO-ALT": {
     "breadth": 0.31,
     "n": 761,
-    "meanCh": -0.47
+    "meanCh": -0.53
    },
    "DEFENSE": {
     "breadth": 0.6,
     "n": 10,
-    "meanCh": 3.42
+    "meanCh": 3.43
    },
    "SEMIS": {
-    "breadth": 0.09,
+    "breadth": 0.11,
     "n": 35,
-    "meanCh": -3.39
+    "meanCh": -3.4
    },
    "ENERGY": {
     "breadth": 0.27,
@@ -2508,7 +2465,7 @@
    "MINERS-METALS": {
     "breadth": 0,
     "n": 9,
-    "meanCh": -1.19
+    "meanCh": -1.14
    }
   },
   "usedAs": "live candidate universe snapshot; never used to fill in missing realised P&L"
@@ -2690,8 +2647,8 @@
    "used": true,
    "why": "book, positions, executor health, edge-board snapshot",
    "exists": true,
-   "bytes": 95040,
-   "mtimeMs": 1796787563645.319,
+   "bytes": 94102,
+   "mtimeMs": 1796787684817.054,
    "ageSec": 0,
    "rows": 45
   },
@@ -2703,10 +2660,10 @@
    "used": true,
    "why": "equity, epoch, positions, brake/latch read-only",
    "exists": true,
-   "bytes": 105806,
-   "mtimeMs": 1796787562757.3137,
+   "bytes": 72932,
+   "mtimeMs": 1796787683937.0486,
    "ageSec": 1,
-   "rows": 53
+   "rows": 21
   },
   {
    "id": "wealth",
@@ -2717,8 +2674,8 @@
    "why": "equity/position cross-check",
    "exists": true,
    "bytes": 2891,
-   "mtimeMs": 1796787564032.3215,
-   "ageSec": 0,
+   "mtimeMs": 1796787684042.0493,
+   "ageSec": 1,
    "rows": 9
   },
   {
@@ -2731,7 +2688,7 @@
    "exists": true,
    "bytes": 31238,
    "mtimeMs": 1796786864894.1177,
-   "ageSec": 699,
+   "ageSec": 820,
    "rows": 86
   },
   {
@@ -2744,7 +2701,7 @@
    "exists": true,
    "bytes": 25124,
    "mtimeMs": 1796786863214.1074,
-   "ageSec": 701,
+   "ageSec": 822,
    "rows": 74
   },
   {
@@ -2757,7 +2714,7 @@
    "exists": true,
    "bytes": 3685838,
    "mtimeMs": 1794972713878.071,
-   "ageSec": 1814850,
+   "ageSec": 1814971,
    "rows": 9465
   },
   {
@@ -2770,7 +2727,7 @@
    "exists": true,
    "bytes": 111663,
    "mtimeMs": 1796785557330.1685,
-   "ageSec": 2007,
+   "ageSec": 2127,
    "rows": 371
   },
   {
@@ -2783,7 +2740,7 @@
    "exists": true,
    "bytes": 77022,
    "mtimeMs": 1796764092655.6445,
-   "ageSec": 23471,
+   "ageSec": 23592,
    "rows": 216
   },
   {
@@ -2795,8 +2752,8 @@
    "why": "Skipped: catalog/seat metadata, not realised outcomes",
    "exists": true,
    "bytes": 10947,
-   "mtimeMs": 1796787547177.22,
-   "ageSec": 17,
+   "mtimeMs": 1796787598715.5303,
+   "ageSec": 86,
    "rows": 5
   },
   {
@@ -2809,7 +2766,7 @@
    "exists": true,
    "bytes": 86927,
    "mtimeMs": 1796780069356.9277,
-   "ageSec": 7495,
+   "ageSec": 7615,
    "rows": 93
   },
   {
@@ -2822,7 +2779,7 @@
    "exists": true,
    "bytes": 93983,
    "mtimeMs": 1796694479758.983,
-   "ageSec": 93084,
+   "ageSec": 93205,
    "rows": 82
   },
   {
@@ -2835,7 +2792,7 @@
    "exists": true,
    "bytes": 29601,
    "mtimeMs": 1796763718020.3796,
-   "ageSec": 23846,
+   "ageSec": 23967,
    "rows": 62
   },
   {
@@ -2848,7 +2805,7 @@
    "exists": true,
    "bytes": 34593,
    "mtimeMs": 1796785599254.4226,
-   "ageSec": 1965,
+   "ageSec": 2086,
    "rows": 98
   },
   {
@@ -2861,7 +2818,7 @@
    "exists": true,
    "bytes": 9944368,
    "mtimeMs": 1796748689847.813,
-   "ageSec": 38874,
+   "ageSec": 38995,
    "rows": 200
   },
   {
@@ -2873,8 +2830,8 @@
    "why": "advisory: modelled cell edge and holdout",
    "exists": true,
    "bytes": 9064,
-   "mtimeMs": 1796787507982.9834,
-   "ageSec": 56,
+   "mtimeMs": 1796787635126.7517,
+   "ageSec": 50,
    "rows": 14
   },
   {
@@ -2886,8 +2843,8 @@
    "why": "advisory: effective-N correction for signal evidence",
    "exists": true,
    "bytes": 1946,
-   "mtimeMs": 1796787507940.9832,
-   "ageSec": 56,
+   "mtimeMs": 1796787635103.7515,
+   "ageSec": 50,
    "rows": 8
   },
   {
@@ -2900,7 +2857,7 @@
    "exists": true,
    "bytes": 1588,
    "mtimeMs": 1796787473731.7751,
-   "ageSec": 90,
+   "ageSec": 211,
    "rows": 6
   },
   {
@@ -2912,8 +2869,8 @@
    "why": "current champion policy/thresholds (read-only)",
    "exists": true,
    "bytes": 7225,
-   "mtimeMs": 1796787508110.9841,
-   "ageSec": 56,
+   "mtimeMs": 1796787635316.7527,
+   "ageSec": 49,
    "rows": 7
   },
   {
@@ -2925,8 +2882,8 @@
    "why": "Skipped for writes: live-shared; never mutated by the demo loop",
    "exists": true,
    "bytes": 7225,
-   "mtimeMs": 1796787508110.9841,
-   "ageSec": 56,
+   "mtimeMs": 1796787635315.7527,
+   "ageSec": 49,
    "rows": 7
   },
   {
@@ -2939,7 +2896,7 @@
    "exists": true,
    "bytes": 1584,
    "mtimeMs": 1796748701613.8848,
-   "ageSec": 38862,
+   "ageSec": 38983,
    "rows": 7
   },
   {
@@ -2950,9 +2907,9 @@
    "used": false,
    "why": "Skipped for attribution: mixes live+demo books; demo book is only a cross-check (32 recent episodes)",
    "exists": true,
-   "bytes": 3320,
-   "mtimeMs": 1796787561914.3086,
-   "ageSec": 2,
+   "bytes": 3357,
+   "mtimeMs": 1796787685241.0566,
+   "ageSec": 0,
    "rows": 10
   },
   {
@@ -2965,7 +2922,7 @@
    "exists": true,
    "bytes": 2668,
    "mtimeMs": 1794935615273.7263,
-   "ageSec": 1851949,
+   "ageSec": 1852070,
    "rows": 7
   },
   {
@@ -2978,7 +2935,7 @@
    "exists": true,
    "bytes": 539613,
    "mtimeMs": 1796748701253.8826,
-   "ageSec": 38863,
+   "ageSec": 38984,
    "rows": 200
   },
   {
@@ -2990,8 +2947,8 @@
    "why": "Skipped: empty (0 entries)",
    "exists": true,
    "bytes": 3846,
-   "mtimeMs": 1796787082208.432,
-   "ageSec": 482,
+   "mtimeMs": 1796787665303.9353,
+   "ageSec": 20,
    "rows": 3
   },
   {
@@ -3002,9 +2959,9 @@
    "used": false,
    "why": "Skipped: attribution is currently all-unattributed / too weak",
    "exists": true,
-   "bytes": 7960,
-   "mtimeMs": 1796787543400.197,
-   "ageSec": 21,
+   "bytes": 7976,
+   "mtimeMs": 1796787629414.7168,
+   "ageSec": 55,
    "rows": 4
   },
   {
@@ -3016,8 +2973,8 @@
    "why": "Skipped for P&L: gate-veto markouts are not realised fills",
    "exists": true,
    "bytes": 3853,
-   "mtimeMs": 1796787562417.3118,
-   "ageSec": 2,
+   "mtimeMs": 1796787630463.7231,
+   "ageSec": 54,
    "rows": 7
   },
   {
@@ -3030,7 +2987,7 @@
    "exists": true,
    "bytes": 4778,
    "mtimeMs": 1794654664439.7627,
-   "ageSec": 2132900,
+   "ageSec": 2133020,
    "rows": 5
   },
   {
@@ -3043,7 +3000,7 @@
    "exists": true,
    "bytes": 132403,
    "mtimeMs": 1796781756993.1807,
-   "ageSec": 5807,
+   "ageSec": 5928,
    "rows": 8
   },
   {
@@ -3056,7 +3013,7 @@
    "exists": true,
    "bytes": 9779,
    "mtimeMs": 1791690613370.9011,
-   "ageSec": 5096951,
+   "ageSec": 5097071,
    "rows": 8
   },
   {
@@ -3069,7 +3026,7 @@
    "exists": true,
    "bytes": 1800,
    "mtimeMs": 1792425906721.8518,
-   "ageSec": 4361657,
+   "ageSec": 4361778,
    "rows": 5
   },
   {
@@ -3082,7 +3039,7 @@
    "exists": true,
    "bytes": 4797703,
    "mtimeMs": 1792421747474.0417,
-   "ageSec": 4365816,
+   "ageSec": 4365937,
    "rows": null
   },
   {
@@ -3094,8 +3051,8 @@
    "why": "Skipped for primary table: mixes live/manual; used as sanity context only",
    "exists": true,
    "bytes": 1168,
-   "mtimeMs": 1796787561938.3088,
-   "ageSec": 2,
+   "mtimeMs": 1796787627978.708,
+   "ageSec": 57,
    "rows": 6
   },
   {
@@ -3106,9 +3063,9 @@
    "used": false,
    "why": "Skipped by the loop: 2.4MB aggregate, dashboards keep their own fast read path",
    "exists": true,
-   "bytes": 2217960,
-   "mtimeMs": 1796787562603.3127,
-   "ageSec": 1,
+   "bytes": 2242485,
+   "mtimeMs": 1796787631002.7266,
+   "ageSec": 54,
    "rows": 4
   },
   {
@@ -3119,9 +3076,9 @@
    "used": false,
    "why": "Skipped by the loop: 1.1MB aggregate, dashboards keep their own fast read path",
    "exists": true,
-   "bytes": 1031110,
-   "mtimeMs": 1796787562716.3135,
-   "ageSec": 1,
+   "bytes": 1031163,
+   "mtimeMs": 1796787631749.731,
+   "ageSec": 53,
    "rows": 4
   },
   {
@@ -3132,10 +3089,10 @@
    "used": true,
    "why": "live universe snapshot wired into shared state; historical P&L comes from real fills",
    "exists": true,
-   "bytes": 95040,
-   "mtimeMs": 1796787564671.3252,
+   "bytes": 94102,
+   "mtimeMs": 1796787684817.054,
    "ageSec": 0,
-   "rows": 7,
+   "rows": 0,
    "field": "edge"
   },
   {
@@ -3148,7 +3105,7 @@
    "exists": true,
    "bytes": 147,
    "mtimeMs": 1796689776836.381,
-   "ageSec": 97787,
+   "ageSec": 97908,
    "rows": 5
   },
   {
@@ -3161,7 +3118,7 @@
    "exists": true,
    "bytes": 103,
    "mtimeMs": 1796689776839.381,
-   "ageSec": 97787,
+   "ageSec": 97908,
    "rows": 4
   },
   {
@@ -3174,7 +3131,7 @@
    "exists": true,
    "bytes": 174,
    "mtimeMs": 1796218610211.869,
-   "ageSec": 568954,
+   "ageSec": 569075,
    "rows": 4
   },
   {
@@ -3187,7 +3144,7 @@
    "exists": true,
    "bytes": 7607,
    "mtimeMs": 1796786895526.3022,
-   "ageSec": 668,
+   "ageSec": 789,
    "rows": 9
   },
   {
@@ -3200,7 +3157,7 @@
    "exists": true,
    "bytes": 101,
    "mtimeMs": 1796689776837.381,
-   "ageSec": 97787,
+   "ageSec": 97908,
    "rows": 5
   },
   {
@@ -3226,7 +3183,7 @@
    "exists": true,
    "bytes": 496,
    "mtimeMs": 1796762336209.0422,
-   "ageSec": 25228,
+   "ageSec": 25349,
    "rows": null
   },
   {
@@ -3239,7 +3196,7 @@
    "exists": true,
    "bytes": 5462,
    "mtimeMs": 1794719721009.1008,
-   "ageSec": 2067843,
+   "ageSec": 2067964,
    "rows": null
   },
   {
@@ -3252,7 +3209,7 @@
    "exists": true,
    "bytes": 147484,
    "mtimeMs": 1796786071644.282,
-   "ageSec": 1492,
+   "ageSec": 1613,
    "rows": null
   },
   {
@@ -3265,7 +3222,7 @@
    "exists": true,
    "bytes": 147484,
    "mtimeMs": 1796786071644.282,
-   "ageSec": 1492,
+   "ageSec": 1613,
    "rows": null
   },
   {
@@ -3276,8 +3233,8 @@
    "used": false,
    "why": "Skipped for this loop: cached status tag aggregation can lag the fills; fills+reasons recomputed here",
    "exists": true,
-   "bytes": 95040,
-   "mtimeMs": 1796787564671.3252,
+   "bytes": 94102,
+   "mtimeMs": 1796787684817.054,
    "ageSec": 0,
    "rows": 45,
    "field": "tags"
@@ -3292,8 +3249,8 @@
   "signal-eval record timestamps are stale and the gallery has 6 independent episodes (< 30). Neither feed can drive promotion; the rolling realised window is the primary basis."
  ],
  "demoBookCrossCheck": {
-  "episodes": 10,
-  "netUsd": -13.0919,
+  "episodes": 42,
+  "netUsd": -29.9811,
   "source": "api/alltime-stats.json bitget-demo (only 32 recent episodes; not the primary ledger)"
  },
  "dashboards": {
