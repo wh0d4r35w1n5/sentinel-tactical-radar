@@ -5,6 +5,7 @@
 // liquidity ranked within the candidate pool, plus bounded TA/derivatives/
 // news confluence. Never wipes a good snapshot — failures keep the previous.
 import fs from 'node:fs';
+import { refuseBigWrite } from './disk-gate.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../harmonics.js'; // UMD side-effect: sets globalThis.Harmonics
@@ -32,6 +33,37 @@ const writeJson = (file, obj) => {
 };
 // Universe = Bitget USDT-M perpetual futures: crypto + RWA contracts
 // (stocks, indexes, FX, metals) — everything tradeable from the futures account.
+// Bybit stock/ETF perps are gated by a one-time TradFi agreement that a DEMO
+// account can never accept (POST /v5/user/agreement answers HTTP 404 on
+// api-demo, and a demo UID is separate from the mainnet account). The plan is
+// consumed by the Bybit demo lane, so every stock pair in it can only produce
+// a 110126 refusal and a "no book" board row. Crypto and metals/commodities
+// keep their current behaviour. Public symbol list, cached 6h in
+// state/bybit-tradfi.json.
+async function bybitStockEtf() {
+  const cache = path.join(API, '..', 'state', 'bybit-tradfi.json');
+  try {
+    const j = JSON.parse(fs.readFileSync(cache, 'utf8'));
+    if (Array.isArray(j.syms) && Date.now() - (+j.at || 0) < 6 * 3600e3) return new Set(j.syms);
+  } catch {}
+  const syms = [];
+  try {
+    let cursor = '';
+    for (let page = 0; page < 4; page++) {
+      const r = await fetch(
+        `https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`,
+        { signal: AbortSignal.timeout(15000) });
+      const j = await r.json();
+      for (const c of (j && j.result && j.result.list) || [])
+        if (/^(stock|etf)$/i.test(String(c.symbolType || ''))) syms.push(String(c.symbol).toUpperCase());
+      cursor = (j && j.result && j.result.nextPageCursor) || '';
+      if (!cursor) break;
+    }
+  } catch {}
+  if (syms.length) { try { writeJson(cache, { at: Date.now(), syms, src: 'api.bybit.com/v5/market/instruments-info symbolType=stock|etf' }); } catch {} }
+  return new Set(syms);
+}
+
 const CONTRACTS_URL =
   'https://api.bitget.com/api/v2/mix/market/contracts?productType=USDT-FUTURES';
 const TICKERS_URL =
@@ -112,103 +144,24 @@ const FUND_HIST_URL =
 const OI_URL = 'https://api.bitget.com/api/v2/mix/market/open-interest';
 
 // ---------- venue-shimmed market data ----------
-// SENTINEL_EXCHANGE picks the public-data venue so scanned prices are the
-// SAME market the executor fills on — a Bitget-priced signal landing on a
-// Bybit book sizes/routes off a different order book. Every call returns
-// {ok,status,json()} where json() yields the BITGET-SHAPED `{data}` the
-// pipeline was built against — zero downstream churn.
 const XCHG = (process.env.SENTINEL_EXCHANGE || 'bitget').toLowerCase();
-const BYBIT_MD = XCHG === 'bybit';
-const MD_HOST = BYBIT_MD
-  ? ((process.env.SENTINEL_EXEC || '').toLowerCase() === 'demo'
-      ? 'https://api-demo.bybit.com'
-      : 'https://api.bybit.com')
-  : 'https://api.bitget.com';
-const BYBIT_GRAN = { '5m': '5', '15m': '15', '30m': '30', '1H': '60', '2H': '120', '4H': '240', '6H': '360', '12H': '720', '1D': 'D' };
-// v5 has no isRwa flag — demo stock-perps are enumerated so assetClass()
-// still files them under 'stock'. Extend when the demo list grows.
-const BYBIT_STOCK = new Set('AAPL AMZN COIN GOOGL HOOD META MSTR MSFT NVDA TSLA'.split(' '));
 async function mdGet(kind, p = {}) {
-  if (!BYBIT_MD) {
-    // Bitget passthrough — identical wire as before the shim
-    let url;
-    switch (kind) {
-      case 'contracts': url = CONTRACTS_URL; break;
-      case 'tickers':   url = TICKERS_URL; break;
-      case 'candles':   url = `${CANDLES_URL}?symbol=${p.symbol}&productType=USDT-FUTURES&granularity=${p.granularity}&limit=${p.limit || 200}` +
-                        (p.startTime ? `&startTime=${p.startTime}` : '') + (p.endTime ? `&endTime=${p.endTime}` : ''); break;
-      case 'fundNow':   url = `${FUND_URL}?symbol=${p.symbol}&productType=USDT-FUTURES`; break;
-      case 'fundHist':  url = `${FUND_HIST_URL}?symbol=${p.symbol}&productType=USDT-FUTURES&pageSize=${p.limit || 8}`; break;
-      case 'oi':        url = `${OI_URL}?symbol=${p.symbol}&productType=USDT-FUTURES`; break;
-      case 'book':      url = `https://api.bitget.com/api/v2/mix/market/orderbook?symbol=${p.symbol}&productType=USDT-FUTURES&limit=${p.limit || 5}&type=step0`; break;
-      default: throw new Error('mdGet unknown kind ' + kind);
-    }
-    const res = await tfetch(url);
-    const data = await hardRace(res.json().then((j) => j.data), 12000).catch(() => null);
-    return { ok: res.ok && data != null, status: res.status, json: async () => ({ data }) };
-  }
-  const q = new URLSearchParams({ category: 'linear' });
-  let ep, norm;
+  // Bitget passthrough — the only market-data venue
+  let url;
   switch (kind) {
-    case 'contracts':
-      ep = '/v5/market/instruments-info'; q.set('limit', '1000');
-      norm = (list) => list.map((i) => ({
-        symbol: i.symbol, baseCoin: i.baseCoin, quoteCoin: i.quoteCoin,
-        symbolStatus: i.status === 'Trading' ? 'normal' : i.status,
-        maxLever: i.leverageFilter?.maxLeverage,
-        isRwa: BYBIT_STOCK.has((i.baseCoin || '').toUpperCase()) ? 'YES' : undefined,
-      }));
-      break;
-    case 'tickers':
-      ep = '/v5/market/tickers';
-      norm = (list) => list.map((t) => ({
-        symbol: t.symbol, lastPr: t.lastPrice, high24h: t.highPrice24h,
-        low24h: t.lowPrice24h, bidPr: t.bid1Price, askPr: t.ask1Price,
-        indexPrice: t.indexPrice, markPrice: t.markPrice,
-        changeUtc24h: t.price24hPcnt, quoteVolume: t.turnover24h,
-      }));
-      break;
-    case 'fundNow': // single-symbol ticker — fundingRate rides the tickers payload
-      ep = '/v5/market/tickers'; q.set('symbol', p.symbol);
-      norm = (list) => ({
-        fundingRate: list[0]?.fundingRate,
-        nextUpdate: list[0]?.nextFundingTime,
-      });
-      break;
-    case 'candles':
-      ep = '/v5/market/kline'; q.set('symbol', p.symbol);
-      q.set('interval', BYBIT_GRAN[p.granularity] || p.granularity);
-      q.set('limit', String(p.limit || 200));
-      if (p.startTime) q.set('start', String(p.startTime));
-      if (p.endTime) q.set('end', String(p.endTime));
-      // v5 rows [startTs,o,h,l,c,baseVol,turnover] — same index layout the
-      // consumers read (c[6] = quote volume); they sort ascending anyway.
-      norm = (list) => list;
-      break;
-    case 'fundHist':
-      ep = '/v5/market/funding/history'; q.set('symbol', p.symbol);
-      q.set('limit', String(p.limit || 8));
-      norm = (list) => list.map((f) => ({ fundingRate: f.fundingRate }));
-      break;
-    case 'oi':
-      ep = '/v5/market/open-interest'; q.set('symbol', p.symbol);
-      q.set('intervalTime', '5min'); q.set('limit', '1');
-      norm = (list) => ({ openInterestList: [{ size: list[0]?.openInterest }] });
-      break;
-    case 'book':
-      ep = '/v5/market/orderbook'; q.set('symbol', p.symbol);
-      q.set('limit', String(p.limit || 5));
-      // v5 returns the object (not a list): {b:[[px,sz]], a:[[px,sz]]} —
-      // normalize onto the Bitget wire shape {bids, asks}
-      norm = (o) => ({ bids: o?.b || [], asks: o?.a || [] });
-      break;
+    case 'contracts': url = CONTRACTS_URL; break;
+    case 'tickers':   url = TICKERS_URL; break;
+    case 'candles':   url = `${CANDLES_URL}?symbol=${p.symbol}&productType=USDT-FUTURES&granularity=${p.granularity}&limit=${p.limit || 200}` +
+                      (p.startTime ? `&startTime=${p.startTime}` : '') + (p.endTime ? `&endTime=${p.endTime}` : ''); break;
+    case 'fundNow':   url = `${FUND_URL}?symbol=${p.symbol}&productType=USDT-FUTURES`; break;
+    case 'fundHist':  url = `${FUND_HIST_URL}?symbol=${p.symbol}&productType=USDT-FUTURES&pageSize=${p.limit || 8}`; break;
+    case 'oi':        url = `${OI_URL}?symbol=${p.symbol}&productType=USDT-FUTURES`; break;
+    case 'book':      url = `https://api.bitget.com/api/v2/mix/market/orderbook?symbol=${p.symbol}&productType=USDT-FUTURES&limit=${p.limit || 5}&type=step0`; break;
     default: throw new Error('mdGet unknown kind ' + kind);
   }
-  const res = await tfetch(`${MD_HOST}${ep}?${q}`);
-  const j = await hardRace(res.json(), 12000).catch(() => ({}));
-  const ok = res.ok && (j.retCode === 0 || j.retCode === '0');
-  const data = ok ? norm(j.result?.list ?? j.result ?? []) : null;
-  return { ok, status: res.status, json: async () => ({ data }) };
+  const res = await tfetch(url);
+  const data = await hardRace(res.json().then((j) => j.data), 12000).catch(() => null);
+  return { ok: res.ok && data != null, status: res.status, json: async () => ({ data }) };
 }
 
 const LEDGER_MAX = 1_000_000_000;
@@ -679,7 +632,7 @@ async function main() {
       .map((s) => s.symbol.toUpperCase())
   );
 
-  const rows = tickers
+  let rows = tickers
     .filter((t) => usdtPairs.has(t.symbol.toUpperCase()))
     .map((t) => {
       const last = Number(t.lastPr);
@@ -714,6 +667,19 @@ async function main() {
         r.quoteVolume >= MIN_QUOTE_VOLUME
     )
     .sort((a, b) => b.quoteVolume - a.quoteVolume);
+
+  // no tradeable venue = no candidate (see bybitStockEtf above)
+  const noVenue = await bybitStockEtf();
+  {
+    const before = rows.length;
+    // the cls clause never depends on the Bybit list succeeding: a Bitget-only
+    // stock (AMD) must drop even when the public fetch failed
+    rows = rows.filter((r) =>
+      r.cls !== 'stock' &&
+      !(noVenue.size && noVenue.has(String(r.pair || r.asset + 'USDT').toUpperCase())));
+    if (before !== rows.length)
+      console.log(`[scan] dropped ${before - rows.length} stock/ETF perps the Bybit demo lane cannot trade`);
+  }
 
   // VIP telegram confluence — fresh group signals get pulled into the
   // candidate pool so the engine evaluates them on its own terms; they
@@ -1035,7 +1001,7 @@ async function main() {
               const H = { headers: { 'CG-API-KEY': CG_KEY } };
               const [lq, ls] = await Promise.all([
                 fetch(`https://open-api-v4.coinglass.com/api/futures/liquidation/aggregated-history?symbol=${asset}&interval=1d&limit=1`, { ...H, signal: TF() }),
-                fetch(`https://open-api-v4.coinglass.com/api/futures/global-long-short-account-ratio/history?exchange=${XCHG === 'bybit' ? 'Bybit' : 'Bitget'}&symbol=${sym}&interval=1h&limit=1`, { ...H, signal: TF() }),
+                fetch(`https://open-api-v4.coinglass.com/api/futures/global-long-short-account-ratio/history?exchange=Bitget&symbol=${sym}&interval=1h&limit=1`, { ...H, signal: TF() }),
               ]);
               if (lq.ok) {
                 const dd = (await lq.json()).data || [];
@@ -2381,12 +2347,25 @@ async function main() {
   for (const [asset, k] of enriched) {
     const t = k.ta;
     if (!t) continue;
+    // VIP telegram confluence as a WEIGHT on the emitted score — deploy-loop
+    // gates on this `confluence` field, so the ±6 ranking boost upstream never
+    // reached the demo lanes. Bounded ±2: agreement lifts the gate value,
+    // disagreement lowers it — never a hard gate ("some will be shit, most
+    // will be good" — signals tilt, our own analysis still decides).
+    const vip = TG_VIP[asset];
+    const biasUp = String(t.bias || '').toUpperCase();
+    const vipAdj = vip && (biasUp === 'LONG' || biasUp === 'SHORT')
+      ? ((biasUp === 'LONG' ? 'long' : 'short') === vip.side ? 2 : -2)
+      : 0;
     confl[asset] = {
       bias: t.bias ?? null,
-      confluence: t.confluence ?? 0,
-      reasons: t.reasons ?? [],
+      confluence: (t.confluence ?? 0) + vipAdj,
+      reasons: vip
+        ? [...(t.reasons ?? []), `VIP ${vip.side} signal ${Math.round((Date.now() - vip.ts) / 60e3)}m ago`]
+        : (t.reasons ?? []),
       harmonic: k.harmonic ?? null,
       factors: (t.factors ?? []).slice(0, 40),
+      ...(vip ? { vip: { side: vip.side, ageMin: Math.round((Date.now() - vip.ts) / 60e3) } } : {}),
     };
   }
   writeJson(path.join(API, 'confluence.json'), {
@@ -2665,11 +2644,18 @@ async function main() {
       );
     } catch { return {}; }
   })();
+  // live-ledger.json reads equity 0 while the demo book carries the real
+  // balance; falling back to EQUITY put $3000 notionals on a $32 book
+  // (2026-12-09). Take the first lane ledger that reports equity.
   const liveEquityUsd = (() => {
-    try {
-      const q = +JSON.parse(fs.readFileSync(path.join(API, 'live-ledger.json'), 'utf8')).equityUsd;
-      return q > 0 ? q : EQUITY;
-    } catch { return EQUITY; }
+    const LANE_EQ_FILES = ['live-ledger.json', 'live-ledger.demo-bybit.json', 'live-ledger.demo.json'];
+    for (const f of LANE_EQ_FILES) {
+      try {
+        const q = +JSON.parse(fs.readFileSync(path.join(API, f), 'utf8')).equityUsd;
+        if (q > 0) return q;
+      } catch {}
+    }
+    return EQUITY;
   })();
   const liveStopRiskUsd = (p) => {
     const notional = Math.abs(+p.size || 0) * (+p.entry || 0);
@@ -2985,7 +2971,7 @@ async function main() {
   // broken than unlucky — stand down at ≥8% equity DD instead of feeding
   // fresh risk into a tape that has already disproven the current regime
   // read. Recovery re-arms automatically when the equity path heals.
-  const ddKillPct = +(process.env.SENTINEL_DD_KILL_PCT || (RISK_MAX ? 35 : 8));
+  const ddKillPct = +(process.env.SENTINEL_SCAN_DD_KILL_PCT || process.env.SENTINEL_DD_KILL_PCT || (RISK_MAX ? 35 : 8));
   const ddNow = (() => {
     // real-account drawdown first — the executor persists the real equity
     // peak each run (state/equity-peak-<mode>.json); the sim ledger's equity
@@ -3168,8 +3154,12 @@ async function main() {
     for (const e of ledger.entries)
       if (e.status !== 'open' && e.strategy === s.strategy) { stratN++; stratPnl += e.pnlPct || 0; }
     const stratMul = stratN >= 3 && stratPnl < 0 ? 0.5 : 1;
+    // size from the live book, not the $10k paper model (2026-12-09): a
+    // $32.9 book was emitting $3000 notionals, so the heat rail saw a
+    // $33 risk for a $3 seat and refused every entry.
+    const SIZE_EQUITY = Math.max(1, +liveEquityUsd || EQUITY);
     const notional = Math.round(
-      clamp((EQUITY * RISK_PCT * conv * stratMul) / stopFrac, MIN_POS_USD, EQUITY * MAX_POS_PCT)
+      clamp((SIZE_EQUITY * RISK_PCT * conv * stratMul) / stopFrac, SIZE_EQUITY * 0.05, SIZE_EQUITY * MAX_POS_PCT)
     );
     // candidate heat measured against the SAME equity the live book uses.
     // The executor sizes to min(freeMargin, 85% equity) x lev — the paper
@@ -3326,6 +3316,7 @@ async function main() {
       livePlan.orders.push({
         symbol: s.asset + 'USDT',
         asset: s.asset,
+        cls: s.cls ?? null,
         direction: s.direction,
         signalTimeframe: enriched.get(s.asset)?.candles?.length >= 141 ? '1H' : null,
         signalClosedAt: enriched.get(s.asset)?.candles?.at(-1)?.t != null
@@ -3713,7 +3704,7 @@ async function main() {
     writeJson(path.join(API, 'live-plan.json'), {
       refreshedAt: snap.refreshedAt,
       ts: now,
-      ttlMs: 20 * 60e3,
+      ttlMs: 90 * 60e3,
       engine: ENGINE_VERSION,
       killSwitch: ddNow >= ddKillPct,
       ddPct: pct(ddNow),
@@ -4236,6 +4227,8 @@ async function main() {
       const seen = new Set(h.runs.map((x) => x.ts));
       for (const r of rs) if (!seen.has(r.ts)) h.runs.push(r);
       h.runs.sort((a, b) => a.ts - b.ts);
+      const _ds = refuseBigWrite(hf, 0);
+      if (_ds) { console.log(_ds + ' — scanner archive write refused'); break; }
       writeJson(hf, h);
     }
     let histRuns = 0;
@@ -4814,7 +4807,7 @@ async function main() {
     writeJson(path.join(API, 'live-plan.json'), {
         refreshedAt: snap.refreshedAt,
         ts: now,
-        ttlMs: 20 * 60e3,
+        ttlMs: 90 * 60e3,
         engine: ENGINE_VERSION,
         killSwitch: ddNow >= ddKillPct,
         ddPct: pct(ddNow),
