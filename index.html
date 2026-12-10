@@ -1446,6 +1446,7 @@ function paintRoundBal(R){
     ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$ · ${R.__src==='box'?'box':'snapshot'}</div>
         <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audN(R.totalAud)}<span style="font-size:11px;font-weight:700;opacity:.85;letter-spacing:.04em"> · deployed ${depP!=null?depP.toFixed(1)+'%':'% not in feed'}${depA!=null?' (A$'+depA.toFixed(2)+')':''}</span></div>
         <div class="sub" style="font-size:9px">realised ${audN(R.realisedAud??0)} · unrealised ${audN(R.unrealisedAud??0)} · open ${audN(R.openAud??0)}</div>
+        <div class="sub" style="font-size:9px">sum check ${R.bookSumCheckAud!=null?(audN(R.bookSumCheckAud)+(Math.abs(+R.bookSumCheckAud)<0.005?' ✓':' ✗')):'not in feed'}</div>
         <div class="sub" style="font-size:9px">free ${audN(R.availableAud)} · bybit ${bybAud!=null?audN(bybAud):'not in feed'} · bitget ${bitAud!=null?audN(bitAud):'not in feed'} · moomoo ${mmoSlice!=null?audN(mmoSlice)+' slice':'slice not in feed'}${openN?' · '+openN+' open':' · 0 open'}</div>
         <div class="sub" style="font-size:9px">rate ${AUD_PER_USD} A$ per unit · <b>${whenTxt(R.at??R.roundAt)}</b> · ${ago(stampMs(R.at??R.roundAt))} ago</div>`;
   }else{
