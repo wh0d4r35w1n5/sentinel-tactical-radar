@@ -7,7 +7,7 @@
 //                     a Pages outage shows last-known-good data, never a hole.
 //   fallback CDN   -> jsDelivr gh mirror, only when Pages itself is down
 //                     (cached ~12h upstream; stale beats absent)
-var VER = 'str-v9';
+var VER = 'str-v10';
 var STATIC = [
   '/sentinel-tactical-radar/',
   '/sentinel-tactical-radar/index.html',
@@ -45,6 +45,14 @@ self.addEventListener('fetch', function (e) {
   // the fresh response arrived; a wrong number on screen is worse than a
   // short wait. Fallback order: network -> cache -> jsDelivr mirror.
   if (url.pathname.indexOf('/sentinel-tactical-radar/api/') === 0) {
+    // round.json is the book. Network only: a cached copy once painted an old
+    // balance. No network means no figure, never a stale one.
+    if (url.pathname.slice(-11) === '/round.json') {
+      e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(function () {
+        return new Response('null', { headers: { 'Content-Type': 'application/json' } });
+      }));
+      return;
+    }
     e.respondWith(
       caches.open(VER).then(function (cache) {
         var key = url.pathname; // ignore cache-bust query for the cache key
