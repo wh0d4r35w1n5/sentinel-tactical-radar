@@ -416,6 +416,18 @@ tbody tr.sig,tr.jrow{transition-property:background;transition-duration:.25s}
 .pc-wire .w{display:flex;justify-content:space-between;gap:10px;padding:4.5px 0;border-bottom:1px dashed rgba(255,94,188,.13);font-size:10.5px}
 .srcstamp{margin-top:8px;padding-top:5px;border-top:1px dashed rgba(140,120,255,.16);font-size:9px;letter-spacing:.04em;color:var(--mut,#8f8ab0);font-family:'IBM Plex Mono',ui-monospace,monospace}
 .srcstamp.old{color:var(--red)}
+/* one-click demo trade buttons — compact, never reflow a table */
+.qb{display:inline-flex;align-items:center;gap:3px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.qb button{font:700 8px/1.5 ui-monospace,SFMono-Regular,monospace;letter-spacing:.06em;padding:1px 4px;border-radius:3px;border:1px solid;background:transparent;cursor:pointer;color:inherit}
+.qb button.b{color:#4dffa6;border-color:rgba(77,255,166,.45)}
+.qb button.s{color:#ff4d7d;border-color:rgba(255,77,125,.45)}
+.qb button.x{color:#ffb84d;border-color:rgba(255,184,77,.45)}
+.qb button:hover{background:rgba(255,255,255,.07)}
+.qb button:disabled{opacity:.45;cursor:wait}
+.qb .res{font:600 8px/1.4 ui-monospace,monospace;color:var(--mut,#8f8ab0);max-width:230px;white-space:normal}
+#tradeToast{font-family:ui-monospace,monospace}
+.ml .r{flex-wrap:wrap;row-gap:2px}
+.ml .qb{margin-left:auto}
 </style>
 </head>
 <body>
@@ -1409,6 +1421,86 @@ async function boxOrSnap(name,snap){
   }
   const d=await snap();if(d)d.__src='snapshot';return d;
 }
+// ---- ONE-CLICK DEMO TRADE -------------------------------------------------
+// Every row that names a tradable instrument carries the same two buttons.
+// They post to the box's demo executor (/control action:enter) — the rail the
+// seat itself uses — and print the venue's own answer: the fill (qty @ px ·
+// stop) or its error text, verbatim. Demo only: no API key, no live host.
+const TRADE_HOOK='https://52-65-5-228.sslip.io/control';
+const SEAT_HOOK='https://52-65-5-228.sslip.io/seat-close';
+const TRADE_BUSY=new Set();
+function tradeRiskTag(){
+  try{
+    const r=+setupNum('sfRisk'), usd=eqUsd();
+    if(r>0&&usd>0)return 'risk '+r+'% of '+audN(usd*AUD_PER_USD);
+    if(r>0)return 'risk '+r+'% · live equity';
+  }catch(e){}
+  return 'demo · seat sizes it';
+}
+function qb(sym,closeable){
+  const s=String(sym||'').toUpperCase().trim();if(!s)return '';
+  const t=esc(tradeRiskTag());
+  return `<span class="qb" data-for="${esc(s)}"><button type="button" class="b" data-trade="${esc(s)}:long" title="BUY ${esc(s)} · demo · ${t}">BUY</button><button type="button" class="s" data-trade="${esc(s)}:short" title="SELL ${esc(s)} · demo · ${t}">SELL</button>${closeable?`<button type="button" class="x" data-reduce="${esc(s)}" title="close the demo seat on ${esc(s)}">CLOSE</button>`:''}<span class="res"></span></span>`;
+}
+function tradeToast(msg,ok){
+  let t=document.getElementById('tradeToast');
+  if(!t){t=document.createElement('div');t.id='tradeToast';t.style.cssText='position:fixed;right:14px;bottom:14px;z-index:9999;max-width:430px;font-size:11px;line-height:1.45;font-weight:600;padding:8px 11px;border-radius:8px;background:rgba(8,10,18,.96);box-shadow:0 8px 26px rgba(0,0,0,.5);pointer-events:none;transition:opacity .3s';document.body.appendChild(t);}
+  t.style.border='1px solid '+(ok?'rgba(0,240,168,.55)':'rgba(255,61,94,.6)');
+  t.style.color=ok?'#9fffd2':'#ff9aab';
+  t.textContent=msg;t.style.opacity='1';
+  clearTimeout(tradeToast._t);tradeToast._t=setTimeout(function(){t.style.opacity='0'},9000);
+}
+function tradeRes(btn,txt){const h=btn.closest('.qb');const r=h&&h.querySelector('.res');if(r)r.textContent=txt;}
+async function tradeClick(btn){
+  const pair=String(btn.getAttribute('data-trade')||'');const i=pair.lastIndexOf(':');
+  const sym=pair.slice(0,i),side=pair.slice(i+1);
+  if(!sym||!side||TRADE_BUSY.has(pair))return;
+  TRADE_BUSY.add(pair);
+  const old=btn.textContent;btn.disabled=true;btn.textContent='…';tradeRes(btn,'');
+  const head=sym+' '+String(side).toUpperCase();
+  try{
+    const r=await fetch(TRADE_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'enter',symbol:sym,side:side})});
+    const j=await r.json().catch(function(){return null});
+    const e=j&&j.enter?j.enter:null;
+    if(e&&e.ok){
+      const fill=`${e.qty} @ ${e.entry}${e.stop!=null?' · stop '+e.stop:''}${e.floored?' · min-size':''}${e.stopErr?' · ⚠ stop '+errTxt(e.stopErr):''}`;
+      tradeToast('⚡ '+head+' ✓ '+fill,true);tradeRes(btn,'✓ '+fill);
+    }else{
+      const why=String((e&&e.err)||(j&&j.err)||('HTTP '+r.status)).slice(0,140);
+      tradeToast('⚡ '+head+' ✗ '+why,false);tradeRes(btn,'✗ '+why);
+    }
+  }catch(err){
+    const why=('network/CORS: '+((err&&err.message)||err)).slice(0,140);
+    tradeToast('⚡ '+head+' ✗ '+why,false);tradeRes(btn,'✗ '+why);
+  }finally{
+    TRADE_BUSY.delete(pair);btn.disabled=false;btn.textContent=old;
+  }
+}
+async function seatClose(btn){
+  const sym=String(btn.getAttribute('data-reduce')||'').toUpperCase();
+  if(!sym||TRADE_BUSY.has('close:'+sym))return;
+  TRADE_BUSY.add('close:'+sym);
+  const old=btn.textContent;btn.disabled=true;btn.textContent='…';
+  try{
+    const lane=/:BG$/i.test(sym)?'demo-bitget':'demo-bybit';
+    const nonce=Math.random().toString(36).slice(2)+Date.now().toString(36);
+    const r=await fetch(SEAT_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:sym,lane:lane,nonce:nonce})});
+    const j=await r.json().catch(function(){return null});
+    if(j&&j.ok){tradeToast('⚡ '+sym+' close queued — exec flattens',true);tradeRes(btn,'close queued');}
+    else{const why=String((j&&j.err)||('HTTP '+r.status)).slice(0,140);tradeToast('⚡ '+sym+' ✗ '+why,false);tradeRes(btn,'✗ '+why);}
+  }catch(err){
+    const why=('network/CORS: '+((err&&err.message)||err)).slice(0,140);
+    tradeToast('⚡ '+sym+' ✗ '+why,false);tradeRes(btn,'✗ '+why);
+  }finally{TRADE_BUSY.delete('close:'+sym);btn.disabled=false;btn.textContent=old;}
+}
+// rows re-render on every poll — ONE delegated listener, never per-render ones.
+// capture phase so a BUY/SELL click never also opens the row's detail view.
+document.addEventListener('click',function(ev){
+  const t=ev.target&&ev.target.closest?ev.target.closest('[data-trade],[data-reduce]'):null;
+  if(!t)return;
+  ev.preventDefault();ev.stopPropagation();
+  if(t.hasAttribute('data-reduce'))seatClose(t);else tradeClick(t);
+},true);
 // fetch discipline: 10s abort timeout -> one retry with jitter -> the
 // last-known-good localStorage snapshot. Transient blips never blank a
 // panel; a dead origin serves the last real data, marked stale upstream.
@@ -1565,7 +1657,7 @@ function renderSigs(){
   const scan=LAST.scan||{},coins=(LAST.detail&&LAST.detail.coins)||{},ledger=LAST.ledger;
   $('sigBody').innerHTML=sortRows(scan.signals||[],SORTS.sig,SIGKEYS).map((s,i)=>{
     const c=coins[s.asset]||{};
-    return `<tr class="sig" data-a="${s.asset}" data-sym="${s.symbol}" tabindex="0"><td>${LK(BG(s.symbol||s.asset),'<b>'+s.asset+'</b>')}${s.cls&&s.cls!=='crypto'?` <span class="mbadge cls-${s.cls}" title="USDT-M ${s.cls} perpetual">${s.cls.toUpperCase()}</span>`:''} <span class="sub">${(BOOKS[s.strategy]&&BOOKS[s.strategy].u)?LK(BOOKS[s.strategy].u,s.strategy):s.strategy||''}</span></td>
+    return `<tr class="sig" data-a="${s.asset}" data-sym="${s.symbol}" tabindex="0"><td>${LK(BG(s.symbol||s.asset),'<b>'+s.asset+'</b>')}${qb(s.symbol&&/USDT$/i.test(s.symbol)?s.symbol:SYM(s.asset))}${s.cls&&s.cls!=='crypto'?` <span class="mbadge cls-${s.cls}" title="USDT-M ${s.cls} perpetual">${s.cls.toUpperCase()}</span>`:''} <span class="sub">${(BOOKS[s.strategy]&&BOOKS[s.strategy].u)?LK(BOOKS[s.strategy].u,s.strategy):s.strategy||''}</span></td>
     <td><span class="tag ${s.direction==='LONG'?'long':'short'}">${s.direction}</span></td>
     <td class="grade">${s.grade}</td><td class="num">${s.score}</td>
     <td class="num ${s.changePct>=0?'up':'dn'}" data-chg="${s.symbol}">${s.changePct>=0?'+':''}${s.changePct}%</td>
@@ -1582,7 +1674,7 @@ function renderJournalTaken(){
   const usd=v=>v==null?'<span class="sub">—</span>':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${audf(v)}</span>`;
   $('journal').innerHTML=rows.map(t=>{
     const openRow=t.status==='open',chain=t.venue==='solana';
-    return `<tr class="trow"><td><b>${t.symbol}</b>${chain?` <a class="tag strat" style="text-decoration:none" target="_blank" href="https://solscan.io/tx/${t.sig||''}" title="Solana lane trade — entry signature on solscan">⛓</a>`:''}${t.status==='closed-ext'?' <span class="sub" title="closed outside the lane journal — proceeds unknown">ext</span>':''}</td>
+    return `<tr class="trow"><td><b>${t.symbol}</b>${chain?'':qb(t.symbol,openRow)}${chain?` <a class="tag strat" style="text-decoration:none" target="_blank" href="https://solscan.io/tx/${t.sig||''}" title="Solana lane trade — entry signature on solscan">⛓</a>`:''}${t.status==='closed-ext'?' <span class="sub" title="closed outside the lane journal — proceeds unknown">ext</span>':''}</td>
       <td><span class="tag ${t.dir==='LONG'?'long':'short'}">${t.dir}</span></td>
       <td class="num">${fmtP(t.entryPx)}</td>
       <td class="num">${openRow?'<span class="tag long">OPEN</span>':fmtP(t.exitPx)}</td>
@@ -1608,7 +1700,7 @@ function renderJournal(){
   $('journal').innerHTML=jrecs.map(r=>{
     const done=r.complete,oc=done?r.outcome:'grading';
     const res=done?`<b class="${oc==='tp'?'up':oc==='sl'?'dn':''}">${oc.toUpperCase()} ${r.outcomePct>=0?'+':''}${r.outcomePct}%</b>`:'<span class="sub">grading…</span>';
-    return `<tr class="jrow" data-j="${r.key}"><td><b>${r.asset}</b></td>
+    return `<tr class="jrow" data-j="${r.key}"><td><b>${r.asset}</b>${qb(SYM(r.asset))}</td>
       <td><span class="tag ${r.direction==='LONG'?'long':'short'}">${r.direction}</span></td>
       <td class="grade">${r.grade||'—'}</td><td class="num">${r.score??'—'}</td>
       <td><span class="sub">${r.strategy||''}</span></td>
@@ -1637,7 +1729,7 @@ function renderJournal(){
 function renderFunding(){
   const funding=LAST.funding;if(!funding||!funding.best)return;
   $('fundRows').innerHTML=sortRows(funding.best,SORTS.fund,FKEYS).map(f=>
-    `<tr><td>${LK(BG(f.asset),'<b>'+f.asset+'</b>')}</td>
+    `<tr><td>${LK(BG(f.asset),'<b>'+f.asset+'</b>')}${qb(SYM(f.asset))}</td>
     <td class="num ${f.ratePct>=0?'dn':'up'}">${f.ratePct>=0?'+':''}${f.ratePct}%</td>
     <td class="num">${f.annualPct}%</td>
     <td class="num">${f.basisPct!=null?(f.basisPct>=0?'+':'')+f.basisPct+'%':'—'}</td>
@@ -1649,7 +1741,7 @@ function renderExternalIntel(x){
   const feeds=x&&x.feeds||{};
   // no snapshot at all -> say so plainly instead of sitting on a placeholder
   if(!Object.keys(feeds).length){
-    el.innerHTML='<div class="sub">no external feed snapshot in the data set (external-intel.json absent) — no figures are shown rather than old ones. This panel fills the moment the feeds publish.</div>';
+    el.innerHTML='<div class="sub">external feed is off — no snapshot published<br><span style="opacity:.7">nothing shown rather than an old number</span></div>';
     return;
   }
   const age=f=>{const t=f&&f.lastSuccessAt?Date.parse(f.lastSuccessAt):NaN;return Number.isFinite(t)?ago(t)+' ago':'no update'};
@@ -1931,7 +2023,7 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
           const live=window.__live&&__live.price(p.symbol);
           const liveUpl=(live>0&&p.entry>0&&p.size>0)?(live-p.entry)*p.size*(p.side==='long'?1:-1):null;
           const upl=(liveUpl!=null&&isFinite(liveUpl))?liveUpl:p.upl;
-          return `<div class="ledger-row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${LK(BG(p.symbol),'<b>'+p.symbol+'</b>')} <span class="tag ${p.side==='long'?'long':'short'}">${(p.side||'').toUpperCase()}</span>${heldSyms.has(p.symbol)?' <span class="sub" style="color:var(--warn,#ffd166)">MANUAL</span>':''} <span class="sub">${p.size} units${p.lev?' · '+p.lev+'x':''}${p.margin?' · '+audf(p.margin)+' mgn':''}</span></span><span class="num ${upl>=0?'up':'dn'}" data-liveupl="${p.symbol}:${p.side}:${p.entry}:${p.size}">${upl>=0?'+':''}${(+upl).toFixed(2)} UPL${live?' · live':''}</span></div><div class="sub" style="font-size:9px;margin-top:1px">${live?'mark '+live+' · ':''}entry ${p.entry??'—'} · SL ${sls.length?sls.join(' / '):'<span style="color:var(--red)">NONE</span>'} · TP ${tps.length?tps.join(' → '):'<span style="color:var(--warn,#ffd166)">none</span>'}${liqD!=null?' · liq '+liqD.toFixed(1)+'%':''}</div></div>`;
+          return `<div class="ledger-row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${LK(BG(p.symbol),'<b>'+p.symbol+'</b>')} <span class="tag ${p.side==='long'?'long':'short'}">${(p.side||'').toUpperCase()}</span>${heldSyms.has(p.symbol)?' <span class="sub" style="color:var(--warn,#ffd166)">MANUAL</span>':''} <span class="sub">${p.size} units${p.lev?' · '+p.lev+'x':''}${p.margin?' · '+audf(p.margin)+' mgn':''}</span></span><span class="num ${upl>=0?'up':'dn'}" data-liveupl="${p.symbol}:${p.side}:${p.entry}:${p.size}">${upl>=0?'+':''}${(+upl).toFixed(2)} UPL${live?' · live':''}</span>${qb(p.symbol,true)}</div><div class="sub" style="font-size:9px;margin-top:1px">${live?'mark '+live+' · ':''}entry ${p.entry??'—'} · SL ${sls.length?sls.join(' / '):'<span style="color:var(--red)">NONE</span>'} · TP ${tps.length?tps.join(' → '):'<span style="color:var(--warn,#ffd166)">none</span>'}${liqD!=null?' · liq '+liqD.toFixed(1)+'%':''}</div></div>`;
         }).join('');
         // live UPL ticks — between ledger refreshes the WS ticker repaints
         // each position's UPL so the panel breathes at market speed
@@ -2448,11 +2540,11 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
     $('carryStats').innerHTML=(co?`open positions: <b class="up">${co.earn} earning carry</b> · <b class="dn">${co.pay} paying carry</b> · modeled fees paid ${audf(ledger.stats.discipline.feesPaidUsd??0)} USDT · `:'')+`rates as of ${ago(Date.parse(funding.refreshedAt))} ago · ${feedStr}${crowdStr}`;
     renderFunding();
   }
-  const mini=a=>(a||[]).map(m=>`<div class="r"><span>${LK(BG(m.symbol),m.symbol)}</span><b class="num ${m.changePct>=0?'up':'dn'}">${m.changePct>=0?'+':''}${m.changePct}%</b></div>`).join('');
+  const mini=a=>(a||[]).map(m=>`<div class="r"><span>${LK(BG(m.symbol),m.symbol)}</span><b class="num ${m.changePct>=0?'up':'dn'}">${m.changePct>=0?'+':''}${m.changePct}%</b>${qb(m.symbol)}</div>`).join('');
   $('mv').innerHTML=mini(scan.movers);$('lg').innerHTML=mini(scan.laggards);
   // right rail fill: funding extremes (who's crowding) + turnover leaders
   const fr=(funding&&funding.rows)||[];
-  const fmini=a=>a.map(f=>`<div class="r"><span>${LK(BG(f.asset),f.asset)}</span><b class="num ${f.ratePct>=0?'up':'dn'}">${f.ratePct>=0?'+':''}${f.ratePct}%</b></div>`).join('');
+  const fmini=a=>a.map(f=>`<div class="r"><span>${LK(BG(f.asset),f.asset)}</span><b class="num ${f.ratePct>=0?'up':'dn'}">${f.ratePct>=0?'+':''}${f.ratePct}%</b>${qb(SYM(f.asset))}</div>`).join('');
   $('fundPos').innerHTML=fmini([...fr].sort((a,b)=>b.ratePct-a.ratePct).slice(0,5))||'<div class="sub">—</div>';
   $('fundNeg').innerHTML=fmini([...fr].sort((a,b)=>a.ratePct-b.ratePct).slice(0,5))||'<div class="sub">—</div>';
   const cdSrc=(detail&&detail.coins&&Object.keys(detail.coins).length)?detail.coins:(()=>{const o={};(scan.signals||[]).forEach(s=>{if(s.quoteVolume)o[s.asset||s.symbol]={quoteVolume:s.quoteVolume}});return o})();
@@ -2484,7 +2576,7 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   stampPanel('socFg',(socR&&socR.t)||BUNDLE_TS,SRC+' social');
   stampPanel('pimpBody',(pimpW&&(pimpW.refreshedAt||pimpW.t))||BUNDLE_TS,SRC+' pimp-war');
   $('volLead').innerHTML=Object.entries(cdSrc).filter(([,v])=>v&&v.quoteVolume>0).sort((a,b)=>b[1].quoteVolume-a[1].quoteVolume).slice(0,8)
-    .map(([k,v])=>`<div class="r"><span>${LK(BG(k),k)}</span><b class="num">${v.quoteVolume>=1e9?(v.quoteVolume/1e9).toFixed(2)+'B':(v.quoteVolume/1e6).toFixed(0)+'M'}</b></div>`).join('')||'<div class="sub">—</div>';
+    .map(([k,v])=>`<div class="r"><span>${LK(BG(k),k)}</span><b class="num">${v.quoteVolume>=1e9?(v.quoteVolume/1e9).toFixed(2)+'B':(v.quoteVolume/1e6).toFixed(0)+'M'}</b>${qb(SYM(k))}</div>`).join('')||'<div class="sub">—</div>';
   // vol spike core: order-flow events from closed-candle relative volume
   const ve=(volCore&&volCore.events)||[];
   const KC={IGNITION:'var(--cyan)',ABSORPTION:'var(--vio)',CLIMAX:'var(--red)',PRINT:'var(--amb)'};
