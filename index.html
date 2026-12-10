@@ -1435,7 +1435,11 @@ async function boxOrSnap(name,snap){
 })();
 async function paintPaper(){
   try{
-    const L=await boxOrSnap('live-ledger.demo-moomoo.json',()=>jB(API+'live-ledger.demo-moomoo.json'));
+    // the box answers first, the Pages snapshot second — never the other way
+    // round, so the paper line's own data time is the freshest one available
+    let L=null;
+    try{const r=await fetch(BOXAPI+'live-ledger.demo-moomoo.json',{cache:'no-store'});if(r&&r.ok)L=await r.json()}catch(e){}
+    if(!L)L=await jB(API+'live-ledger.demo-moomoo.json');
     const box=$('paperBox'),ln=$('paperLine');
     if(!box||!ln)return;
     if(!L||(L.equityUsd==null&&L.equityAud==null)){box.style.display='none';return}
