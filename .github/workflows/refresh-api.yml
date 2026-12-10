@@ -146,13 +146,23 @@ jobs:
               echo "unexpected tracked edits remain after snapshot commit" >&2
               exit 1
             fi
-            # VPS/main wins any same-path race; our commit remains in history
-            # and the next scheduled snapshot retries if needed.
-            git push origin HEAD:main || {
-              git fetch origin main
-              git merge --no-edit -X theirs origin/main
-              git restore --worktree -- state/
-              git diff --quiet
-              git push origin HEAD:main
-            }
+            # VPS/main wins any same-path race; our commit remains in history.
+            # The VPS pushbot commits every ~2 min, so a single push often
+            # loses to it. Retry with backoff instead of going red on a race.
+            ok=0
+            for attempt in 1 2 3 4 5; do
+              if git push origin HEAD:main; then ok=1; break; fi
+              echo "push lost to the VPS pusher (attempt $attempt/5) — rebasing and retrying"
+              sleep $((attempt * 5))
+              git fetch origin main || true
+              git merge --no-edit -X theirs origin/main || {
+                git merge --abort || true
+                git reset --hard HEAD
+              }
+              git restore --worktree -- state/ 2>/dev/null || true
+            done
+            if [ "$ok" != "1" ]; then
+              echo "push failed after 5 attempts — the VPS pusher won every race" >&2
+              exit 1
+            fi
           fi
