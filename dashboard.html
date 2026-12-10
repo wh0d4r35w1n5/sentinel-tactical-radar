@@ -1540,6 +1540,9 @@ document.addEventListener('click',function(ev){
 });
 edgeFilterPaint();
 // ---- SHARED ROUND FEED (demo only) --------------------------------------
+// the box serves this page at / ; Pages serves it at /sentinel-tactical-radar/.
+// An absolute /api/ path 404s on Pages, so the feed base follows the page path.
+const API_BASE=(location.pathname.indexOf('/sentinel-tactical-radar/')===0?'/sentinel-tactical-radar':'')+'/api/';
 // /api/round.json is written by statusd from BOTH demo lane ledgers: cash
 // balance (open uPnL excluded), available margin, open, net, deployment.
 // Every page reads this one value; no page derives its own balance.
@@ -1560,7 +1563,7 @@ function roundPaint(){
 }
 async function pollRound(){
   try{
-    const r=await (await fetch('/api/round.json?'+Date.now(),{cache:'no-store'})).json();
+    const r=await (await fetch(API_BASE+'round.json?'+Date.now(),{cache:'no-store'})).json();
     if(r&&r.balanceAud!=null){ROUND=r;roundPaint()}
   }catch(e){}
 }
@@ -1570,7 +1573,7 @@ pollRound();setInterval(pollRound,2000);
 // its own data time. Never added to the book, never read by the dial.
 async function pollPaper(){
   try{
-    const L=await (await fetch('/api/live-ledger.demo-moomoo.json?'+Date.now(),{cache:'no-store'})).json();
+    const L=await (await fetch(API_BASE+'live-ledger.demo-moomoo.json?'+Date.now(),{cache:'no-store'})).json();
     const el=document.getElementById('paperLine'),st=document.getElementById('paperAt');
     if(!el)return;
     if(!L||(L.equityUsd==null&&L.equityAud==null)){el.style.display='none';if(st)st.style.display='none';return}
