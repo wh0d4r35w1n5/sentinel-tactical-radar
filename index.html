@@ -1712,7 +1712,7 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   const next=Math.max(0,Math.round((t+600e3-Date.now())/6e4));
   $('liveChip').className='live'+(stale?' stale':'');
   // the label always states WHEN: live, or stale with the time it was taken
-  $('liveTxt').textContent=(stale?'STALE':'LIVE')+` · ${VEX} · ${whenTxt(t)} · ${ago(t)} ago`+(stale?'':' · next sync ~'+next+'m');
+  $('liveTxt').textContent=(stale?'STALE':'LIVE')+` · ${VEX} · ${whenTxt(t)} · ${ago(t)} ago`+(stale?'':(next>0?' · next sync ~'+next+'m':' · sync due'));
   const p=scan.pulse||{};
   $('pulseVal').textContent=(p.series&&p.series.length?p.series.at(-1).value:'—')+(p.delta!=null?` (${p.delta>=0?'+':''}${p.delta})`:'');
   pulseSVG(p.series);
@@ -2477,7 +2477,7 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   stampPanel('liveStats',(liveLedger&&liveLedger.refreshedAt)||BUNDLE_TS,SRC+' live-ledger');
   stampPanel('ocStats',(ocLane&&ocLane.ts)||(ocTr&&ocTr.ts)||BUNDLE_TS,SRC+' on-chain');
   stampPanel('vaultStats',(liveLedger&&liveLedger.refreshedAt)||BUNDLE_TS,SRC+' live-ledger');
-  stampPanel('externalIntelBody',(externalIntel&&(externalIntel.refreshedAt||externalIntel.t))||BUNDLE_TS,SRC+' external feeds');
+  stampPanel('externalIntelBody',(externalIntel&&(externalIntel.refreshedAt||externalIntel.t))||null,SRC+' external feeds');
   stampPanel('volCore',(volCore&&volCore.refreshedAt)||BUNDLE_TS,SRC+' volcore');
   stampPanel('brkCore',(brkR&&brkR.refreshedAt)||BUNDLE_TS,SRC+' breakouts');
   stampPanel('mtfBody',(mtfM&&mtfM.t)||BUNDLE_TS,SRC+' mtf');
