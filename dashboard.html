@@ -193,6 +193,8 @@
   .srcstamp{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(139,61,255,.22);font:600 9.5px ui-monospace,monospace;letter-spacing:.04em;color:#8ea4c1}
 
   .srcstamp.old{color:#ff8095}
+  .paperline{margin:14px auto 0;text-align:center;font:600 10px ui-monospace,monospace;letter-spacing:.06em;color:#b06fc9}
+  .paperline b{color:#e9d8ff}
 
   /* narrow screens: nothing may spill out of its box */
   @media(max-width:560px){
@@ -287,6 +289,10 @@
     <div class="sub2"><div class="l">VAULT</div><div class="v" id="vault" style="font-size:15px">—</div><div class="s" id="vaults">—</div></div>
 
   </div>
+
+  <div class="paperline" id="paperLine" style="display:none"></div>
+
+  <div class="srcstamp" id="paperAt" style="display:none">data —</div>
 
   <div class="srcstamp" id="dialAt">data —</div>
 
@@ -1544,7 +1550,13 @@ function roundPaint(){
   const R=roundFresh();
   if(!R){el.innerHTML='<span class="chip" style="border-color:rgba(255,107,107,.5);color:#ff8095">round feed offline — no balance shown</span>';return}
   const f=n=>(+n||0).toFixed(2),sg=n=>(+n||0)>=0?'+':'';
-  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="total = cash + realised (before fees) + unrealised - fees · both demo lanes at the round FX">TOTAL A$ ${f(R.totalAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · cash A$ ${f(R.cashAud)} · realised ${(+R.realisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.realisedAud))} · unreal ${(+R.unrealisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.unrealisedAud))} · fees ${(+R.feesAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.feesAud))} · available A$ ${f(R.availableAud)}${R.lanes?(' · bybit A$ '+f(R.lanes.bybitAud)+' · bitget A$ '+f(R.lanes.bitgetAud)+' · moomoo A$ '+f(R.lanes.moomooAud)):''}</span>`;
+  const V=R.venues||{},L=R.lanes||{};
+  const byb=L.bybitAud!=null?+L.bybitAud:(V.bybit!=null?+V.bybit:null);
+  const bit=L.bitgetAud!=null?+L.bitgetAud:(V.bitget!=null?+V.bitget:null);
+  // the book gives moomoo one A$ slice = the seed. venues.moomoo is the
+  // virtual paper account and NEVER enters the book or the dial.
+  const mmo=L.moomooAud!=null?+L.moomooAud:(R.seedAud!=null?+R.seedAud:null);
+  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="one A$100 book · total = cash + realised + unrealised − fees · moomoo's book slice is the seed; the 1,000,000-unit paper account stays outside the book">A$100 BOOK A$ ${f(R.totalAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · cash A$ ${f(R.cashAud)} · realised ${(+R.realisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.realisedAud))} · unreal ${(+R.unrealisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.unrealisedAud))} · fees ${(+R.feesAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.feesAud))} · available A$ ${f(R.availableAud)} · bybit A$ ${byb!=null?f(byb):'not in feed'} · bitget A$ ${bit!=null?f(bit):'not in feed'} · moomoo A$ ${mmo!=null?f(mmo)+' slice':'slice not in feed'}</span>`;
 }
 async function pollRound(){
   try{
@@ -1553,6 +1565,26 @@ async function pollRound(){
   }catch(e){}
 }
 pollRound();setInterval(pollRound,2000);
+// ---- VIRTUAL moomoo paper account ---------------------------------------
+// The simulator's paper account. One line of its own, labelled virtual, with
+// its own data time. Never added to the book, never read by the dial.
+async function pollPaper(){
+  try{
+    const L=await (await fetch('/api/live-ledger.demo-moomoo.json?'+Date.now(),{cache:'no-store'})).json();
+    const el=document.getElementById('paperLine'),st=document.getElementById('paperAt');
+    if(!el)return;
+    if(!L||(L.equityUsd==null&&L.equityAud==null)){el.style.display='none';if(st)st.style.display='none';return}
+    const usd=L.equityUsd!=null?+L.equityUsd:(L.cashUsd!=null?+L.cashUsd:null);
+    const aud=L.equityAud!=null?+L.equityAud:(usd!=null?usd*1.51902:null);
+    const n=v=>v.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+    el.style.display='block';
+    const _usdTxt='US$ '+(usd!=null?n(usd):'not in feed'); // currency-guard:usd-ok - operator order: the virtual line shows the simulator's own unit beside the A$ one
+    const _audTxt='A$ '+(aud!=null?n(aud):'not in feed')+' at 1.51902';
+    el.innerHTML='<b>VIRTUAL · MOOMOO PAPER ACCOUNT</b> · '+_usdTxt+' · '+_audTxt+' · not in the book · no dial';
+    if(st){st.style.display='block';stampPanel('paperAt',L.at||L.ts||null,'live-ledger.demo-moomoo.json')}
+  }catch(e){}
+}
+pollPaper();setInterval(pollPaper,15000);
 // ---- ONE trades table ---------------------------------------------------
 // Every open seat from every venue in a single list, so stock trades, crypto
 // and both demo books read and sort together. Lane = the book the seat sits
@@ -1733,7 +1765,10 @@ async function poll(){
     // fresh: an old balance on screen is worse than a blank.
     const _rAge=(R&&R.at)?Math.max(0,Math.round(Date.now()/1000-R.at)):null;
     if(R&&!R.stale&&+R.totalAud>0){
-      const _rk=' · cash A$ '+(+R.cashAud).toFixed(2)+' · realised '+((+R.realisedAud)>=0?'+':'-')+'A$ '+Math.abs(+R.realisedAud).toFixed(2)
+      // percentage deployed straight from the round feed: deployedAud / totalAud
+      const _depP=(R.deployedAud!=null&&+R.totalAud>0)?(+R.deployedAud/+R.totalAud*100):(R.deployedPct!=null?+R.deployedPct:null);
+      const _depTxt=' · deployed '+(_depP!=null?_depP.toFixed(1)+'%':'% not in feed')+(R.deployedAud!=null?' (A$ '+(+R.deployedAud).toFixed(2)+')':'');
+      const _rk=_depTxt+' · cash A$ '+(+R.cashAud).toFixed(2)+' · realised '+((+R.realisedAud)>=0?'+':'-')+'A$ '+Math.abs(+R.realisedAud).toFixed(2)
         +' · unreal '+((+R.unrealisedAud)>=0?'+':'-')+'A$ '+Math.abs(+R.unrealisedAud).toFixed(2)
         +' · free A$ '+(+R.availableAud).toFixed(2)
         +' · fees '+((+R.feesAud)>=0?'+':'-')+'A$ '+Math.abs(+R.feesAud).toFixed(2);

@@ -70,6 +70,11 @@ for path in sys.argv[1:]:
     if path.endswith('.json'):
         text = re.sub(r'"usd"\s*:', '', text)
     for lineno, line in enumerate(text.split('\n'), 1):
+        # operator order 2026-12-10: the VIRTUAL moomoo paper line shows the
+        # simulator's own US$ figure beside the A$ one. Only a line that carries
+        # this marker may name US$; every other line stays A$-only.
+        if 'currency-guard:usd-ok' in line:
+            continue
         for pat in (UPPER, LOWER):
             m = pat.search(line)
             if m:
