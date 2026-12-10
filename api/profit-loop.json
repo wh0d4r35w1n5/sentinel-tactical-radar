@@ -2,38 +2,42 @@
  "v": 1,
  "lane": "demo-bybit",
  "mode": "demo-only",
- "generatedAt": "2026-12-10T07:53:04.335Z",
- "generatedAtMs": 1796889184335,
- "cycleSeq": 2688,
- "durationMs": 1698,
+ "generatedAt": "2026-12-10T07:55:05.315Z",
+ "generatedAtMs": 1796889305315,
+ "cycleSeq": 2690,
+ "durationMs": 938,
  "scope": {
   "lane": "demo-bybit",
   "liveLaneTouched": false,
-  "attributionWindow": null,
-  "bookTrades": 54,
-  "demoClosedTrades": 0,
+  "attributionWindow": {
+   "from": "2026-12-10T07:01:08.691Z",
+   "to": "2026-12-10T07:53:31.838Z",
+   "trades": 4
+  },
+  "bookTrades": 59,
+  "demoClosedTrades": 4,
   "nonDemoExcluded": 54,
-  "openExcluded": 2,
-  "openDemoExcluded": 0,
+  "openExcluded": 3,
+  "openDemoExcluded": 1,
   "currentEpoch": {
    "start": "2026-12-10T05:20:45.574Z",
-   "trades": 0,
-   "netUsd": 0
+   "trades": 4,
+   "netUsd": -0.2748
   },
   "note": "Real closed fills only. Current demo epoch has no closed trades yet; the attribution table covers the prior/rolling book and is labelled as such.",
   "costModelPct": 0.17
  },
  "book": {
-  "equityUsd": 65.76,
+  "equityUsd": 65.78,
   "equityBaseUsd": 65.83,
-  "epochNetUsd": -0.31,
-  "marginFreeUsd": 48879.68,
-  "positions": 2,
-  "fills": 8,
+  "epochNetUsd": -0.28,
+  "marginFreeUsd": 48880.57,
+  "positions": 1,
+  "fills": 9,
   "round": "r25",
   "seedUsd": 65.83,
   "anchorPeakUsd": 32.91,
-  "lastFillSyncAt": "2026-12-10T07:52:56.468Z",
+  "lastFillSyncAt": "2026-12-10T07:54:53.239Z",
   "brakeActive": false,
   "halted": false,
   "hardLatch": null,
@@ -44,7 +48,7 @@
  "live": {
   "lane": "live (read-only)",
   "positions": 0,
-  "refreshedAt": "2026-12-10T07:52:58.960Z",
+  "refreshedAt": "2026-12-10T07:55:02.719Z",
   "wealthEquityUsd": 0,
   "wealthAvailableUsd": 0,
   "wealthPositions": 0,
@@ -70,8 +74,8 @@
    "book_fills": 32,
    "problems": []
   },
-  "execAgeSec": 4,
-  "statusAgeSec": 1.3350000381469727,
+  "execAgeSec": 1,
+  "statusAgeSec": 0.315000057220459,
   "brakeActive": false,
   "halted": false,
   "freezeActive": false,
@@ -93,7 +97,7 @@
   "lastAt": "2026-12-09T13:16:30.642Z",
   "lastSeq": 178,
   "lastHash": "410b0129d12c7b5f583d64b0e4b42eec324ad0e4ffaf82a3006ae36489d81b05",
-  "journalLinkedTrades": 0,
+  "journalLinkedTrades": 2,
   "historicalBackfill": {
    "path": "state/demo-entry-journal-backfill.json",
    "recovered": 82,
@@ -108,18 +112,27 @@
   "guarantee": "admit event is fsynced before the broker order; every record chains prevHash/hash; verifyJournal() runs every loop cycle"
  },
  "evidenceBasis": {
-  "asOf": "2026-12-10T07:53:04.335Z",
+  "asOf": "2026-12-10T07:55:05.315Z",
   "primary": {
    "source": "api/trades-taken.json (demo/bybit only) + state/demo-entry-journal.jsonl",
    "windowDays": 30,
-   "from": null,
-   "to": null,
-   "n": 0,
-   "netUsd": 0,
-   "expectancyUsd": 0,
-   "winRatePct": null,
-   "byTag": {},
-   "computedAt": "2026-12-10T07:53:04.335Z",
+   "from": "2026-12-10T07:01:08.691Z",
+   "to": "2026-12-10T07:53:31.838Z",
+   "n": 4,
+   "netUsd": -0.2748,
+   "expectancyUsd": -0.0687,
+   "winRatePct": 50,
+   "byTag": {
+    "core-carry": {
+     "n": 2,
+     "netUsd": -0.0308
+    },
+    "Instant Enter": {
+     "n": 2,
+     "netUsd": -0.244
+    }
+   },
+   "computedAt": "2026-12-10T07:55:05.315Z",
    "stale": false
   },
   "signalEval": {
@@ -127,7 +140,7 @@
    "refreshedAt": "2026-12-10T07:51:29.534Z",
    "records": 200,
    "latestRecordAt": "2026-12-01T12:10:00.625Z",
-   "ageHours": 211.7,
+   "ageHours": 211.8,
    "fresh": false,
    "usedForPromotion": false,
    "why": "records are stale (runTs 2026-11-01); refreshedAt does not make the labels current — not used in any gate",
@@ -138,7 +151,7 @@
    "independent": 6,
    "totalEpisodes": 9,
    "netUsd": -1.2859,
-   "ageHours": 0,
+   "ageHours": 0.1,
    "minimumIndependent": 30,
    "sufficient": false,
    "usedForPromotion": false,
@@ -169,43 +182,118 @@
   "statement": "stops, caps, leverage and the 15%/8% brake are read-only; a challenger can never weaken them"
  },
  "attribution": {
-  "rows": [],
+  "rows": [
+   {
+    "tag": "Instant Enter",
+    "role": "manual-instant",
+    "provenance": [
+     "instant-journal"
+    ],
+    "n": 2,
+    "wins": 1,
+    "losses": 1,
+    "winRatePct": 50,
+    "netUsd": -0.244,
+    "expectancyUsd": -0.122,
+    "avgWinUsd": 0.0117,
+    "avgLossUsd": -0.2557,
+    "profitFactor": 0.05,
+    "maxDrawdownUsd": -0.2557,
+    "avgHoldMin": 17.3,
+    "topWinShare": 1,
+    "feesUsd": 0.0482,
+    "notionalUsd": 39.91,
+    "firstTs": 1796888101730,
+    "lastTs": 1796889211838,
+    "maxDrawdownContributionUsd": -0.2557
+   },
+   {
+    "tag": "core-carry",
+    "role": "strategy",
+    "provenance": [
+     "demo-entry-journal"
+    ],
+    "n": 2,
+    "wins": 1,
+    "losses": 1,
+    "winRatePct": 50,
+    "netUsd": -0.0308,
+    "expectancyUsd": -0.0154,
+    "avgWinUsd": 0.0139,
+    "avgLossUsd": -0.0447,
+    "profitFactor": 0.31,
+    "maxDrawdownUsd": -0.0447,
+    "avgHoldMin": 43.4,
+    "topWinShare": 1,
+    "feesUsd": 0.04,
+    "notionalUsd": 33.09,
+    "firstTs": 1796886068691,
+    "lastTs": 1796888009190,
+    "maxDrawdownContributionUsd": -0.0308
+   }
+  ],
   "total": {
-   "n": 0,
-   "wins": 0,
-   "losses": 0,
-   "winRatePct": null,
-   "netUsd": 0,
-   "expectancyUsd": 0,
-   "avgWinUsd": 0,
-   "avgLossUsd": 0,
-   "profitFactor": 0,
-   "maxDrawdownUsd": 0,
-   "avgHoldMin": 0,
-   "topWinShare": 0,
-   "feesUsd": 0,
-   "notionalUsd": 0,
-   "firstTs": null,
-   "lastTs": null,
-   "maxDrawdownContributionUsd": 0,
-   "bookDrawdownWindow": null
+   "n": 4,
+   "wins": 2,
+   "losses": 2,
+   "winRatePct": 50,
+   "netUsd": -0.2748,
+   "expectancyUsd": -0.0687,
+   "avgWinUsd": 0.0128,
+   "avgLossUsd": -0.1502,
+   "profitFactor": 0.09,
+   "maxDrawdownUsd": -0.3004,
+   "avgHoldMin": 30.3,
+   "topWinShare": 0.543,
+   "feesUsd": 0.0882,
+   "notionalUsd": 73,
+   "firstTs": 1796886068691,
+   "lastTs": 1796889211838,
+   "maxDrawdownContributionUsd": -0.3004,
+   "bookDrawdownWindow": {
+    "from": "2026-12-10T07:01:08.691Z",
+    "to": "2026-12-10T07:35:01.730Z"
+   }
   },
-  "instant": null,
+  "instant": {
+   "tag": "Instant Enter",
+   "role": "manual-instant",
+   "provenance": [
+    "instant-journal"
+   ],
+   "n": 2,
+   "wins": 1,
+   "losses": 1,
+   "winRatePct": 50,
+   "netUsd": -0.244,
+   "expectancyUsd": -0.122,
+   "avgWinUsd": 0.0117,
+   "avgLossUsd": -0.2557,
+   "profitFactor": 0.05,
+   "maxDrawdownUsd": -0.2557,
+   "avgHoldMin": 17.3,
+   "topWinShare": 1,
+   "feesUsd": 0.0482,
+   "notionalUsd": 39.91,
+   "firstTs": 1796888101730,
+   "lastTs": 1796889211838,
+   "maxDrawdownContributionUsd": -0.2557
+  },
   "residual": null,
   "counts": {
-   "total": 0,
-   "tagged": 0,
+   "total": 4,
+   "tagged": 4,
    "unattributed": 0,
    "instant": 169,
-   "journalLinked": 0
+   "journalLinked": 2
   },
   "coverage": {
-   "attributedPct": null,
-   "residualPct": null,
+   "attributedPct": 100,
+   "residualPct": 0,
    "instantJournalEntries": 169,
-   "instantMatchedClosed": 0,
+   "instantMatchedClosed": 2,
    "journalEntries": 112,
-   "journalLinked": 0,
+   "journalLinked": 2,
    "historicalBackfillRecovered": 82,
    "historicalBackfillUnknown": 243,
    "unjoinable": [
@@ -220,17 +308,75 @@
    "maxDrawdownUsd": "standalone peak-to-trough of this family’s own cumulative net",
    "maxDrawdownContributionUsd": "P&L of this family during the book’s actual peak-to-trough drawdown window"
   },
-  "provenance": []
+  "provenance": [
+   "demo-entry-journal",
+   "instant-journal"
+  ]
  },
  "champion": {
   "id": "book",
   "label": "current demo book — every real closed fill",
-  "n": 0,
-  "netUsd": 0,
-  "expectancyUsd": 0,
-  "winRatePct": null,
-  "maxDrawdownUsd": 0,
-  "windows": {},
+  "n": 4,
+  "netUsd": -0.2748,
+  "expectancyUsd": -0.0687,
+  "winRatePct": 50,
+  "maxDrawdownUsd": -0.3004,
+  "windows": {
+   "W0": {
+    "n": 1,
+    "wins": 1,
+    "losses": 0,
+    "winRatePct": 100,
+    "netUsd": 0.0139,
+    "expectancyUsd": 0.0139,
+    "avgWinUsd": 0.0139,
+    "avgLossUsd": 0,
+    "profitFactor": null,
+    "maxDrawdownUsd": 0,
+    "avgHoldMin": 27.5,
+    "topWinShare": 1,
+    "feesUsd": 0.0221,
+    "notionalUsd": 18.24,
+    "firstTs": 1796886068691,
+    "lastTs": 1796886068691
+   },
+   "W1": {
+    "n": 1,
+    "wins": 0,
+    "losses": 1,
+    "winRatePct": 0,
+    "netUsd": -0.0447,
+    "expectancyUsd": -0.0447,
+    "avgWinUsd": 0,
+    "avgLossUsd": -0.0447,
+    "profitFactor": 0,
+    "maxDrawdownUsd": -0.0447,
+    "avgHoldMin": 59.3,
+    "topWinShare": 0,
+    "feesUsd": 0.0179,
+    "notionalUsd": 14.85,
+    "firstTs": 1796888009190,
+    "lastTs": 1796888009190
+   },
+   "W2": {
+    "n": 2,
+    "wins": 1,
+    "losses": 1,
+    "winRatePct": 50,
+    "netUsd": -0.244,
+    "expectancyUsd": -0.122,
+    "avgWinUsd": 0.0117,
+    "avgLossUsd": -0.2557,
+    "profitFactor": 0.05,
+    "maxDrawdownUsd": -0.2557,
+    "avgHoldMin": 17.3,
+    "topWinShare": 1,
+    "feesUsd": 0.0482,
+    "notionalUsd": 39.91,
+    "firstTs": 1796888101730,
+    "lastTs": 1796889211838
+   }
+  },
   "policy": {
    "statuses": {
     "Liquidity Sweep": "probation",
@@ -257,18 +403,73 @@
    "family": true,
    "residual": false,
    "status": "shadow",
-   "reason": "sample too small (0 < 30)",
-   "n": 0,
-   "netUsd": 0,
-   "expectancyUsd": 0,
-   "winRatePct": null,
-   "avgWinUsd": 0,
-   "avgLossUsd": 0,
-   "maxDrawdownUsd": 0,
-   "avgHoldMin": 0,
-   "topWinShare": 0,
-   "edgeVsChampionUsd": null,
-   "windows": {},
+   "reason": "sample too small (2 < 30)",
+   "n": 2,
+   "netUsd": -0.244,
+   "expectancyUsd": -0.122,
+   "winRatePct": 50,
+   "avgWinUsd": 0.0117,
+   "avgLossUsd": -0.2557,
+   "maxDrawdownUsd": -0.2557,
+   "avgHoldMin": 17.3,
+   "topWinShare": 1,
+   "edgeVsChampionUsd": 0,
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 2,
+     "wins": 1,
+     "losses": 1,
+     "winRatePct": 50,
+     "netUsd": -0.244,
+     "expectancyUsd": -0.122,
+     "avgWinUsd": 0.0117,
+     "avgLossUsd": -0.2557,
+     "profitFactor": 0.05,
+     "maxDrawdownUsd": -0.2557,
+     "avgHoldMin": 17.3,
+     "topWinShare": 1,
+     "feesUsd": 0.0482,
+     "notionalUsd": 39.91,
+     "firstTs": 1796888101730,
+     "lastTs": 1796889211838
+    }
+   },
    "filters": "instant",
    "params": {
     "filter": "instant",
@@ -278,7 +479,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": false,
     "galleryOk": false,
     "healthOk": true
    }
@@ -300,7 +507,62 @@
    "avgHoldMin": 0,
    "topWinShare": 0,
    "edgeVsChampionUsd": null,
-   "windows": {},
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    }
+   },
    "filters": "instant-short",
    "params": {
     "filter": "instant-short",
@@ -310,7 +572,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": true,
     "galleryOk": false,
     "healthOk": true
    }
@@ -321,18 +589,73 @@
    "family": false,
    "residual": false,
    "status": "shadow",
-   "reason": "sample too small (0 < 30)",
-   "n": 0,
-   "netUsd": 0,
-   "expectancyUsd": 0,
-   "winRatePct": null,
-   "avgWinUsd": 0,
-   "avgLossUsd": 0,
-   "maxDrawdownUsd": 0,
-   "avgHoldMin": 0,
-   "topWinShare": 0,
-   "edgeVsChampionUsd": null,
-   "windows": {},
+   "reason": "sample too small (2 < 30)",
+   "n": 2,
+   "netUsd": -0.244,
+   "expectancyUsd": -0.122,
+   "winRatePct": 50,
+   "avgWinUsd": 0.0117,
+   "avgLossUsd": -0.2557,
+   "maxDrawdownUsd": -0.2557,
+   "avgHoldMin": 17.3,
+   "topWinShare": 1,
+   "edgeVsChampionUsd": 0,
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 2,
+     "wins": 1,
+     "losses": 1,
+     "winRatePct": 50,
+     "netUsd": -0.244,
+     "expectancyUsd": -0.122,
+     "avgWinUsd": 0.0117,
+     "avgLossUsd": -0.2557,
+     "profitFactor": 0.05,
+     "maxDrawdownUsd": -0.2557,
+     "avgHoldMin": 17.3,
+     "topWinShare": 1,
+     "feesUsd": 0.0482,
+     "notionalUsd": 39.91,
+     "firstTs": 1796888101730,
+     "lastTs": 1796889211838
+    }
+   },
    "filters": "instant-long",
    "params": {
     "filter": "instant-long",
@@ -342,7 +665,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": false,
     "galleryOk": false,
     "healthOk": true
    }
@@ -364,7 +693,62 @@
    "avgHoldMin": 0,
    "topWinShare": 0,
    "edgeVsChampionUsd": null,
-   "windows": {},
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    }
+   },
    "filters": "signal-backed",
    "params": {
     "filter": "signal-backed",
@@ -374,7 +758,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": true,
     "galleryOk": false,
     "healthOk": true
    }
@@ -396,7 +786,62 @@
    "avgHoldMin": 0,
    "topWinShare": 0,
    "edgeVsChampionUsd": null,
-   "windows": {},
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    }
+   },
    "filters": "sfp",
    "params": {
     "filter": "sfp",
@@ -406,7 +851,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": true,
     "galleryOk": false,
     "healthOk": true
    }
@@ -428,7 +879,62 @@
    "avgHoldMin": 0,
    "topWinShare": 0,
    "edgeVsChampionUsd": null,
-   "windows": {},
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    }
+   },
    "filters": "liquidity",
    "params": {
     "filter": "liquidity",
@@ -438,7 +944,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": true,
     "galleryOk": false,
     "healthOk": true
    }
@@ -460,7 +972,62 @@
    "avgHoldMin": 0,
    "topWinShare": 0,
    "edgeVsChampionUsd": null,
-   "windows": {},
+   "windows": {
+    "W0": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W1": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    },
+    "W2": {
+     "n": 0,
+     "wins": 0,
+     "losses": 0,
+     "winRatePct": null,
+     "netUsd": 0,
+     "expectancyUsd": 0,
+     "avgWinUsd": 0,
+     "avgLossUsd": 0,
+     "profitFactor": 0,
+     "maxDrawdownUsd": 0,
+     "avgHoldMin": 0,
+     "topWinShare": 0,
+     "feesUsd": 0,
+     "notionalUsd": 0,
+     "firstTs": null,
+     "lastTs": null
+    }
+   },
    "filters": "residual",
    "params": {
     "filter": "residual",
@@ -470,7 +1037,13 @@
    },
    "gates": {
     "sampleOk": false,
+    "trainingOk": false,
+    "oosOk": false,
+    "positiveW1": false,
+    "positiveW2": false,
     "edgeOk": false,
+    "ddOk": true,
+    "concentrationOk": true,
     "galleryOk": false,
     "healthOk": true
    }
@@ -478,220 +1051,6 @@
  ],
  "promotions": [],
  "receipts": [
-  {
-   "id": "pl-1796877713712-instant-long",
-   "ts": 1796877713712,
-   "at": "2026-12-10T04:41:53.712Z",
-   "sig": "instant-long|14|-0.4266|-0.013|-0.4135|shadow|undefined|undefined",
-   "kind": "shadow",
-   "candidate": "instant-long",
-   "label": "Instant Enter:LONG",
-   "whatChanged": {
-    "action": "hold in shadow",
-    "applied": false,
-    "filters": "instant-long"
-   },
-   "evidence": {
-    "n": 14,
-    "netUsd": -0.8531,
-    "expectancyUsd": -0.0609,
-    "winRatePct": 14.3,
-    "maxDrawdownUsd": -0.8531,
-    "topWinShare": 0.99,
-    "edgeVsChampionUsd": 0.2283,
-    "windows": {
-     "W0": {
-      "n": 8,
-      "wins": 0,
-      "losses": 8,
-      "winRatePct": 0,
-      "netUsd": -0.4266,
-      "expectancyUsd": -0.0533,
-      "avgWinUsd": 0,
-      "avgLossUsd": -0.0533,
-      "profitFactor": 0,
-      "maxDrawdownUsd": -0.4266,
-      "avgHoldMin": 1.5,
-      "topWinShare": 0,
-      "feesUsd": 0.1852,
-      "notionalUsd": 153.17,
-      "firstTs": 1796829184166,
-      "lastTs": 1796832832427
-     },
-     "W1": {
-      "n": 4,
-      "wins": 1,
-      "losses": 3,
-      "winRatePct": 25,
-      "netUsd": -0.013,
-      "expectancyUsd": -0.0033,
-      "avgWinUsd": 0.1346,
-      "avgLossUsd": -0.0492,
-      "profitFactor": 0.91,
-      "maxDrawdownUsd": -0.1476,
-      "avgHoldMin": 6.9,
-      "topWinShare": 1,
-      "feesUsd": 0.0924,
-      "notionalUsd": 76.33,
-      "firstTs": 1796833037286,
-      "lastTs": 1796835069407
-     },
-     "W2": {
-      "n": 2,
-      "wins": 1,
-      "losses": 1,
-      "winRatePct": 50,
-      "netUsd": -0.4135,
-      "expectancyUsd": -0.2067,
-      "avgWinUsd": 0.0013,
-      "avgLossUsd": -0.4148,
-      "profitFactor": 0,
-      "maxDrawdownUsd": -0.4148,
-      "avgHoldMin": 1.7,
-      "topWinShare": 1,
-      "feesUsd": 0.0718,
-      "notionalUsd": 39.85,
-      "firstTs": 1796877518078,
-      "lastTs": 1796877605528
-     }
-    },
-    "gates": {
-     "sampleOk": false,
-     "trainingOk": false,
-     "oosOk": false,
-     "positiveW1": false,
-     "positiveW2": false,
-     "edgeOk": true,
-     "ddOk": true,
-     "concentrationOk": false,
-     "galleryOk": false,
-     "healthOk": true
-    }
-   },
-   "window": {
-    "id": "W2",
-    "label": "OOS (latest 30%)",
-    "startTs": 1796840959278,
-    "endTs": 1796877618969,
-    "from": "2026-12-09T18:29:19.278Z",
-    "to": "2026-12-10T04:40:18.969Z",
-    "n": 6
-   },
-   "reason": "sample too small (14 < 30)",
-   "resultingParameters": {
-    "unchanged": true,
-    "riskLimits": "unchanged",
-    "ddKillPct": 15,
-    "dailyHaltPct": 8
-   }
-  },
-  {
-   "id": "pl-1796877774134-instant",
-   "ts": 1796877774134,
-   "at": "2026-12-10T04:42:54.134Z",
-   "sig": "instant|17|-0.4266|-0.013|-0.9578|shadow|undefined|undefined",
-   "kind": "shadow",
-   "candidate": "instant",
-   "label": "Instant Enter (all)",
-   "whatChanged": {
-    "action": "hold in shadow",
-    "applied": false,
-    "filters": "instant"
-   },
-   "evidence": {
-    "n": 17,
-    "netUsd": -1.3974,
-    "expectancyUsd": -0.0822,
-    "winRatePct": 11.8,
-    "maxDrawdownUsd": -1.3974,
-    "topWinShare": 0.99,
-    "edgeVsChampionUsd": 0.2217,
-    "windows": {
-     "W0": {
-      "n": 8,
-      "wins": 0,
-      "losses": 8,
-      "winRatePct": 0,
-      "netUsd": -0.4266,
-      "expectancyUsd": -0.0533,
-      "avgWinUsd": 0,
-      "avgLossUsd": -0.0533,
-      "profitFactor": 0,
-      "maxDrawdownUsd": -0.4266,
-      "avgHoldMin": 1.5,
-      "topWinShare": 0,
-      "feesUsd": 0.1852,
-      "notionalUsd": 153.17,
-      "firstTs": 1796829184166,
-      "lastTs": 1796832832427
-     },
-     "W1": {
-      "n": 4,
-      "wins": 1,
-      "losses": 3,
-      "winRatePct": 25,
-      "netUsd": -0.013,
-      "expectancyUsd": -0.0033,
-      "avgWinUsd": 0.1346,
-      "avgLossUsd": -0.0492,
-      "profitFactor": 0.91,
-      "maxDrawdownUsd": -0.1476,
-      "avgHoldMin": 6.9,
-      "topWinShare": 1,
-      "feesUsd": 0.0924,
-      "notionalUsd": 76.33,
-      "firstTs": 1796833037286,
-      "lastTs": 1796835069407
-     },
-     "W2": {
-      "n": 5,
-      "wins": 1,
-      "losses": 4,
-      "winRatePct": 20,
-      "netUsd": -0.9578,
-      "expectancyUsd": -0.1916,
-      "avgWinUsd": 0.0013,
-      "avgLossUsd": -0.2398,
-      "profitFactor": 0,
-      "maxDrawdownUsd": -0.9591,
-      "avgHoldMin": 2,
-      "topWinShare": 1,
-      "feesUsd": 0.1683,
-      "notionalUsd": 99.66,
-      "firstTs": 1796877518078,
-      "lastTs": 1796877714572
-     }
-    },
-    "gates": {
-     "sampleOk": false,
-     "trainingOk": false,
-     "oosOk": false,
-     "positiveW1": false,
-     "positiveW2": false,
-     "edgeOk": true,
-     "ddOk": true,
-     "concentrationOk": false,
-     "galleryOk": false,
-     "healthOk": true
-    }
-   },
-   "window": {
-    "id": "W2",
-    "label": "OOS (latest 30%)",
-    "startTs": 1796840959278,
-    "endTs": 1796877714572,
-    "from": "2026-12-09T18:29:19.278Z",
-    "to": "2026-12-10T04:41:54.572Z",
-    "n": 7
-   },
-   "reason": "sample too small (17 < 30)",
-   "resultingParameters": {
-    "unchanged": true,
-    "riskLimits": "unchanged",
-    "ddKillPct": 15,
-    "dailyHaltPct": 8
-   }
-  },
   {
    "id": "pl-1796877774134-instant-long",
    "ts": 1796877774134,
@@ -1714,11 +2073,253 @@
     "ddKillPct": 15,
     "dailyHaltPct": 8
    }
+  },
+  {
+   "id": "pl-1796889244780-instant",
+   "ts": 1796889244780,
+   "at": "2026-12-10T07:54:04.780Z",
+   "sig": "instant|2|0|0|-0.244|shadow|undefined|undefined",
+   "kind": "shadow",
+   "candidate": "instant",
+   "label": "Instant Enter (all)",
+   "whatChanged": {
+    "action": "hold in shadow",
+    "applied": false,
+    "filters": "instant"
+   },
+   "evidence": {
+    "n": 2,
+    "netUsd": -0.244,
+    "expectancyUsd": -0.122,
+    "winRatePct": 50,
+    "maxDrawdownUsd": -0.2557,
+    "topWinShare": 1,
+    "edgeVsChampionUsd": 0,
+    "windows": {
+     "W0": {
+      "n": 0,
+      "wins": 0,
+      "losses": 0,
+      "winRatePct": null,
+      "netUsd": 0,
+      "expectancyUsd": 0,
+      "avgWinUsd": 0,
+      "avgLossUsd": 0,
+      "profitFactor": 0,
+      "maxDrawdownUsd": 0,
+      "avgHoldMin": 0,
+      "topWinShare": 0,
+      "feesUsd": 0,
+      "notionalUsd": 0,
+      "firstTs": null,
+      "lastTs": null
+     },
+     "W1": {
+      "n": 0,
+      "wins": 0,
+      "losses": 0,
+      "winRatePct": null,
+      "netUsd": 0,
+      "expectancyUsd": 0,
+      "avgWinUsd": 0,
+      "avgLossUsd": 0,
+      "profitFactor": 0,
+      "maxDrawdownUsd": 0,
+      "avgHoldMin": 0,
+      "topWinShare": 0,
+      "feesUsd": 0,
+      "notionalUsd": 0,
+      "firstTs": null,
+      "lastTs": null
+     },
+     "W2": {
+      "n": 2,
+      "wins": 1,
+      "losses": 1,
+      "winRatePct": 50,
+      "netUsd": -0.244,
+      "expectancyUsd": -0.122,
+      "avgWinUsd": 0.0117,
+      "avgLossUsd": -0.2557,
+      "profitFactor": 0.05,
+      "maxDrawdownUsd": -0.2557,
+      "avgHoldMin": 17.3,
+      "topWinShare": 1,
+      "feesUsd": 0.0482,
+      "notionalUsd": 39.91,
+      "firstTs": 1796888101730,
+      "lastTs": 1796889211838
+     }
+    },
+    "gates": {
+     "sampleOk": false,
+     "trainingOk": false,
+     "oosOk": false,
+     "positiveW1": false,
+     "positiveW2": false,
+     "edgeOk": false,
+     "ddOk": true,
+     "concentrationOk": false,
+     "galleryOk": false,
+     "healthOk": true
+    }
+   },
+   "window": {
+    "id": "W2",
+    "label": "OOS (latest 30%)",
+    "startTs": 1796888101730,
+    "endTs": 1796889211838,
+    "from": "2026-12-10T07:35:01.730Z",
+    "to": "2026-12-10T07:53:31.838Z",
+    "n": 2
+   },
+   "reason": "sample too small (2 < 30)",
+   "resultingParameters": {
+    "unchanged": true,
+    "riskLimits": "unchanged",
+    "ddKillPct": 15,
+    "dailyHaltPct": 8
+   }
+  },
+  {
+   "id": "pl-1796889244780-instant-long",
+   "ts": 1796889244780,
+   "at": "2026-12-10T07:54:04.780Z",
+   "sig": "instant-long|2|0|0|-0.244|shadow|undefined|undefined",
+   "kind": "shadow",
+   "candidate": "instant-long",
+   "label": "Instant Enter:LONG",
+   "whatChanged": {
+    "action": "hold in shadow",
+    "applied": false,
+    "filters": "instant-long"
+   },
+   "evidence": {
+    "n": 2,
+    "netUsd": -0.244,
+    "expectancyUsd": -0.122,
+    "winRatePct": 50,
+    "maxDrawdownUsd": -0.2557,
+    "topWinShare": 1,
+    "edgeVsChampionUsd": 0,
+    "windows": {
+     "W0": {
+      "n": 0,
+      "wins": 0,
+      "losses": 0,
+      "winRatePct": null,
+      "netUsd": 0,
+      "expectancyUsd": 0,
+      "avgWinUsd": 0,
+      "avgLossUsd": 0,
+      "profitFactor": 0,
+      "maxDrawdownUsd": 0,
+      "avgHoldMin": 0,
+      "topWinShare": 0,
+      "feesUsd": 0,
+      "notionalUsd": 0,
+      "firstTs": null,
+      "lastTs": null
+     },
+     "W1": {
+      "n": 0,
+      "wins": 0,
+      "losses": 0,
+      "winRatePct": null,
+      "netUsd": 0,
+      "expectancyUsd": 0,
+      "avgWinUsd": 0,
+      "avgLossUsd": 0,
+      "profitFactor": 0,
+      "maxDrawdownUsd": 0,
+      "avgHoldMin": 0,
+      "topWinShare": 0,
+      "feesUsd": 0,
+      "notionalUsd": 0,
+      "firstTs": null,
+      "lastTs": null
+     },
+     "W2": {
+      "n": 2,
+      "wins": 1,
+      "losses": 1,
+      "winRatePct": 50,
+      "netUsd": -0.244,
+      "expectancyUsd": -0.122,
+      "avgWinUsd": 0.0117,
+      "avgLossUsd": -0.2557,
+      "profitFactor": 0.05,
+      "maxDrawdownUsd": -0.2557,
+      "avgHoldMin": 17.3,
+      "topWinShare": 1,
+      "feesUsd": 0.0482,
+      "notionalUsd": 39.91,
+      "firstTs": 1796888101730,
+      "lastTs": 1796889211838
+     }
+    },
+    "gates": {
+     "sampleOk": false,
+     "trainingOk": false,
+     "oosOk": false,
+     "positiveW1": false,
+     "positiveW2": false,
+     "edgeOk": false,
+     "ddOk": true,
+     "concentrationOk": false,
+     "galleryOk": false,
+     "healthOk": true
+    }
+   },
+   "window": {
+    "id": "W2",
+    "label": "OOS (latest 30%)",
+    "startTs": 1796888101730,
+    "endTs": 1796889211838,
+    "from": "2026-12-10T07:35:01.730Z",
+    "to": "2026-12-10T07:53:31.838Z",
+    "n": 2
+   },
+   "reason": "sample too small (2 < 30)",
+   "resultingParameters": {
+    "unchanged": true,
+    "riskLimits": "unchanged",
+    "ddKillPct": 15,
+    "dailyHaltPct": 8
+   }
   }
  ],
- "receiptsTotal": 179,
+ "receiptsTotal": 180,
  "addedReceipts": 0,
- "windows": [],
+ "windows": [
+  {
+   "id": "W0",
+   "label": "train (oldest 40% of closed episodes)",
+   "startTs": 1796886068691,
+   "endTs": 1796886068691,
+   "from": "2026-12-10T07:01:08.691Z",
+   "to": "2026-12-10T07:01:08.691Z",
+   "n": 1
+  },
+  {
+   "id": "W1",
+   "label": "validation (next 30%)",
+   "startTs": 1796888009190,
+   "endTs": 1796888009190,
+   "from": "2026-12-10T07:33:29.190Z",
+   "to": "2026-12-10T07:33:29.190Z",
+   "n": 1
+  },
+  {
+   "id": "W2",
+   "label": "OOS (latest 30%)",
+   "startTs": 1796888101730,
+   "endTs": 1796889211838,
+   "from": "2026-12-10T07:35:01.730Z",
+   "to": "2026-12-10T07:53:31.838Z",
+   "n": 2
+  }
+ ],
  "gallery": {
   "independent": 6,
   "totalEpisodes": 9,
@@ -1730,7 +2331,7 @@
   "usedAs": "advisory only; 6 independent < 30 cannot drive promotion"
  },
  "edgeBoard": {
-  "ageSec": 44,
+  "ageSec": 24,
   "stale": false,
   "universe": 222,
   "winning": 20,
@@ -1742,13 +2343,19 @@
     "score": null
    },
    {
-    "symbol": "NOMUSDT",
+    "symbol": "WOOUSDT",
     "strategy": null,
     "direction": null,
     "score": null
    },
    {
-    "symbol": "INITUSDT",
+    "symbol": "HEIUSDT",
+    "strategy": null,
+    "direction": null,
+    "score": null
+   },
+   {
+    "symbol": "ZETAUSDT",
     "strategy": null,
     "direction": null,
     "score": null
@@ -1756,9 +2363,9 @@
   ],
   "topSectors": {
    "CRYPTO-MAJOR": {
-    "breadth": 0.78,
+    "breadth": 0.81,
     "n": 36,
-    "meanCh": 1.44
+    "meanCh": 1.54
    },
    "CRYPTO-ALT": {
     "breadth": 0.61,
@@ -1773,17 +2380,17 @@
    "SEMIS": {
     "breadth": 0.91,
     "n": 35,
-    "meanCh": 3.08
+    "meanCh": 3.09
    },
    "ENERGY": {
     "breadth": 0.18,
     "n": 11,
-    "meanCh": -0.39
+    "meanCh": -0.4
    },
    "MINERS-METALS": {
     "breadth": 0.33,
     "n": 9,
-    "meanCh": 0.09
+    "meanCh": 0.06
    }
   },
   "usedAs": "live candidate universe snapshot; never used to fill in missing realised P&L"
@@ -1979,8 +2586,8 @@
    "used": true,
    "why": "book, positions, executor health, edge-board snapshot",
    "exists": true,
-   "bytes": 40754,
-   "mtimeMs": 1796889184851.7107,
+   "bytes": 40525,
+   "mtimeMs": 1796889305223.4417,
    "ageSec": 0,
    "rows": 49
   },
@@ -1992,9 +2599,9 @@
    "used": true,
    "why": "equity, epoch, positions, brake/latch read-only",
    "exists": true,
-   "bytes": 17357,
-   "mtimeMs": 1796889177368.6646,
-   "ageSec": 7,
+   "bytes": 17136,
+   "mtimeMs": 1796889293854.3733,
+   "ageSec": 11,
    "rows": 50
   },
   {
@@ -2006,8 +2613,8 @@
    "why": "equity/position cross-check",
    "exists": true,
    "bytes": 672,
-   "mtimeMs": 1796889184151.7063,
-   "ageSec": 0,
+   "mtimeMs": 1796889304164.4353,
+   "ageSec": 1,
    "rows": 9
   },
   {
@@ -2018,10 +2625,10 @@
    "used": true,
    "why": "primary realised P&L attribution; 45 live/bitget rows are hard-excluded",
    "exists": true,
-   "bytes": 21705,
-   "mtimeMs": 1796889104298.2166,
-   "ageSec": 80,
-   "rows": 54
+   "bytes": 22907,
+   "mtimeMs": 1796889220936.9312,
+   "ageSec": 84,
+   "rows": 59
   },
   {
    "id": "demo-fills",
@@ -2031,10 +2638,10 @@
    "used": true,
    "why": "fill count + current-epoch boundary check",
    "exists": true,
-   "bytes": 2738,
-   "mtimeMs": 1796888132421.309,
-   "ageSec": 1052,
-   "rows": 8
+   "bytes": 3089,
+   "mtimeMs": 1796889219964.9253,
+   "ageSec": 85,
+   "rows": 9
   },
   {
    "id": "all-fills-history",
@@ -2046,7 +2653,7 @@
    "exists": true,
    "bytes": 3685838,
    "mtimeMs": 1794972713878.071,
-   "ageSec": 1916470,
+   "ageSec": 1916591,
    "rows": 9465
   },
   {
@@ -2059,7 +2666,7 @@
    "exists": true,
    "bytes": 111663,
    "mtimeMs": 1796785557330.1685,
-   "ageSec": 103627,
+   "ageSec": 103748,
    "rows": 371
   },
   {
@@ -2072,7 +2679,7 @@
    "exists": true,
    "bytes": 77022,
    "mtimeMs": 1796764092655.6445,
-   "ageSec": 125092,
+   "ageSec": 125213,
    "rows": 216
   },
   {
@@ -2084,8 +2691,8 @@
    "why": "Skipped: catalog/seat metadata, not realised outcomes",
    "exists": true,
    "bytes": 10979,
-   "mtimeMs": 1796889166886.5999,
-   "ageSec": 17,
+   "mtimeMs": 1796889305009.4402,
+   "ageSec": 0,
    "rows": 5
   },
   {
@@ -2098,7 +2705,7 @@
    "exists": true,
    "bytes": 121418,
    "mtimeMs": 1796822190640.609,
-   "ageSec": 66994,
+   "ageSec": 67115,
    "rows": 112
   },
   {
@@ -2111,7 +2718,7 @@
    "exists": true,
    "bytes": 93983,
    "mtimeMs": 1796694479758.983,
-   "ageSec": 194705,
+   "ageSec": 194826,
    "rows": 82
   },
   {
@@ -2124,7 +2731,7 @@
    "exists": true,
    "bytes": 29601,
    "mtimeMs": 1796763718020.3796,
-   "ageSec": 125466,
+   "ageSec": 125587,
    "rows": 62
   },
   {
@@ -2137,7 +2744,7 @@
    "exists": true,
    "bytes": 62226,
    "mtimeMs": 1796887628536.2417,
-   "ageSec": 1556,
+   "ageSec": 1677,
    "rows": 169
   },
   {
@@ -2150,7 +2757,7 @@
    "exists": true,
    "bytes": 10042563,
    "mtimeMs": 1796889095917.1655,
-   "ageSec": 88,
+   "ageSec": 209,
    "rows": 200
   },
   {
@@ -2162,8 +2769,8 @@
    "why": "advisory: modelled cell edge and holdout",
    "exists": true,
    "bytes": 11897,
-   "mtimeMs": 1796889151491.5046,
-   "ageSec": 33,
+   "mtimeMs": 1796889280777.295,
+   "ageSec": 25,
    "rows": 14
   },
   {
@@ -2175,8 +2782,8 @@
    "why": "advisory: effective-N correction for signal evidence",
    "exists": true,
    "bytes": 2023,
-   "mtimeMs": 1796889151460.5044,
-   "ageSec": 33,
+   "mtimeMs": 1796889280623.294,
+   "ageSec": 25,
    "rows": 8
   },
   {
@@ -2189,7 +2796,7 @@
    "exists": true,
    "bytes": 1588,
    "mtimeMs": 1796889020088.706,
-   "ageSec": 164,
+   "ageSec": 285,
    "rows": 6
   },
   {
@@ -2201,8 +2808,8 @@
    "why": "current champion policy/thresholds (read-only)",
    "exists": true,
    "bytes": 11503,
-   "mtimeMs": 1796889151633.5056,
-   "ageSec": 33,
+   "mtimeMs": 1796889281487.2993,
+   "ageSec": 24,
    "rows": 7
   },
   {
@@ -2214,8 +2821,8 @@
    "why": "Skipped for writes: live-shared; never mutated by the demo loop",
    "exists": true,
    "bytes": 11503,
-   "mtimeMs": 1796889151629.5056,
-   "ageSec": 33,
+   "mtimeMs": 1796889281481.299,
+   "ageSec": 24,
    "rows": 7
   },
   {
@@ -2228,7 +2835,7 @@
    "exists": true,
    "bytes": 1614,
    "mtimeMs": 1796889104746.2192,
-   "ageSec": 80,
+   "ageSec": 201,
    "rows": 7
   },
   {
@@ -2239,9 +2846,9 @@
    "used": false,
    "why": "Skipped for attribution: mixes live+demo books; demo book is only a cross-check (32 recent episodes)",
    "exists": true,
-   "bytes": 4240,
-   "mtimeMs": 1796889178814.6733,
-   "ageSec": 6,
+   "bytes": 4238,
+   "mtimeMs": 1796889302595.4258,
+   "ageSec": 3,
    "rows": 10
   },
   {
@@ -2254,7 +2861,7 @@
    "exists": true,
    "bytes": 2668,
    "mtimeMs": 1794935615273.7263,
-   "ageSec": 1953569,
+   "ageSec": 1953690,
    "rows": 7
   },
   {
@@ -2267,7 +2874,7 @@
    "exists": true,
    "bytes": 545862,
    "mtimeMs": 1796889104122.2156,
-   "ageSec": 80,
+   "ageSec": 201,
    "rows": 200
   },
   {
@@ -2280,7 +2887,7 @@
    "exists": true,
    "bytes": 4131,
    "mtimeMs": 1796889104227.216,
-   "ageSec": 80,
+   "ageSec": 201,
    "rows": 3
   },
   {
@@ -2291,9 +2898,9 @@
    "used": false,
    "why": "Skipped: attribution is currently all-unattributed / too weak",
    "exists": true,
-   "bytes": 7704,
-   "mtimeMs": 1796889179127.6753,
-   "ageSec": 5,
+   "bytes": 7700,
+   "mtimeMs": 1796889295798.385,
+   "ageSec": 10,
    "rows": 4
   },
   {
@@ -2305,8 +2912,8 @@
    "why": "Skipped for P&L: gate-veto markouts are not realised fills",
    "exists": true,
    "bytes": 4016,
-   "mtimeMs": 1796889148253.4846,
-   "ageSec": 36,
+   "mtimeMs": 1796889277014.2725,
+   "ageSec": 28,
    "rows": 7
   },
   {
@@ -2319,7 +2926,7 @@
    "exists": true,
    "bytes": 4778,
    "mtimeMs": 1794654664439.7627,
-   "ageSec": 2234520,
+   "ageSec": 2234641,
    "rows": 5
   },
   {
@@ -2332,7 +2939,7 @@
    "exists": true,
    "bytes": 132403,
    "mtimeMs": 1796886122763.0894,
-   "ageSec": 3062,
+   "ageSec": 3183,
    "rows": 8
   },
   {
@@ -2345,7 +2952,7 @@
    "exists": true,
    "bytes": 9779,
    "mtimeMs": 1791690613370.9011,
-   "ageSec": 5198571,
+   "ageSec": 5198692,
    "rows": 8
   },
   {
@@ -2358,7 +2965,7 @@
    "exists": true,
    "bytes": 1800,
    "mtimeMs": 1792425906721.8518,
-   "ageSec": 4463278,
+   "ageSec": 4463399,
    "rows": 5
   },
   {
@@ -2371,7 +2978,7 @@
    "exists": true,
    "bytes": 4797703,
    "mtimeMs": 1792421747474.0417,
-   "ageSec": 4467437,
+   "ageSec": 4467558,
    "rows": null
   },
   {
@@ -2383,8 +2990,8 @@
    "why": "Skipped for primary table: mixes live/manual; used as sanity context only",
    "exists": true,
    "bytes": 1168,
-   "mtimeMs": 1796889147829.482,
-   "ageSec": 37,
+   "mtimeMs": 1796889276604.27,
+   "ageSec": 29,
    "rows": 6
   },
   {
@@ -2395,9 +3002,9 @@
    "used": false,
    "why": "Skipped by the loop: 2.4MB aggregate, dashboards keep their own fast read path",
    "exists": true,
-   "bytes": 1702686,
-   "mtimeMs": 1796889148423.4856,
-   "ageSec": 36,
+   "bytes": 1704399,
+   "mtimeMs": 1796889277189.2734,
+   "ageSec": 28,
    "rows": 4
   },
   {
@@ -2408,9 +3015,9 @@
    "used": false,
    "why": "Skipped by the loop: 1.1MB aggregate, dashboards keep their own fast read path",
    "exists": true,
-   "bytes": 955363,
-   "mtimeMs": 1796889148523.4863,
-   "ageSec": 36,
+   "bytes": 955610,
+   "mtimeMs": 1796889277286.274,
+   "ageSec": 28,
    "rows": 4
   },
   {
@@ -2421,10 +3028,10 @@
    "used": true,
    "why": "live universe snapshot wired into shared state; historical P&L comes from real fills",
    "exists": true,
-   "bytes": 40754,
-   "mtimeMs": 1796889185864.7168,
+   "bytes": 40529,
+   "mtimeMs": 1796889306100.4468,
    "ageSec": 0,
-   "rows": 3,
+   "rows": 4,
    "field": "edge"
   },
   {
@@ -2437,7 +3044,7 @@
    "exists": true,
    "bytes": 166,
    "mtimeMs": 1796880049490.1526,
-   "ageSec": 9135,
+   "ageSec": 9256,
    "rows": 5
   },
   {
@@ -2449,8 +3056,8 @@
    "why": "guardrail state (never modified)",
    "exists": true,
    "bytes": 184,
-   "mtimeMs": 1796889158500.548,
-   "ageSec": 26,
+   "mtimeMs": 1796889279998.2903,
+   "ageSec": 25,
    "rows": 8
   },
   {
@@ -2463,7 +3070,7 @@
    "exists": true,
    "bytes": 174,
    "mtimeMs": 1796218610211.869,
-   "ageSec": 670574,
+   "ageSec": 670695,
    "rows": 4
   },
   {
@@ -2476,7 +3083,7 @@
    "exists": true,
    "bytes": 325,
    "mtimeMs": 1796880049482.1526,
-   "ageSec": 9135,
+   "ageSec": 9256,
    "rows": 9
   },
   {
@@ -2489,7 +3096,7 @@
    "exists": true,
    "bytes": 106,
    "mtimeMs": 1796880049491.1526,
-   "ageSec": 9135,
+   "ageSec": 9256,
    "rows": 5
   },
   {
@@ -2515,7 +3122,7 @@
    "exists": true,
    "bytes": 485,
    "mtimeMs": 1796843665895.339,
-   "ageSec": 45518,
+   "ageSec": 45639,
    "rows": null
   },
   {
@@ -2528,7 +3135,7 @@
    "exists": true,
    "bytes": 5462,
    "mtimeMs": 1794719721009.1008,
-   "ageSec": 2169463,
+   "ageSec": 2169584,
    "rows": null
   },
   {
@@ -2541,7 +3148,7 @@
    "exists": true,
    "bytes": 152400,
    "mtimeMs": 1796887926905.0645,
-   "ageSec": 1257,
+   "ageSec": 1378,
    "rows": null
   },
   {
@@ -2554,7 +3161,7 @@
    "exists": true,
    "bytes": 267820,
    "mtimeMs": 1796887926888.0645,
-   "ageSec": 1257,
+   "ageSec": 1378,
    "rows": null
   },
   {
@@ -2565,8 +3172,8 @@
    "used": false,
    "why": "Skipped for this loop: cached status tag aggregation can lag the fills; fills+reasons recomputed here",
    "exists": true,
-   "bytes": 40754,
-   "mtimeMs": 1796889185864.7168,
+   "bytes": 40529,
+   "mtimeMs": 1796889306234.4478,
    "ageSec": 0,
    "rows": 49,
    "field": "tags"
@@ -2606,8 +3213,8 @@
  },
  "honestLimits": [
   "Current demo epoch (r19) has zero closed trades; per-strategy numbers are historical real demo fills from the prior rolling book, not current-epoch outcomes.",
-  "0 closed demo/bybit episodes are used; 54 live/bitget rows are excluded by the hard scope assertion (including one still-open live BTCUSDT episode), so this table never contains live P&L.",
-  "0 of 0 episodes are attributed via durable reasons/signals; 0 remain unlabelled because raw fills carry no strategy and the entry-reason journal does not cover every historical seat. Residual is shown, never invented.",
+  "4 closed demo/bybit episodes are used; 54 live/bitget rows are excluded by the hard scope assertion (including one still-open live BTCUSDT episode), so this table never contains live P&L.",
+  "4 of 4 episodes are attributed via durable reasons/signals; 0 remain unlabelled because raw fills carry no strategy and the entry-reason journal does not cover every historical seat. Residual is shown, never invented.",
   "Instant Enter is a manual family, excluded from automatic promotion even if its sample passes.",
   "signal-eval latest record is 2026-12-01T12:10:00.625Z (stale); it is advisory and not used for promotion. The gallery has 6 independent episodes, below the 30 promotion floor.",
   "No challenger passes the promotion gate in this cycle; all are receipts marked reject/shadow with reasons."
