@@ -52,7 +52,6 @@ echo "checked ${js_count} JavaScript file(s)"
 
 echo "== Inline HTML JavaScript syntax =="
 "$PYTHON" - "$tmp" <<'PY'
-import html
 import pathlib
 import re
 import sys
@@ -73,7 +72,11 @@ for page in pathlib.Path(".").rglob("*.html"):
             continue
         if re.search(r"type\s*=\s*[\"'](?:application/(?:ld\+)?json|text/template)[\"']", attrs, re.I):
             continue
-        body = html.unescape(body)
+        # Do NOT html.unescape() script bodies. HTML parsers treat <script>
+        # content as raw text: "&#39;" inside a script is the six characters,
+        # not a quote. Decoding them here turned valid JS (vilEsc in
+        # dashboard.html writes '&#39;') into a syntax error and failed CI on
+        # a page that works in a browser.
         suffix = ".mjs" if re.search(r"type\s*=\s*[\"']module[\"']", attrs, re.I) else ".js"
         target = out / f"inline-{index}{suffix}"
         target.write_text(body, encoding="utf-8")
