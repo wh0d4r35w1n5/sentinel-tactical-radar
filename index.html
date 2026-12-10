@@ -1404,23 +1404,67 @@ function stampPanel(id,t,src){
   s.textContent='data '+whenTxt(ms)+' · '+ago(ms)+' ago · '+src;
   s.classList.toggle('old',age>15*60);
 }
-// ---- box first, snapshot second. The box sends no CORS header today, so the
-// box fetch is expected to fail from github.io and the VPS-pushed snapshot on
-// Pages answers. Whichever answered is named on the panel, so stale is visible.
+// ---- box first, snapshot second. The box is the live VPS file: nginx serves
+// it no-cache, and /api/ sends the CORS header this origin needs. The Pages
+// mirror is only the fallback, because a Pages deploy can lag while the VPS
+// keeps committing. The box is retried on every call: one failed fetch must
+// not pin the page on the stale mirror for the rest of its life.
 const BOXAPI='https://52-65-5-228.sslip.io/api/';
 let BOXOK=null;
 async function boxOrSnap(name,snap){
-  if(BOXOK!==false){
-    try{
-      const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),2500);
-      const r=await fetch(BOXAPI+name,{cache:'no-store',signal:ctl.signal});
-      clearTimeout(to);
-      if(r&&r.ok){BOXOK=true;const d=await r.json();if(d&&typeof d==='object'){d.__src='box';return d}}
-      BOXOK=false;
-    }catch(e){BOXOK=false}
-  }
+  try{
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),2500);
+    const u=BOXAPI+name+(name.indexOf('?')<0?'?':'&')+'t='+Date.now();
+    const r=await fetch(u,{cache:'no-store',signal:ctl.signal});
+    clearTimeout(to);
+    if(r&&r.ok){BOXOK=true;const d=await r.json();if(d&&typeof d==='object'){d.__src='box';return d}}
+    BOXOK=false;
+  }catch(e){BOXOK=false}
   const d=await snap();if(d)d.__src='snapshot';return d;
 }
+// ---- ROUND BALANCE · its own poll ----------------------------------------
+// The balance used to repaint only from render(), after the scan-feed gate.
+// One dead scan feed froze an old A$ figure on screen while round.json kept
+// moving. This poll reads the same snapshot every 4 s and paints the same
+// markup, independent of every other feed.
+function paintRoundBal(R){
+  const ab=$('acctBal');if(!ab)return;
+  if(R&&R.totalAud!=null&&R.stale!==true){
+    const lanes=R.lanes||{},openN=(R.moomooOpen!=null?+R.moomooOpen:0);
+    const VEN=R.venues||{};
+    // venue figures are A$ on the book. The book gives moomoo one A$ slice =
+    // the seed; venues.moomoo is the 1,000,000-unit virtual paper account and
+    // must never be added into the book.
+    const laneA=(a,b)=>(lanes[a]!=null?+lanes[a]:(VEN[b]!=null?+VEN[b]:null));
+    const bybAud=laneA('bybitAud','bybit'),bitAud=laneA('bitgetAud','bitget');
+    const mmoSlice=(lanes.moomooAud!=null?+lanes.moomooAud:(R.seedAud!=null?+R.seedAud:null));
+    // percentage deployed straight from the round feed: deployedAud / totalAud
+    const depP=(R.deployedAud!=null&&+R.totalAud>0)?(+R.deployedAud/+R.totalAud*100):(R.deployedPct!=null?+R.deployedPct:null);
+    const depA=(R.deployedAud!=null?+R.deployedAud:null);
+    window.__eqAud=+R.totalAud;window.__eqUsd=(+R.totalAud)/AUD_PER_USD;
+    ab.style.display='block';
+    ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$ · ${R.__src==='box'?'box':'snapshot'}</div>
+        <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audN(R.totalAud)}<span style="font-size:11px;font-weight:700;opacity:.85;letter-spacing:.04em"> · deployed ${depP!=null?depP.toFixed(1)+'%':'% not in feed'}${depA!=null?' (A$'+depA.toFixed(2)+')':''}</span></div>
+        <div class="sub" style="font-size:9px">realised ${audN(R.realisedAud??0)} · unrealised ${audN(R.unrealisedAud??0)} · open ${audN(R.openAud??0)}</div>
+        <div class="sub" style="font-size:9px">free ${audN(R.availableAud)} · bybit ${bybAud!=null?audN(bybAud):'not in feed'} · bitget ${bitAud!=null?audN(bitAud):'not in feed'} · moomoo ${mmoSlice!=null?audN(mmoSlice)+' slice':'slice not in feed'}${openN?' · '+openN+' open':' · 0 open'}</div>
+        <div class="sub" style="font-size:9px">rate ${AUD_PER_USD} A$ per unit · <b>${whenTxt(R.at??R.roundAt)}</b> · ${ago(stampMs(R.at??R.roundAt))} ago</div>`;
+  }else{
+    window.__eqAud=null;window.__eqUsd=null;
+    ab.style.display='block';
+    ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$</div>
+        <div class="sub" style="font-size:10px;margin-top:4px">${R&&R.stale?'round book marked STALE at '+(whenTxt(R.at??R.roundAt)||'unknown time'):'no round.json from the box or the snapshot'} — no figure shown on purpose</div>`;
+  }
+}
+async function paintRoundOnce(){
+  // inline fallback: jB is declared later in this block and would be in its
+  // temporal dead zone if the box fetch failed on the first call.
+  const R=await boxOrSnap('round.json',()=>fetch(API+'round.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null));
+  if(R&&R.rate)setAudRate(R.rate);
+  paintRoundBal(R);
+  window.__round=R;
+  return R;
+}
+paintRoundOnce();setInterval(paintRoundOnce,4000);
 // ---- VIRTUAL moomoo paper account ----------------------------------------
 // The simulator's paper account. One line of its own, labelled virtual, with
 // its own data time. Never added to the A$100 book and never drives a dial.
@@ -1842,38 +1886,7 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   $('pulseVal').textContent=(p.series&&p.series.length?p.series.at(-1).value:'—')+(p.delta!=null?` (${p.delta>=0?'+':''}${p.delta})`:'');
   pulseSVG(p.series);
   $('pulseSub').textContent=`median 24h Δ ${scan.overview.medianChangePct}% · breadth ${scan.overview.breadthPct}% · window ${(scan.scanWindowSeconds||0)/60}min`;
-  // ---- account balance: the A$ round book, never the venue equity stub.
-  // round.json already holds realised + unrealised on every open trade. A
-  // stale or missing book prints no figure at all — an old number is worse
-  // than a blank.
-  {
-    const ab=$('acctBal'),R=round;
-    if(R&&R.totalAud!=null&&R.stale!==true){
-      const lanes=R.lanes||{},openN=(R.moomooOpen!=null?+R.moomooOpen:0);
-      const VEN=R.venues||{};
-      // venue figures are A$ on the book. The book gives moomoo one A$ slice =
-      // the seed; venues.moomoo is the 1,000,000-unit virtual paper account and
-      // must never be added into the book.
-      const laneA=(a,b)=>(lanes[a]!=null?+lanes[a]:(VEN[b]!=null?+VEN[b]:null));
-      const bybAud=laneA('bybitAud','bybit'),bitAud=laneA('bitgetAud','bitget');
-      const mmoSlice=(lanes.moomooAud!=null?+lanes.moomooAud:(R.seedAud!=null?+R.seedAud:null));
-      // percentage deployed straight from the round feed: deployedAud / totalAud
-      const depP=(R.deployedAud!=null&&+R.totalAud>0)?(+R.deployedAud/+R.totalAud*100):(R.deployedPct!=null?+R.deployedPct:null);
-      const depA=(R.deployedAud!=null?+R.deployedAud:null);
-      window.__eqAud=+R.totalAud;window.__eqUsd=(+R.totalAud)/AUD_PER_USD;
-      ab.style.display='block';
-      ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$ · ${R.__src==='box'?'box':'snapshot'}</div>
-        <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audN(R.totalAud)}<span style="font-size:11px;font-weight:700;opacity:.85;letter-spacing:.04em"> · deployed ${depP!=null?depP.toFixed(1)+'%':'% not in feed'}${depA!=null?' (A$'+depA.toFixed(2)+')':''}</span></div>
-        <div class="sub" style="font-size:9px">realised ${audN(R.realisedAud??0)} · unrealised ${audN(R.unrealisedAud??0)} · open ${audN(R.openAud??0)}</div>
-        <div class="sub" style="font-size:9px">free ${audN(R.availableAud)} · bybit ${bybAud!=null?audN(bybAud):'not in feed'} · bitget ${bitAud!=null?audN(bitAud):'not in feed'} · moomoo ${mmoSlice!=null?audN(mmoSlice)+' slice':'slice not in feed'}${openN?' · '+openN+' open':' · 0 open'}</div>
-        <div class="sub" style="font-size:9px">rate ${AUD_PER_USD} A$ per unit · <b>${whenTxt(R.at??R.roundAt)}</b> · ${ago(stampMs(R.at??R.roundAt))} ago</div>`;
-    }else{
-      window.__eqAud=null;window.__eqUsd=null;
-      ab.style.display='block';
-      ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$</div>
-        <div class="sub" style="font-size:10px;margin-top:4px">${R&&R.stale?'round book marked STALE at '+(whenTxt(R.at??R.roundAt)||'unknown time'):'no round.json from the box or the snapshot'} — no figure shown on purpose</div>`;
-    }
-  }
+  paintRoundBal(round);
   const o=scan.overview;
   const adv=o.advancing||0, dec=o.declining||0, aPct=(adv+dec)?(100*adv/(adv+dec)):50;
   $('stats').innerHTML=[

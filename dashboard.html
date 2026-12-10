@@ -1543,6 +1543,23 @@ edgeFilterPaint();
 // the box serves this page at / ; Pages serves it at /sentinel-tactical-radar/.
 // An absolute /api/ path 404s on Pages, so the feed base follows the page path.
 const API_BASE=(location.pathname.indexOf('/sentinel-tactical-radar/')===0?'/sentinel-tactical-radar':'')+'/api/';
+// The book has one live source for every page: the VPS box file. Both the
+// index and this dashboard read it, so the two can never disagree by more
+// than one fetch tick. The Pages mirror answers only when the box fails.
+const BOX_FEED='https://52-65-5-228.sslip.io/api/';
+async function roundFeed(){
+  try{
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),2500);
+    const r=await fetch(BOX_FEED+'round.json?t='+Date.now(),{cache:'no-store',signal:ctl.signal});
+    clearTimeout(to);
+    if(r&&r.ok){const d=await r.json();if(d&&d.balanceAud!=null){d.__src='box';return d}}
+  }catch(e){}
+  try{
+    const r=await fetch(API_BASE+'round.json?t='+Date.now(),{cache:'no-store'});
+    if(r&&r.ok){const d=await r.json();if(d&&d.balanceAud!=null){d.__src='snapshot';return d}}
+  }catch(e){}
+  return null;
+}
 // /api/round.json is written by statusd from BOTH demo lane ledgers: cash
 // balance (open uPnL excluded), available margin, open, net, deployment.
 // Every page reads this one value; no page derives its own balance.
@@ -1559,13 +1576,11 @@ function roundPaint(){
   // the book gives moomoo one A$ slice = the seed. venues.moomoo is the
   // virtual paper account and NEVER enters the book or the dial.
   const mmo=L.moomooAud!=null?+L.moomooAud:(R.seedAud!=null?+R.seedAud:null);
-  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="one A$100 book · total = cash + realised + unrealised − fees · moomoo's book slice is the seed; the 1,000,000-unit paper account stays outside the book">A$100 BOOK A$ ${f(R.totalAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · cash A$ ${f(R.cashAud)} · realised ${(+R.realisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.realisedAud))} · unreal ${(+R.unrealisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.unrealisedAud))} · fees ${(+R.feesAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.feesAud))} · available A$ ${f(R.availableAud)} · bybit A$ ${byb!=null?f(byb):'not in feed'} · bitget A$ ${bit!=null?f(bit):'not in feed'} · moomoo A$ ${mmo!=null?f(mmo)+' slice':'slice not in feed'}</span>`;
+  el.innerHTML=`<span class="chip" style="border-color:rgba(0,240,168,.35);color:#00f0a8" title="one A$100 book · total = cash + realised + unrealised − fees · moomoo's book slice is the seed; the 1,000,000-unit paper account stays outside the book">A$100 BOOK A$ ${f(R.totalAud)} <small style="opacity:.7">/ seed A$ ${f(R.seedAud)}</small> · cash A$ ${f(R.cashAud)} · realised ${(+R.realisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.realisedAud))} · unreal ${(+R.unrealisedAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.unrealisedAud))} · fees ${(+R.feesAud||0)>=0?'+':'-'}A$ ${f(Math.abs(R.feesAud))} · available A$ ${f(R.availableAud)} · sum check ${R.bookSumCheckAud!=null?(f(R.bookSumCheckAud)+(Math.abs(+R.bookSumCheckAud)<0.005?' \u2713':' \u2717')):'not in feed'} · bybit A$ ${byb!=null?f(byb):'not in feed'} · bitget A$ ${bit!=null?f(bit):'not in feed'} · moomoo A$ ${mmo!=null?f(mmo)+' slice':'slice not in feed'}</span>`;
 }
 async function pollRound(){
-  try{
-    const r=await (await fetch(API_BASE+'round.json?'+Date.now(),{cache:'no-store'})).json();
-    if(r&&r.balanceAud!=null){ROUND=r;roundPaint()}
-  }catch(e){}
+  const r=await roundFeed();
+  if(r){ROUND=r;roundPaint()}
 }
 pollRound();setInterval(pollRound,2000);
 // ---- VIRTUAL moomoo paper account ---------------------------------------
