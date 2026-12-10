@@ -25,7 +25,8 @@
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net"/>
 <!-- defer every script — nothing above should block first paint -->
 <script>
-const AUD_PER_USD=1.5202; // 1 unit = A$1.5202 (operator order: A$ only everywhere)
+let AUD_PER_USD=1.51902; // operator order: A$ only, at 1.51902 — round.json.rate overrides this when present
+function setAudRate(r){var n=parseFloat(r);if(isFinite(n)&&n>0.5&&n<5)AUD_PER_USD=n;}
 function audf(v,d){if(v==null||v===''||v==='—')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';var a=n*AUD_PER_USD;return (a<0?'−':'')+'A$'+Math.abs(a).toFixed(d==null?2:d);}
 function audText(s){s=String(s==null?'':s).replace(/A\$/g,'\u0001');s=s.replace(/([A-Za-z]?)\$([-+\u2212]?\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,'').replace('\u2212','-'));if(!isFinite(n))return m;var v=n*AUD_PER_USD;return (pre?pre+' ':'')+'A$'+(v<0?'\u2212':'')+Math.abs(v).toFixed(suf?1:2)+suf;});return s.replace(/\u0001/g,'A$');}
 function audSweep(root){if(!root)return;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ns=[],n;while(n=w.nextNode()){var pe=n.parentElement;if(!pe||pe.closest('a.al,.al,input,textarea,select,code,pre'))continue;var v=n.nodeValue;if(v&&/\$[-+−]?\d/.test(v))ns.push(n);}ns.forEach(function(n){var nv=audText(n.nodeValue);if(nv!==n.nodeValue)n.nodeValue=nv;});}
@@ -411,6 +412,8 @@ tbody tr.sig,tr.jrow{transition-property:background;transition-duration:.25s}
 .pc-girl.free{border-style:dashed;opacity:.75}
 .pc-wire{position:relative;border-left:2px solid rgba(255,46,196,.45);padding-left:11px}
 .pc-wire .w{display:flex;justify-content:space-between;gap:10px;padding:4.5px 0;border-bottom:1px dashed rgba(255,94,188,.13);font-size:10.5px}
+.srcstamp{margin-top:8px;padding-top:5px;border-top:1px dashed rgba(140,120,255,.16);font-size:9px;letter-spacing:.04em;color:var(--mut,#8f8ab0);font-family:'IBM Plex Mono',ui-monospace,monospace}
+.srcstamp.old{color:var(--red)}
 </style>
 </head>
 <body>
@@ -1271,7 +1274,7 @@ setInterval(function () { if (!document.hidden) vilLoad(); }, 60000);
 </div>
 <footer>
   <span>Data: <a id="vDataLink" href="https://www.bitget.com/futures/usdt" target="_blank" rel="noopener">USDT-M futures</a> (live WS stream) · snapshots via <a href="https://github.com/wh0d4r35w1n5/sentinel-tactical-radar/actions" target="_blank" rel="noopener">Actions</a></span>
-  <span>Snapshots rebuilt every ~10 min via <a href="https://github.com/wh0d4r35w1n5/sentinel-tactical-radar/actions" target="_blank" rel="noopener">GitHub Actions</a> · browser overlay is tick-level</span>
+  <span>VPS pushes snapshots every ~2 min · <a href="https://github.com/wh0d4r35w1n5/sentinel-tactical-radar/actions/workflows/refresh-api.yml" target="_blank" rel="noopener">refresh workflow</a> is shadow-only · each panel prints the time its data was taken</span>
   <span><a href="https://github.com/wh0d4r35w1n5/sentinel-tactical-radar">source repo</a> · mirrored frontend, self-hosted data layer</span>
   <span id="health"></span>
 </footer>
@@ -1369,6 +1372,40 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)ocMarkTick
 // freshness label ticks every second so "live Ns" stays honest between polls
 setInterval(()=>{const el=document.querySelector('[data-ocfresh]');if(el)el.textContent=ocLastTick?('● live marks '+Math.round((Date.now()-ocLastTick)/1e3)+'s ago'):'';},1000);
 const ago=t=>{const s=(Date.now()-t)/1e3;return !Number.isFinite(s)?'—':s<60?Math.round(s)+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h'};
+// ---- data dates. Every panel that can go stale says WHEN its data was taken,
+// in Sydney time, plus its age. A live-looking header over hour-old data is the
+// bug this exists to stop.
+const SYD='Australia/Sydney';
+const stampMs=t=>{const v=typeof t==='number'?t:Date.parse(t);if(!Number.isFinite(v))return NaN;return v<1e12?v*1000:v};
+const whenTxt=t=>{const ms=stampMs(t);if(!Number.isFinite(ms))return '';return new Date(ms).toLocaleString('en-AU',{timeZone:SYD,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false})+' AEDT'};
+function stampPanel(id,t,src){
+  const el=$(id);if(!el||!el.closest)return;
+  const p=el.closest('.panel');if(!p)return;
+  let s=p.querySelector(':scope > .srcstamp');
+  if(!s){s=document.createElement('div');s.className='srcstamp';p.appendChild(s);}
+  const ms=stampMs(t);
+  if(!Number.isFinite(ms)){s.textContent='data '+src+' · time unknown';s.classList.remove('old');return;}
+  const age=(Date.now()-ms)/1e3;
+  s.textContent='data '+whenTxt(ms)+' · '+ago(ms)+' ago · '+src;
+  s.classList.toggle('old',age>15*60);
+}
+// ---- box first, snapshot second. The box sends no CORS header today, so the
+// box fetch is expected to fail from github.io and the VPS-pushed snapshot on
+// Pages answers. Whichever answered is named on the panel, so stale is visible.
+const BOXAPI='https://52-65-5-228.sslip.io/api/';
+let BOXOK=null;
+async function boxOrSnap(name,snap){
+  if(BOXOK!==false){
+    try{
+      const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),2500);
+      const r=await fetch(BOXAPI+name,{cache:'no-store',signal:ctl.signal});
+      clearTimeout(to);
+      if(r&&r.ok){BOXOK=true;const d=await r.json();if(d&&typeof d==='object'){d.__src='box';return d}}
+      BOXOK=false;
+    }catch(e){BOXOK=false}
+  }
+  const d=await snap();if(d)d.__src='snapshot';return d;
+}
 // fetch discipline: 10s abort timeout -> one retry with jitter -> the
 // last-known-good localStorage snapshot. Transient blips never blank a
 // panel; a dead origin serves the last real data, marked stale upstream.
@@ -1647,9 +1684,15 @@ if(freshB(hotB)){
 }else rows=await Promise.all(NAMES.map(n=>j(API+n+'.json')));
 const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,bench,liveLedger,god,volCore,confl,brkR,ein,mtfM,socR,takenR,sqnR,thR,liqG,gateSt,ftBench,maeMfe,rrOpt,rrBt,integ,allT,bridge,pimpW,ocLane,shadowAb,evalInd,edgeAttr,ledgerRecon,failover,validatorR,stratPol,autoPnl,rejMark,libEdge,livePlan,bitWatch,markouts,ocHot,custody,ocTr,externalIntel]=rows;
   if(!scan){$('liveTxt').textContent='FEED UNREACHABLE — retrying';$('liveChip').className='live stale';return}
+  // ---- money truth in A$: the round book (round.json) carries realised +
+  // unrealised on every open trade. Box first, VPS snapshot second. If neither
+  // answers, the gauge prints no number at all.
+  const round=await boxOrSnap('round.json',()=>jB(API+'round.json'));
+  const wealth=await boxOrSnap('wealth-live.json',()=>jB(API+'wealth-live.json'));
+  if(round&&round.rate)setAudRate(round.rate);
   // incremental render: when the freshness-driving artifacts are identical
   // to last poll, the DOM is already correct — skip the rebuild entirely
-  const rsig=[scan&&scan.refreshedAt,liveLedger&&liveLedger.ts,ocLane&&ocLane.ts,custody&&custody.ts,livePlan&&livePlan.ts].join('|');
+  const rsig=[scan&&scan.refreshedAt,liveLedger&&liveLedger.ts,ocLane&&ocLane.ts,custody&&custody.ts,livePlan&&livePlan.ts,round&&(round.at||round.roundAt)].join('|');
   if(rsig===window.__lastRenderSig)return;
   window.__lastRenderSig=rsig;
   LAST={scan,detail,ledger,evals,confl,funding,taken:takenR,sqn:sqnR,ocT:ocTr};
@@ -1660,24 +1703,33 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   const isLive=(scan.source||'').startsWith(VEX);
   const next=Math.max(0,Math.round((t+600e3-Date.now())/6e4));
   $('liveChip').className='live'+(stale?' stale':'');
-  $('liveTxt').textContent=isLive?`LIVE · ${VEX} stream`:(stale?'STALE · ':'LIVE · ')+ago(t)+' ago'+(stale?'':` · next sync ~${next}m`);
+  // the label always states WHEN: live, or stale with the time it was taken
+  $('liveTxt').textContent=(stale?'STALE':'LIVE')+` · ${VEX} · ${whenTxt(t)} · ${ago(t)} ago`+(stale?'':' · next sync ~'+next+'m');
   const p=scan.pulse||{};
   $('pulseVal').textContent=(p.series&&p.series.length?p.series.at(-1).value:'—')+(p.delta!=null?` (${p.delta>=0?'+':''}${p.delta})`:'');
   pulseSVG(p.series);
   $('pulseSub').textContent=`median 24h Δ ${scan.overview.medianChangePct}% · breadth ${scan.overview.breadthPct}% · window ${(scan.scanWindowSeconds||0)/60}min`;
-  // account balance rides alongside the pulse — one glance: market mood + money
+  // ---- account balance: the A$ round book, never the venue equity stub.
+  // round.json already holds realised + unrealised on every open trade. A
+  // stale or missing book prints no figure at all — an old number is worse
+  // than a blank.
   {
-    const src=liveLedger,ab=$('acctBal');
-    if(src&&src.equityUsd!=null&&(src.mode==='live'||src.mode==='demo')){
-      const n=(src.positionsAfter||src.positions||[]).length;
+    const ab=$('acctBal'),R=round;
+    if(R&&R.totalAud!=null&&R.stale!==true){
+      const lanes=R.lanes||{},openN=(R.moomooOpen!=null?+R.moomooOpen:0);
+      window.__eqAud=+R.totalAud;window.__eqUsd=(+R.totalAud)/AUD_PER_USD;
       ab.style.display='block';
-      ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">${src.mode==='demo'?'🧪 DEMO':'💰 LIVE'} ACCOUNT</div>
-        <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audf((+src.equityUsd).toLocaleString(void 0,{minimumFractionDigits:2,maximumFractionDigits:2}))}</div>
-        <div class="sub" style="font-size:9px">${n} pos${src.marginFreeUsd!=null?' · free '+audf(src.marginFreeUsd):''}</div>
-        ${src.vaultUsd>0?`<div class="sub" style="font-size:9px;margin-top:2px">🏦 <b style="color:var(--gold)">${audf((+src.vaultUsd).toFixed(2))}</b> vaulted — untouchable</div>`:''}
-        ${src.edgeLive!=null?`<div class="sub" style="font-size:9px">⚖️ edge ${src.edgeLive} · ${src.edgeSrc||''}</div>`:''}`;
-      window.__eqUsd=+src.equityUsd; // setup builder + calculator size off live equity
-    }else ab.style.display='none';
+      ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$ · ${R.__src==='box'?'box':'snapshot'}</div>
+        <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audf(R.totalAud)}</div>
+        <div class="sub" style="font-size:9px">realised ${audf(R.realisedAud??0)} · unrealised ${audf(R.unrealisedAud??0)} · open ${audf(R.openAud??0)}</div>
+        <div class="sub" style="font-size:9px">free ${audf(R.availableAud)} · bybit ${audf(lanes.bybitAud??null)} · bitget ${audf(lanes.bitgetAud??null)}${openN?' · moomoo '+openN+' pos':''}</div>
+        <div class="sub" style="font-size:9px">rate ${AUD_PER_USD} A$ per unit · <b>${whenTxt(R.at??R.roundAt)}</b> · ${ago(stampMs(R.at??R.roundAt))} ago</div>`;
+    }else{
+      window.__eqAud=null;window.__eqUsd=null;
+      ab.style.display='block';
+      ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$</div>
+        <div class="sub" style="font-size:10px;margin-top:4px">${R&&R.stale?'round book marked STALE at '+(whenTxt(R.at??R.roundAt)||'unknown time'):'no round.json from the box or the snapshot'} — no figure shown on purpose</div>`;
+    }
   }
   const o=scan.overview;
   const adv=o.advancing||0, dec=o.declining||0, aPct=(adv+dec)?(100*adv/(adv+dec)):50;
@@ -2395,6 +2447,30 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   $('fundPos').innerHTML=fmini([...fr].sort((a,b)=>b.ratePct-a.ratePct).slice(0,5))||'<div class="sub">—</div>';
   $('fundNeg').innerHTML=fmini([...fr].sort((a,b)=>a.ratePct-b.ratePct).slice(0,5))||'<div class="sub">—</div>';
   const cd=(detail&&detail.coins)||{};
+  // ---- date every panel that can go stale. Staleness must be visible, not hidden.
+  const SRC=(round&&round.__src==='box')?'box':'snapshot';
+  stampPanel('pulseVal',scan.refreshedAt,SRC+' scanner');
+  stampPanel('stats',scan.refreshedAt,SRC+' scanner');
+  stampPanel('sigBody',scan.refreshedAt,SRC+' scanner');
+  stampPanel('mv',scan.refreshedAt,SRC+' scanner');
+  stampPanel('lg',scan.refreshedAt,SRC+' scanner');
+  stampPanel('fundPos',(funding&&(funding.refreshedAt||funding.ts))||scan.refreshedAt,SRC+' funding');
+  stampPanel('fundNeg',(funding&&(funding.refreshedAt||funding.ts))||scan.refreshedAt,SRC+' funding');
+  stampPanel('fundRows',(funding&&(funding.refreshedAt||funding.ts))||scan.refreshedAt,SRC+' funding');
+  stampPanel('volLead',scan.refreshedAt,SRC+' scanner');
+  stampPanel('journal',(evals&&(evals.refreshedAt||evals.t))||(takenR&&(takenR.refreshedAt||takenR.t))||scan.refreshedAt,SRC+' evals');
+  stampPanel('hypoBody',(hypo&&(hypo.refreshedAt||hypo.t)),SRC+' hypotheses');
+  stampPanel('wireBody',(newsWire&&(newsWire.refreshedAt||newsWire.t)),SRC+' news');
+  stampPanel('bench',(bench&&(bench.refreshedAt||bench.t))||(ledger&&ledger.refreshedAt),SRC+' benchmark');
+  stampPanel('liveStats',liveLedger&&liveLedger.refreshedAt,SRC+' live-ledger');
+  stampPanel('ocStats',(ocLane&&ocLane.ts)||(ocTr&&ocTr.ts),SRC+' on-chain');
+  stampPanel('vaultStats',liveLedger&&liveLedger.refreshedAt,SRC+' live-ledger');
+  stampPanel('externalIntelBody',(externalIntel&&(externalIntel.refreshedAt||externalIntel.t)),SRC+' external feeds');
+  stampPanel('volCore',volCore&&volCore.refreshedAt,SRC+' volcore');
+  stampPanel('brkCore',brkR&&brkR.refreshedAt,SRC+' breakouts');
+  stampPanel('mtfBody',mtfM&&mtfM.t,SRC+' mtf');
+  stampPanel('socFg',socR&&socR.t,SRC+' social');
+  stampPanel('pimpBody',pimpW&&(pimpW.refreshedAt||pimpW.t),SRC+' pimp-war');
   $('volLead').innerHTML=Object.entries(cd).filter(([,v])=>v&&v.quoteVolume>0).sort((a,b)=>b[1].quoteVolume-a[1].quoteVolume).slice(0,8)
     .map(([k,v])=>`<div class="r"><span>${LK(BG(k),k)}</span><b class="num">${v.quoteVolume>=1e9?(v.quoteVolume/1e9).toFixed(2)+'B':(v.quoteVolume/1e6).toFixed(0)+'M'}</b></div>`).join('')||'<div class="sub">—</div>';
   // vol spike core: order-flow events from closed-candle relative volume

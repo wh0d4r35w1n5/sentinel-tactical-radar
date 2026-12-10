@@ -4227,7 +4227,7 @@ async function main() {
       const seen = new Set(h.runs.map((x) => x.ts));
       for (const r of rs) if (!seen.has(r.ts)) h.runs.push(r);
       h.runs.sort((a, b) => a.ts - b.ts);
-      const _ds = refuseBigWrite(hf, 0);
+      const _ds = refuseBigWrite(hf, JSON.stringify(h).length);
       if (_ds) { console.log(_ds + ' — scanner archive write refused'); break; }
       writeJson(hf, h);
     }

@@ -7,7 +7,7 @@
 //                     a Pages outage shows last-known-good data, never a hole.
 //   fallback CDN   -> jsDelivr gh mirror, only when Pages itself is down
 //                     (cached ~12h upstream; stale beats absent)
-var VER = 'str-v8';
+var VER = 'str-v9';
 var STATIC = [
   '/sentinel-tactical-radar/',
   '/sentinel-tactical-radar/index.html',
@@ -40,28 +40,24 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
 
-  // API artifacts — SWR with last-known-good + jsDelivr failover
+  // API artifacts — NETWORK FIRST, cache only when the network fails. A
+  // stale-while-revalidate cache painted old balances and old boards before
+  // the fresh response arrived; a wrong number on screen is worse than a
+  // short wait. Fallback order: network -> cache -> jsDelivr mirror.
   if (url.pathname.indexOf('/sentinel-tactical-radar/api/') === 0) {
     e.respondWith(
       caches.open(VER).then(function (cache) {
         var key = url.pathname; // ignore cache-bust query for the cache key
-        return cache.match(key).then(function (cached) {
-          var fresh = fetch(e.request.url, { cache: 'no-store' })
-            .then(function (res) {
-              if (res.ok) { var cl = res.clone(); cache.put(key, cl); return res; }
-              throw new Error('http ' + res.status);
-            })
-            .catch(function () {
-              // Pages down/times out -> try the jsDelivr gh mirror once
-              return fetch(JSD + url.pathname.replace('/sentinel-tactical-radar', ''), { cache: 'no-store' })
-                .then(function (res) { return res.ok ? res : Promise.reject(res.status); });
-            });
-          // cached copy answers instantly; background fetch refreshes it.
-          // Nothing cached -> wait for network (or the mirror) once.
-          fresh.catch(function () {}); // swallow revalidate rejects when cache answered
-          return cached || fresh.then(function (r) {
-            if (r && r.ok) { try { cache.put(key, r.clone()); } catch (_) {} }
-            return r;
+        return fetch(e.request.url, { cache: 'no-store' }).then(function (res) {
+          if (!res.ok) throw new Error('http ' + res.status);
+          try { cache.put(key, res.clone()); } catch (_) {}
+          return res;
+        }).catch(function () {
+          // network down -> last known good cache -> jsDelivr mirror
+          return cache.match(key).then(function (cached) {
+            if (cached) return cached;
+            return fetch(JSD + url.pathname.replace('/sentinel-tactical-radar', ''), { cache: 'no-store' })
+              .then(function (r) { return r.ok ? r : Promise.reject(r.status); });
           });
         });
       }).catch(function () { return new Response('null', { headers: { 'Content-Type': 'application/json' } }); })
