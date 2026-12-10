@@ -28,6 +28,8 @@
 let AUD_PER_USD=1.51902; // operator order: A$ only, at 1.51902 — round.json.rate overrides this when present
 function setAudRate(r){var n=parseFloat(r);if(isFinite(n)&&n>0.5&&n<5)AUD_PER_USD=n;}
 function audf(v,d){if(v==null||v===''||v==='—')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';var a=n*AUD_PER_USD;return (a<0?'−':'')+'A$'+Math.abs(a).toFixed(d==null?2:d);}
+// already-A$ values (round.json) must never be converted again
+function audN(v,d){if(v==null||v==='')return '—';var n=typeof v==='number'?v:parseFloat(String(v).replace(/,/g,''));if(!isFinite(n))return '—';return (n<0?'−':'')+'A$'+Math.abs(n).toFixed(d==null?2:d);}
 function audText(s){s=String(s==null?'':s).replace(/A\$/g,'\u0001');s=s.replace(/([A-Za-z]?)\$([-+\u2212]?\d[\d,]*(?:\.\d+)?)([MkB]?)/g,function(m,pre,num,suf){var n=parseFloat(num.replace(/,/g,'').replace('\u2212','-'));if(!isFinite(n))return m;var v=n*AUD_PER_USD;return (pre?pre+' ':'')+'A$'+(v<0?'\u2212':'')+Math.abs(v).toFixed(suf?1:2)+suf;});return s.replace(/\u0001/g,'A$');}
 function audSweep(root){if(!root)return;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ns=[],n;while(n=w.nextNode()){var pe=n.parentElement;if(!pe||pe.closest('a.al,.al,input,textarea,select,code,pre'))continue;var v=n.nodeValue;if(v&&/\$[-+−]?\d/.test(v))ns.push(n);}ns.forEach(function(n){var nv=audText(n.nodeValue);if(nv!==n.nodeValue)n.nodeValue=nv;});}
 function audKick(){try{if(document.body)audSweep(document.body)}catch(e){}}
@@ -1384,7 +1386,8 @@ function stampPanel(id,t,src){
   let s=p.querySelector(':scope > .srcstamp');
   if(!s){s=document.createElement('div');s.className='srcstamp';p.appendChild(s);}
   const ms=stampMs(t);
-  if(!Number.isFinite(ms)){s.textContent='data '+src+' · time unknown';s.classList.remove('old');return;}
+  if(!Number.isFinite(ms)){s.textContent='';s.style.display='none';return;}
+  s.style.display='';
   const age=(Date.now()-ms)/1e3;
   s.textContent='data '+whenTxt(ms)+' · '+ago(ms)+' ago · '+src;
   s.classList.toggle('old',age>15*60);
@@ -1644,6 +1647,11 @@ function renderFunding(){
 function renderExternalIntel(x){
   const el=$('externalIntelBody');if(!el)return;
   const feeds=x&&x.feeds||{};
+  // no snapshot at all -> say so plainly instead of sitting on a placeholder
+  if(!Object.keys(feeds).length){
+    el.innerHTML='<div class="sub">no external feed snapshot in the data set (external-intel.json absent) — no figures are shown rather than old ones. This panel fills the moment the feeds publish.</div>';
+    return;
+  }
   const age=f=>{const t=f&&f.lastSuccessAt?Date.parse(f.lastSuccessAt):NaN;return Number.isFinite(t)?ago(t)+' ago':'no update'};
   const status=f=>{
     const s=String(f&&f.status||'unavailable');
@@ -1720,9 +1728,9 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
       window.__eqAud=+R.totalAud;window.__eqUsd=(+R.totalAud)/AUD_PER_USD;
       ab.style.display='block';
       ab.innerHTML=`<div class="sub" style="letter-spacing:.14em;font-size:9px">💰 ROUND BALANCE · A$ · ${R.__src==='box'?'box':'snapshot'}</div>
-        <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audf(R.totalAud)}</div>
-        <div class="sub" style="font-size:9px">realised ${audf(R.realisedAud??0)} · unrealised ${audf(R.unrealisedAud??0)} · open ${audf(R.openAud??0)}</div>
-        <div class="sub" style="font-size:9px">free ${audf(R.availableAud)} · bybit ${audf(lanes.bybitAud??null)} · bitget ${audf(lanes.bitgetAud??null)}${openN?' · moomoo '+openN+' pos':''}</div>
+        <div class="num" style="font-size:26px;font-weight:800;line-height:1.1">${audN(R.totalAud)}</div>
+        <div class="sub" style="font-size:9px">realised ${audN(R.realisedAud??0)} · unrealised ${audN(R.unrealisedAud??0)} · open ${audN(R.openAud??0)}</div>
+        <div class="sub" style="font-size:9px">free ${audN(R.availableAud)} · bybit ${audN(lanes.bybitAud??null)} · bitget ${audN(lanes.bitgetAud??null)}${openN?' · moomoo '+openN+' pos':''}</div>
         <div class="sub" style="font-size:9px">rate ${AUD_PER_USD} A$ per unit · <b>${whenTxt(R.at??R.roundAt)}</b> · ${ago(stampMs(R.at??R.roundAt))} ago</div>`;
     }else{
       window.__eqAud=null;window.__eqUsd=null;
@@ -2237,7 +2245,8 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
       $('godVerdict').innerHTML=`<b style="color:${vc};letter-spacing:.15em;font-size:12px">${god.verdict}</b> <span class="sub">${god.pass}/${god.checks.length} held</span>`;
       $('godPanel').style.setProperty('--godc',vc);
       const gc=$('godChip');gc.style.display='flex';gc.style.setProperty('--gc',vc);
-      $('godChipTxt').textContent=god.verdict;
+      $('godChipTxt').textContent=god.verdict+(god.at?' · '+whenTxt(god.at):'');
+      gc.title='GOD audit verdict '+(god.at?whenTxt(god.at)+' ('+ago(stampMs(god.at))+' ago)':'time unknown');
       const dc={PASS:'var(--grn)',WARN:'var(--warn,#ffd166)',FAIL:'var(--red)'};
       // failures and warnings first — what needs eyes rises to the top
       const ord={FAIL:0,WARN:1,PASS:2};
@@ -2446,8 +2455,11 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   const fmini=a=>a.map(f=>`<div class="r"><span>${LK(BG(f.asset),f.asset)}</span><b class="num ${f.ratePct>=0?'up':'dn'}">${f.ratePct>=0?'+':''}${f.ratePct}%</b></div>`).join('');
   $('fundPos').innerHTML=fmini([...fr].sort((a,b)=>b.ratePct-a.ratePct).slice(0,5))||'<div class="sub">—</div>';
   $('fundNeg').innerHTML=fmini([...fr].sort((a,b)=>a.ratePct-b.ratePct).slice(0,5))||'<div class="sub">—</div>';
-  const cd=(detail&&detail.coins)||{};
+  const cdSrc=(detail&&detail.coins&&Object.keys(detail.coins).length)?detail.coins:(()=>{const o={};(scan.signals||[]).forEach(s=>{if(s.quoteVolume)o[s.asset||s.symbol]={quoteVolume:s.quoteVolume}});return o})();
   // ---- date every panel that can go stale. Staleness must be visible, not hidden.
+  // Bundle-fed panels fall back to the bundle build time, which is the real
+  // time the page was handed the data.
+  const BUNDLE_TS=(window.__coldTs||(hotB&&hotB.ts)||null);
   const SRC=(round&&round.__src==='box')?'box':'snapshot';
   stampPanel('pulseVal',scan.refreshedAt,SRC+' scanner');
   stampPanel('stats',scan.refreshedAt,SRC+' scanner');
@@ -2459,19 +2471,19 @@ const [scan,detail,ledger,prices,health,funding,sent,evals,newsWire,hypo,corr,be
   stampPanel('fundRows',(funding&&(funding.refreshedAt||funding.ts))||scan.refreshedAt,SRC+' funding');
   stampPanel('volLead',scan.refreshedAt,SRC+' scanner');
   stampPanel('journal',(evals&&(evals.refreshedAt||evals.t))||(takenR&&(takenR.refreshedAt||takenR.t))||scan.refreshedAt,SRC+' evals');
-  stampPanel('hypoBody',(hypo&&(hypo.refreshedAt||hypo.t)),SRC+' hypotheses');
-  stampPanel('wireBody',(newsWire&&(newsWire.refreshedAt||newsWire.t)),SRC+' news');
-  stampPanel('bench',(bench&&(bench.refreshedAt||bench.t))||(ledger&&ledger.refreshedAt),SRC+' benchmark');
-  stampPanel('liveStats',liveLedger&&liveLedger.refreshedAt,SRC+' live-ledger');
-  stampPanel('ocStats',(ocLane&&ocLane.ts)||(ocTr&&ocTr.ts),SRC+' on-chain');
-  stampPanel('vaultStats',liveLedger&&liveLedger.refreshedAt,SRC+' live-ledger');
-  stampPanel('externalIntelBody',(externalIntel&&(externalIntel.refreshedAt||externalIntel.t)),SRC+' external feeds');
-  stampPanel('volCore',volCore&&volCore.refreshedAt,SRC+' volcore');
-  stampPanel('brkCore',brkR&&brkR.refreshedAt,SRC+' breakouts');
-  stampPanel('mtfBody',mtfM&&mtfM.t,SRC+' mtf');
-  stampPanel('socFg',socR&&socR.t,SRC+' social');
-  stampPanel('pimpBody',pimpW&&(pimpW.refreshedAt||pimpW.t),SRC+' pimp-war');
-  $('volLead').innerHTML=Object.entries(cd).filter(([,v])=>v&&v.quoteVolume>0).sort((a,b)=>b[1].quoteVolume-a[1].quoteVolume).slice(0,8)
+  stampPanel('hypoBody',(hypo&&(hypo.refreshedAt||hypo.t))||BUNDLE_TS,SRC+' hypotheses');
+  stampPanel('wireBody',(newsWire&&(newsWire.refreshedAt||newsWire.t))||BUNDLE_TS,SRC+' news');
+  stampPanel('bench',(bench&&(bench.refreshedAt||bench.t))||(ledger&&ledger.refreshedAt)||BUNDLE_TS,SRC+' benchmark');
+  stampPanel('liveStats',(liveLedger&&liveLedger.refreshedAt)||BUNDLE_TS,SRC+' live-ledger');
+  stampPanel('ocStats',(ocLane&&ocLane.ts)||(ocTr&&ocTr.ts)||BUNDLE_TS,SRC+' on-chain');
+  stampPanel('vaultStats',(liveLedger&&liveLedger.refreshedAt)||BUNDLE_TS,SRC+' live-ledger');
+  stampPanel('externalIntelBody',(externalIntel&&(externalIntel.refreshedAt||externalIntel.t))||BUNDLE_TS,SRC+' external feeds');
+  stampPanel('volCore',(volCore&&volCore.refreshedAt)||BUNDLE_TS,SRC+' volcore');
+  stampPanel('brkCore',(brkR&&brkR.refreshedAt)||BUNDLE_TS,SRC+' breakouts');
+  stampPanel('mtfBody',(mtfM&&mtfM.t)||BUNDLE_TS,SRC+' mtf');
+  stampPanel('socFg',(socR&&socR.t)||BUNDLE_TS,SRC+' social');
+  stampPanel('pimpBody',(pimpW&&(pimpW.refreshedAt||pimpW.t))||BUNDLE_TS,SRC+' pimp-war');
+  $('volLead').innerHTML=Object.entries(cdSrc).filter(([,v])=>v&&v.quoteVolume>0).sort((a,b)=>b[1].quoteVolume-a[1].quoteVolume).slice(0,8)
     .map(([k,v])=>`<div class="r"><span>${LK(BG(k),k)}</span><b class="num">${v.quoteVolume>=1e9?(v.quoteVolume/1e9).toFixed(2)+'B':(v.quoteVolume/1e6).toFixed(0)+'M'}</b></div>`).join('')||'<div class="sub">—</div>';
   // vol spike core: order-flow events from closed-candle relative volume
   const ve=(volCore&&volCore.events)||[];
